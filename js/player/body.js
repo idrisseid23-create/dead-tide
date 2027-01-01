@@ -54,7 +54,7 @@ export default function create(ctx) {
   const toWorld = (v) => v.applyQuaternion(frame.q).add(frame.o);
 
   function draw(dt) {
-    if (!ready) return; const vw = view(), on = shown && S.mode !== 'title' && S.mode !== 'boot' && !ctx.camHold; human.root.visible = items.root.visible = on; if (ctx.sys.lights) ctx.sys.lights.flashAnchor = on && !P.noLight ? anchor : null; if (!on || !vw) { legs.cut(); return; } t += dt; const k = (r) => 1 - Math.exp(-r * dt), eye = vw.eye, sp = ctx.sys.player.gait.speed, moving = sp > .3, still = dt <= 0;
+    if (!ready) return; const vw = view(), on = shown && (S.mode !== 'title' || ctx.titleShot) && S.mode !== 'boot' && !ctx.camHold; human.root.visible = items.root.visible = on; if (ctx.sys.lights) ctx.sys.lights.flashAnchor = on && !P.noLight ? anchor : null; if (!on || !vw) { legs.cut(); return; } t += dt; const k = (r) => 1 - Math.exp(-r * dt), eye = vw.eye, sp = ctx.sys.player.gait.speed, moving = sp > .3, still = dt <= 0;
     // the trunk turns after the head does
     let dy = wrap(P.yaw - yaw); const lim = moving || P.boat ? 0 : .6; if (P.boat) yaw = ctx.sys.player.rowing.yaw; else if (Math.abs(dy) > lim) yaw += (dy - Math.sign(dy) * lim) * k(moving ? 9 : 7); if (Math.abs(wrap(P.yaw - yaw)) > 1.5) yaw = P.yaw - Math.sign(dy) * 1.5; yaw = wrap(yaw); dy = wrap(P.yaw - yaw);
     const caught = P.caught > 0, crouch = clamp((1.62 - vw.eyeHeight) / .6, 0, 1); low += (crouch - low) * k(14); run += ((ctx.sys.player.gait.running ? 1 : 0) - run) * k(6); const look = clamp(-P.pitch, -.6, 1.3);

@@ -18,7 +18,7 @@ const LIVING = { breath: .8, sway: .7, blinks: 3.6, lids: .1 }, WHO = {
   passenger: { sway: .08, lids: .02, speaker: 'passenger', dry: true, skin: 'live_dry' }, crowe: { breath: .5, sway: .3, lids: .2, speaker: 'crowe' }, climber: { idle: 'limp', twitch: .35, sway: .6 }, diver: { idle: 'limp', sway: 1 }, bloated: { idle: 'limp', sway: 1.2 }, hermit: { idle: 'limp' }, tangle: { idle: 'limp' },
 };
 // On a first visit only these are waited for. The rest arrive while the title is up.
-const FIRST = ['joss'], LATER = ['keeper', 'pell', 'maud', 'annie', 'sailor1', 'sailor2', 'sailor3', 'sailor4', 'sailor5', 'sailor6', 'climber', 'silas', 'june', 'passenger', 'bloated', 'hermit', 'crowe', 'diver', 'tangle', 'wick'];
+const FIRST = ['joss', 'keeper'], LATER = ['pell', 'maud', 'annie', 'sailor1', 'sailor2', 'sailor3', 'sailor4', 'sailor5', 'sailor6', 'climber', 'silas', 'june', 'passenger', 'bloated', 'hermit', 'crowe', 'diver', 'tangle', 'wick'];
 
 export default function create(ctx) {
   const mats = createHumanMaterials(ctx), Human = createHumanClass(ctx, mats), models = new Map(), live = [], one = (n, o) => { const g = models.get(n)?.g; return g ? new (n === 'wick' ? Cat : Human)(n, g, o) : null; }, Cat = createCatClass(ctx, mats), Tangle = createTangle(ctx, mats, one);

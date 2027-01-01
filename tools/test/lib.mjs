@@ -9,7 +9,7 @@ export async function open({ query = 'debug&manual', width = 960, height = 540, 
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width, height } }), log = []; page.on('console', m => { if (['error', 'warning'].includes(m.type())) log.push(m.type() + ': ' + m.text()); }); page.on('pageerror', e => log.push('PAGEERROR ' + e.stack));
   await page.goto(`http://127.0.0.1:${port}/${file}?${query}`);
-  if (file === 'index.html') await page.waitForFunction(() => window.DT?.ready, null, { timeout });
+  if (file === 'index.html') await page.waitForFunction(() => window.DT?.booted, null, { timeout });
   return { page, log, port, browser, async shot(name) { const f = path.join(ROOT, 'out', name + '.png'); fs.mkdirSync(path.dirname(f), { recursive: true }); await page.screenshot({ path: f, timeout }); return f; },
     errors: () => page.evaluate(() => window.DT?.errors ?? []), async close() { await browser.close(); srv.kill(); } };
 }

@@ -29,8 +29,9 @@ async function boot() {
   const mods = await Promise.all(list.map(([k, p]) => import(p).catch(e => { ctx.missing.push(k); console.warn('[boot] no system', k, e.message); return null; })));
   for (let i = 0; i < list.length; i++) if (mods[i]) try { const s = mods[i].default(ctx); s.key = list[i][0]; ctx.sys[s.key] = s; live.push(s); } catch (e) { errors.push(`${list[i][0]} create: ${e.stack}`); console.error(e); }
   for (const s of live) { try { await s.init?.(); } catch (e) { report(s, 'init', e); } }
-  if (ctx.renderer && !flags.manual) { try { await ctx.renderer.compileAsync(ctx.scene, ctx.camera); } catch (e) { console.warn(e); } }
-  state.mode = 'title'; ctx.ready = true; bus.emit('ready'); document.getElementById('boot').classList.add('done');
+  state.mode = 'title'; ctx.ready = true; bus.emit('ready');
+  if (ctx.renderer) { await assets.settled(); if (!flags.manual) { step(); draw(STEP); try { await ctx.renderer.compileAsync(ctx.scene, ctx.camera); } catch (e) { console.warn(e); } draw(STEP); } }      // the title is complete before the curtain lifts
+  document.getElementById('boot').classList.add('done'); ctx.booted = true;
   last = performance.now(); if (!flags.manual) (flags.nodraw ? idle : requestAnimationFrame)(frame);
 }
 const STEP = 1 / 60; let acc = 0, last = 0;
