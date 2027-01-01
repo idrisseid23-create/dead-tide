@@ -1,5 +1,5 @@
 // The Diver (Night 4, aboard the wreck) and Captain Crowe (Night 5). Small state machines; the shared rules are in enemies.js.
-import { TOP, FLOOR_H } from '../core/map.js'; import { groundHeight } from '../world/ground.js';
+import { TOP, FLOOR_H } from '../core/map.js'; import { groundHeight } from '../world/ground.js'; import { block } from './enemies-more.js';
 const anim = (e, c, o) => e.human?.play?.(c, { loop: true, fade: .3, ...o });
 
 // THE DIVER. Walks straight at whoever is holding a light. Put it out and stand still, and he goes past.
@@ -26,9 +26,9 @@ const MIRROR = ['workshop', 'bunk', 'service'], FLOORS = ['kitchen', 'workshop',
 export const crowe = {
   hp: 9999, model: 'crowe',
   start(e, api) { e.x = 0; e.z = 5.9; e.y = TOP; e.yaw = 0; e.floor = 0; e.light = 0; e.slow = 0; e.at = 0; e.hits = {}; api.go(e, 'door'); },
-  pose(e, api, ctx, s) { anim(e, { door: 'stand', guest: 'stand', break: 'crowe_strike', climb: 'crowe_climb', stop: 'stand', lamp: 'crowe_walk', wind: 'crowe_wind', swing: 'crowe_strike', lens: 'hands_out', stagger: 'crowe_stagger', leave: 'crowe_climb' }[s ?? e.state]); },
+  pose(e, api, ctx, s) { anim(e, { door: 'stand', guest: 'stand', break: 'crowe_strike', climb: 'crowe_climb', stop: 'crowe_stoop', lamp: 'crowe_walk', wind: 'crowe_wind', swing: 'crowe_strike', lens: 'hands_out', stagger: 'crowe_stagger', leave: 'crowe_climb' }[s ?? e.state]); },
   step(e, dt, api, ctx) {
-    const S = ctx.state, P = S.player, d = Math.hypot(P.x - e.x, P.z - e.z), same = Math.abs(P.y - e.y) < 2, bell = () => { if (e.sound <= 0) { e.sound = e.state === 'lamp' ? 1.4 : 1.15; api.sound(e, 'bell_crowe', { gain: 1, ref: 6 }); } }; e.sound -= dt;
+    const S = ctx.state, P = S.player, d = Math.hypot(P.x - e.x, P.z - e.z), same = Math.abs(P.y - e.y) < 2, bell = () => { if (e.sound <= 0) { e.sound = e.state === 'lamp' ? 1.4 : 1.15; api.sound(e, 'bell_crowe', { gain: 1, ref: 6 }); } }; e.sound -= dt; if (e.inside && e.state !== 'leave') block(e, P, ctx, 1.05, '');      // he fills the stairs: there is no way past him
     switch (e.state) {
       case 'door': case 'guest': break;
       case 'break': if (e.t > 3.2) { const D = S.door; D.hp = 0; D.barred = false; D.want = 1; ctx.sys.tower?.openDoor?.('front', 1); e.inside = true; api.to(e, 1.1, 1.8, 1.7, dt); if (Math.hypot(e.x - 1.1, e.z - 1.8) < .4) { e.at = 0; api.go(e, 'climb'); ctx.bus.emit('crowe:floor', { floor: 0, room: 'kitchen' }); } } else if (e.sound <= 0) { e.sound = 1; api.sound(e, 'door_hit', { gain: 1.3 }); ctx.sys.player?.shake?.(.25); } break;

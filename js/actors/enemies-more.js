@@ -78,7 +78,7 @@ export const tangle = {
   hit(e, dmg, api, ctx, weapon) { const n = weapon === 'axe' ? dmg * 3 : dmg * .25; e.hp -= n; if (weapon !== 'axe') { api.sound(e, 'rope', { gain: .8 }); return; } e.cut += n; while (e.cut >= 120 && e.men.length) { e.cut -= 120; const who = e.men.shift(); e.freed++; ctx.bus.emit('tangle:free', { who, e, x: e.x, y: e.y, z: e.z }); ctx.sys.voice?.say?.('tangle.free', { pos: api.v.set(e.x, e.y + .6, e.z) }); ctx.sys.bodies?.name?.(who, 'tangle'); } api.go(e, 'free'); if (!e.men.length) over(e, api, ctx, false); },
 };
 // Five men wide on a stair one man wide: you do not get past. Whichever side you are on, you stay on, however fast you run at it.
-const SOLID = 1.15; function block(e, P, ctx) { const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz); if (d > SOLID || Math.abs(P.y - e.y) > 1.9 || P.caught > 0) { if (d > SOLID + .3) e.side = 0; return; } if (!e.side) { e.sx = dx / (d || 1); e.sz = dz / (d || 1); e.side = 1; } const k = (SOLID - d) * 4.5; ctx.sys.player?.push?.(e.sx * k, e.sz * k); ctx.bus.emit('tangle:block', BLOCK); }
+const SOLID = 1.15; export function block(e, P, ctx, wide = SOLID, said = 'tangle:block') { const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz); if (d > wide || Math.abs(P.y - e.y) > 1.9 || P.caught > 0) { if (d > wide + .3) e.side = 0; return; } if (!e.side) { e.sx = dx / (d || 1); e.sz = dz / (d || 1); e.side = 1; } const k = (wide - d) * 4.5; ctx.sys.player?.push?.(e.sx * k, e.sz * k); if (said) ctx.bus.emit(said, BLOCK); }
 const BLOCK = {};
 function over(e, api, ctx, burnt) { ctx.bus.emit('tangle:over', { burnt, freed: e.freed }); api.go(e, 'over'); }
 

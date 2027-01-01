@@ -1,5 +1,5 @@
 // What every small event needs: where things are, what he can see of them, and ways to wait. Shared by events-house/out/body.js and dread.js.
-// makeKit(ctx, D) -> { snd, cap, anchor, obj, show, inside, speed, flat, wait, left, every, nearWindow, aim, lit, lift, spawn, ... }   D = the director (seen, cool)
+// makeKit(ctx, D) -> { snd, cap, anchor, obj, show, inside, speed, flat, wait, left, every, nearWindow, aim, lit, lift, part, spawn, ... }   D = the director (seen, cool)
 import { TOP, ROOMS } from '../core/map.js';
 export const Y = Object.fromEntries(ROOMS.map(r => [r.id, r.y]));
 export const INDOORS = ['kitchen', 'workshop', 'radio', 'bunk', 'watch', 'service'];
@@ -26,7 +26,9 @@ export function makeKit(ctx, D) {
     lit(p, half = .1) { const b = S.lamp.beam; let d = Math.atan2(p.x, -p.z) - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); return S.lamp.on && S.lamp.level > .05 && Math.abs(d) < half; },   // the beam is over it now
     spawn: (n, o) => ctx.sys.humans?.spawn?.(n, o) || null, light: (o) => K.draw ? ctx.sys.lights?.practical?.(o) || null : null,
     // Somebody far out in the beam: real lamps are not drawn past 70 m, so his own colours are lifted instead. lift(human) -> set(0..1), set.end()
-    lift(h, gain = 9) { const L = []; h?.root?.traverse(o => { if (!o.isMesh || !o.visible || Array.isArray(o.material) || !o.material.color) return; const a = o.material, m = a.clone(); m.onBeforeCompile = a.onBeforeCompile; m.customProgramCacheKey = a.customProgramCacheKey; o.material = m; L.push({ m, c: a.color.clone() }); }); const set = (k) => { for (let i = 0; i < L.length; i++) L[i].m.color.copy(L[i].c).multiplyScalar(1 + gain * k); }; set.end = () => { for (const q of L) q.m.dispose(); L.length = 0; }; return set; },
+    lift(h, gain = 9) { const L = []; h?.root?.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || !o.material?.color) return; const a = o.material, m = a.clone(); m.onBeforeCompile = a.onBeforeCompile; m.customProgramCacheKey = a.customProgramCacheKey; o.material = m; L.push({ o, a, m, c: a.color.clone() }); }); const set = (k) => { for (let i = 0; i < L.length; i++) L[i].m.color.copy(L[i].c).multiplyScalar(1 + gain * k); }; set.end = () => { for (const q of L) { q.o.material = q.a; q.m.dispose(); } L.length = 0; }; return set; },   // every level of detail: far off he changes to his far one
+    // The fog on a window draws back round whoever stands behind it: k 0..1 how far, in the middle of the pane
+    part(room, side, k) { const p = ctx.sys.particles?.out?.glass?.of?.(room, side); if (!p) return; const M = p.mask, w = 24, h = 40; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = Math.hypot(((i + .5) / w - .5) / .62, ((j + .5) / h - .52) / .66), q = Math.min(1, Math.max(0, (k * 1.15 - d) / .15)); if (q > M[j * w + i]) M[j * w + i] = q; } p.dirty = true; },
   };
   return K;
 }

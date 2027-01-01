@@ -3,7 +3,7 @@
 // API: heads {show(opts), hide()}   force(n) plays event n now (false: nothing to play it on)   tonight [n]   block(seconds)   sweep() puts everything back
 //   seen(pos, r) is it in front of his eyes now   cool(pos) 0..1: 0 in view or not looked at lately, 1 he looked away this moment   events: [{n, from, chance, once, big}]
 //   why: what keeps it waiting now ('' = nothing)
-//   log [{t hour, s seconds, n, pos, cool, face, k}]   n: 1..36, 0 = only the lead-up (k why), -1 = a touch: something small and unnumbered (k which)
+//   log [{t hour, s seconds, n, pos, cool, seen (it began in front of his eyes), face, k}]   n: 1..36, 0 = only the lead-up (k why), -1 = a touch: something small and unnumbered (k which)
 // Saved: run.scares (this run), perm.scareRuns [{id, list}] (this run and the three before it: what was in those comes half as often).
 import { createRunner } from '../story/script.js'; import { makeEvents } from './events.js'; import { makeHeads } from './heads.js'; import { makeDread } from './dread.js';
 const LEAD = 7, N = 24;
@@ -44,7 +44,7 @@ export default function create(ctx) {
   const calm = () => !why(), quiet = () => calm() && !busy && !ctx.sys.voice?.busy;
   const before = () => { const s = new Set(); for (const r of S.perm.scareRuns || []) if (Array.isArray(r)) r.forEach(n => s.add(n)); else if (r.id !== S.run.scareId) r.list.forEach(n => s.add(n)); return s; };
   function remember(n) { if (!S.run.scares.includes(n)) S.run.scares.push(n); S.run.scareId ||= S.perm.scareN = (S.perm.scareN || 0) + 1; const a = S.perm.scareRuns = (S.perm.scareRuns || []).filter(r => r && !Array.isArray(r)); let r = a.find(x => x.id === S.run.scareId); if (!r) { a.push(r = { id: S.run.scareId, list: [] }); while (a.length > 4) a.shift(); } if (!r.list.includes(n)) r.list.push(n); ctx.save?.savePerm?.(); }
-  function note(n, pos, k) { const o = { t: +S.clock.h.toFixed(3), s: +clock.toFixed(2), night: S.run.night, n, face: +P.yaw.toFixed(2), room: P.room }; if (k) o.k = k; if (pos) { o.pos = [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)]; o.cool = +api.cool(pos).toFixed(2); } api.log.push(o); if (api.log.length > 400) api.log.shift(); return o; }
+  function note(n, pos, k) { const o = { t: +S.clock.h.toFixed(3), s: +clock.toFixed(2), night: S.run.night, n, face: +P.yaw.toFixed(2), room: P.room }; if (k) o.k = k; if (pos) { o.pos = [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)]; o.cool = +api.cool(pos).toFixed(2); if (api.seen(pos, 14)) o.seen = true; } api.log.push(o); if (api.log.length > 400) api.log.shift(); return o; }
   // may it start here and now? An event that is put somewhere (at) is never put in front of his eyes, unless it says so (open)
   const ready = (e) => { if (e.can && !e.can()) return false; if (!e.at || e.open) return true; const p = e.at(); return !!p && !api.seen(p, 14); };
   function play(e, forced) {
@@ -65,6 +65,6 @@ export default function create(ctx) {
   }
   // the story itself makes the fourth knock when the run was born for it (night1.js knocks)
   bus.on('scare', (d) => { if (d?.n !== 36 || played.has(36)) return; const p = ctx.sys.tower?.anchor?.('trapdoor', place); note(36, p || null).story = true; played.add(36); remember(36); });
-  bus.on('player:hurt', () => { blocked = Math.max(blocked, 20); }); bus.on('enemy:spawn', ({ e } = {}) => { if (e?.type !== 'hermit') blocked = Math.max(blocked, 10); });
+  bus.on('player:hurt', (e) => { if (e?.from || e?.n > 3) blocked = Math.max(blocked, 20); }); bus.on('enemy:spawn', ({ e } = {}) => { if (e?.type !== 'hermit') blocked = Math.max(blocked, 10); });
   return api;
 }

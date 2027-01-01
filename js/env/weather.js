@@ -11,6 +11,7 @@
 export const STATES = { //      wind cloud rain fog fogTop temp press storm hail
   calm: [1.2, .3, 0, .02, 6, 6, 1022, 0, 0], clear: [4, .12, 0, 0, 6, 3.5, 1027, 0, 0], mist: [1.6, .5, 0, .2, 5, 5, 1018, 0, 0], fog: [2.2, .8, 0, 1, 48, 5, 1015, 0, 0],
   drizzle: [6, .85, .18, .1, 40, 7, 1006, 0, 0], rain: [10, .95, .5, .1, 60, 6.5, 999, .05, 0], downpour: [11.5, 1, 1, .2, 60, 6, 995, .15, 0], hail: [14, 1, .22, .1, 60, 2, 993, .3, 1],
+  blow: [16, .5, .01, .02, 40, 5, 990, .05, 0],       // the dry hour of wind before the rain: sand runs along the beach
   gale: [18, .75, .32, .05, 60, 5, 984, .15, 0], storm: [24, 1, .95, .13, 80, 4, 971, 1, 0], eye: [.5, .06, 0, 0, 6, 7.5, 957, 0, 0],
 };
 const KEYS = ['wind', 'cloud', 'rain', 'fog', 'fogTop', 'temp', 'pressure', 'storm', 'hail'], NK = KEYS.length;
@@ -22,8 +23,8 @@ const NIGHTS = {
   1: [[0, 'clear', 0], [2.6, 'calm', 60], [4.6, 'mist', 50], [6.2, 'calm', 50], [8.2, 'clear', 60]],
   2: [[0, 'fog', 0], [4.2, 'mist', 40], [5.1, 'fog', 45], [9.55, 'mist', 30]],
   3: [[0, 'rain', 0], [.3, 'storm', 60], [4, 'eye', 16], [6.9, 'storm', 20], [9.2, 'rain', 40], [9.65, 'calm', 30]],
-  4: [[0, 'clear', 0], [2.3, 'calm', 45], [5.2, 'drizzle', 60], [7.2, 'gale', 70], [9, 'mist', 50]],
-  5: [[0, 'calm', 0], [1.4, 'mist', 50], [3, 'gale', 80], [5.6, 'storm', 70], [8.8, 'eye', 15]],
+  4: [[0, 'clear', 0], [2.3, 'calm', 45], [5.2, 'drizzle', 60], [7.2, 'blow', 60], [7.9, 'gale', 50], [9, 'mist', 50]],
+  5: [[0, 'calm', 0], [1.4, 'mist', 50], [3, 'blow', 80], [3.9, 'gale', 50], [5.6, 'storm', 70], [8.8, 'eye', 15]],
 };
 const DIRS = { 1: .75, 2: 1.2, 3: .55, 4: 1.9, 5: 5.9 };    // prevailing wind: from the south-west, towards the north-east
 const THICK = [.45, .9], TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, p) => { const t = clamp((p - r[0]) / (r[1] - r[0]), 0, 1); return t * t * (3 - 2 * t); };
