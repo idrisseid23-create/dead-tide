@@ -6,7 +6,7 @@ export function createHumanMaterials(ctx) {
   // phones and weak machines: half-size pictures, a quarter of the memory
   function shrink(t) { let tries = 0; const go = () => { const im = t.image; if (!im) { if (tries++ < 200) setTimeout(go, 150); return; } const w = im.width >> 1, h = im.height >> 1; if (w < 256 || typeof document === 'undefined') return; const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); t.dispose(); t.image = c; t.needsUpdate = true; }; go(); }
   // kind: what the light does. bleed = how far light wraps round (r,g,b); film = strength of the water shine
-  function patch(m, { bleed = [0, 0, 0], through = [0, 0, 0], film = 0, filmRough = .16, dark = .25, thin = false, wetRough = .72, cap = 12, clear = false, velvet = 0, top = 1.6, key }) {
+  function patch(m, { bleed = [0, 0, 0], through = [0, 0, 0], film = 0, filmRough = .16, dark = .25, thin = false, wetRough = .72, cap = 12, clear = false, velvet = 0, top = 1.6, hold = 0, key }) {
     m.onBeforeCompile = (s) => {
       s.uniforms.uWet = U.uWet; const v3 = (a) => `vec3(${a.map(x => x.toFixed(3)).join(',')})`;
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -18,7 +18,10 @@ export function createHumanMaterials(ctx) {
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
           ${thin ? 'hThin = texture2D( roughnessMap, vRoughnessMapUv ).b;' : ''}
           hFilm = ${film.toFixed(3)} * uWet * (1. - smoothstep(.35, .95, roughnessFactor)) * mix(.35, 1., hShade); roughnessFactor = mix(roughnessFactor, roughnessFactor * ${wetRough.toFixed(2)}, uWet);`)
-        .replace('#include <opaque_fragment>', `{ float hSum = outgoingLight.r + outgoingLight.g + outgoingLight.b; if ( ! ( hSum >= 0. && hSum < 1e4 ) ) outgoingLight = diffuseColor.rgb * .02; } outgoingLight = min( outgoingLight, vec3( ${top.toFixed(2)} ) ); // one glint must never set off the bloom
+        .replace('#include <opaque_fragment>', `${hold ? `{ // the coat stays yellow under the moon: blue light on yellow cloth turns to olive, and yellow is what the dead look for
+            vec3 hD = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse, hY = vec3( .30, .59, .11 ), hU = diffuseColor.rgb * vec3( 1.07, 1.0, .72 ); float hS = smoothstep( .02, .10, diffuseColor.r - diffuseColor.b );
+            outgoingLight += ( dot( hD, hY ) * hU / max( dot( hU, hY ), .004 ) - hD ) * ${hold.toFixed(2)} * hS; }` : ''}
+          { float hSum = outgoingLight.r + outgoingLight.g + outgoingLight.b; if ( ! ( hSum >= 0. && hSum < 1e4 ) ) outgoingLight = diffuseColor.rgb * .02; } outgoingLight = min( outgoingLight, vec3( ${top.toFixed(2)} ) ); // one glint must never set off the bloom
           ${clear ? 'float hE = pow( 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 1.6 ); diffuseColor.a *= mix( .34, .96, hE ) * mix( 1., .7, hShade ); outgoingLight += vec3( .012, .020, .022 ) * hE;' : ''}
           ${velvet ? `outgoingLight += diffuseColor.rgb * ${velvet.toFixed(2)} * pow( 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 2.5 ) * ( .02 + reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( .004 ) ) );` : ''}
           #include <opaque_fragment>`)
@@ -45,7 +48,7 @@ export function createHumanMaterials(ctx) {
     cloth_s: () => { const t = tex('stripe_col', true); t.channel = 1; return patch(std({ name: 'cloth', map: t, normalMap: tex('cloth_nrm'), normalScale: ns(1.35), roughnessMap: tex('cloth_orm'), aoMap: tex('cloth_orm'), roughness: 1, side: THREE.DoubleSide }), { film: .22, filmRough: .46, dark: .30, wetRough: .93, bleed: [.06, .06, .06], key: 'cloth' }); },
     cloth_dry: () => patch(std({ name: 'cloth', map: tex('cloth_col', true), normalMap: tex('cloth_nrm'), normalScale: ns(.22), roughness: 1, side: THREE.DoubleSide }), { film: 0, dark: 0, wetRough: 1, velvet: .35, bleed: [.05, .05, .05], key: 'cloth-dry' }), // the Passenger has never been in the water
     hair_dry: () => patch(std({ name: 'hair', map: tex('hair_col', true), normalMap: tex('hair_nrm'), normalScale: ns(.5), roughness: .62, side: THREE.DoubleSide }), { film: .05, filmRough: .5, dark: 0, cap: 2, top: .5, key: 'hair-dry' }),
-    oilskin: () => patch(std({ name: 'oilskin', map: tex('oilskin_col', true), normalMap: tex('oilskin_nrm'), roughnessMap: tex('oilskin_orm'), aoMap: tex('oilskin_orm'), roughness: 1, side: THREE.DoubleSide }), { film: 1.1, filmRough: .24, dark: .12, bleed: [.05, .05, .03], key: 'oil' }),
+    oilskin: () => patch(std({ name: 'oilskin', map: tex('oilskin_col', true), normalMap: tex('oilskin_nrm'), roughnessMap: tex('oilskin_orm'), aoMap: tex('oilskin_orm'), roughness: 1, side: THREE.DoubleSide }), { film: 1.1, filmRough: .24, dark: .12, bleed: [.05, .05, .03], hold: .8, key: 'oil' }),
     fur: () => patch(std({ name: 'fur', map: tex('hair_col', true), normalMap: tex('hair_nrm'), normalScale: ns(.9), roughness: .80, side: THREE.DoubleSide }), { film: .05, filmRough: .5, dark: .1, cap: 2, top: .5, wetRough: .9, velvet: 1.6, bleed: [.25, .25, .25], key: 'fur' }),
     shell: () => patch(std({ name: 'shell', normalMap: tex('oilskin_nrm'), normalScale: ns(1.3), roughnessMap: tex('oilskin_orm'), roughness: 1.6 }), { film: .30, filmRough: .36, dark: .1, cap: 4, key: 'shell' }),
     metal: () => patch(std({ name: 'metal', normalMap: tex('oilskin_nrm'), normalScale: ns(.5), roughnessMap: tex('oilskin_orm'), roughness: 1.25, metalness: .72 }), { film: .5, filmRough: .3, dark: .05, key: 'metal' }),

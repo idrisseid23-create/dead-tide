@@ -40,7 +40,7 @@ export function walksIn(api, i = 0, { stop = null, at = null } = {}) {
 export function* caller(api, { who, lines, wait = 40, model = who, onSpawn = null }) {
   const { ctx, state } = api, P = state.player, V = ctx.THREE.Vector3, door = new V(0, TOP + 1.2, 4.2), mouth = new V(0, TOP + 1.62, 5.4), D = state.door, off = []; let asked = 0, out = null, talking = false, e = null, h = null;
   for (let i = 0; i < 3; i++) { api.sound('knock_door', { pos: door, gain: 1 }); if (!i) api.caption('somebody is knocking at the front door'); yield 1.3; }
-  if (who === 'passenger') { e = ctx.sys.enemies?.spawn?.('passenger', {}); onSpawn?.(e); } else h = ctx.sys.humans?.spawn?.(model, { pos: new V(0, TOP, 5.7), yaw: 0, lod: 0 }); h?.pose?.('stand'); api.onEnd(() => h?.dispose?.());
+  if (who === 'passenger' || who === 'castaway') { e = ctx.sys.enemies?.spawn?.(who, who === 'castaway' ? { model } : {}); onSpawn?.(e); } else h = ctx.sys.humans?.spawn?.(model, { pos: new V(0, TOP, 5.7), yaw: 0, lod: 0 }); h?.pose?.('stand'); api.onEnd(() => h?.dispose?.());
   yield 1; api.run((function* () { yield api.say(lines.knock, { pos: mouth }); })(), 'caller');
   const add = (d) => off.push(addSpot(api, d)); add({ id: 'door.slot', pos: new V(0, TOP + 1.55, 3.9), radius: 2.1, label: 'Look through the slot', hold: .3, when: () => !out && !talking && P.room === 'kitchen', use() { talking = true; } });
   let left = wait, said = false; while (!out) {

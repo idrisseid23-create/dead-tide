@@ -54,7 +54,7 @@ export default function create(ctx) {
     reset() { api.clear(true); fx?.reset(); nextId = 1; free = 8; queue = []; lure.t = 0; quiet = 0; holding = 0; },
     fixed(dt) {
       if (lure.t > 0) lure.t -= dt; const live = S.mode === 'night' || S.mode === 'opening' || S.mode === 'dawn';
-      for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; q.t -= dt; if (q.t <= 0 && active() < MAX_CLIMB) { queue.splice(i, 1); api.spawn(q.type, q.o); } }
+      for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; q.t -= dt; if (q.t <= 0 && active() < MAX_CLIMB + (q.type === 'bloated' ? 1 : 0)) { queue.splice(i, 1); api.spawn(q.type, q.o); } }
       if (S.mode === 'night' && S.clock.running) { // on their own, when the light is weak
         const c = ctx.sys.lamp?.climb; if (c?.every > 0) { free -= dt; if (free <= 0) { free = c.every * (.85 + ctx.rng() * .3); if (active() < MAX_CLIMB) api.spawn('climber', { angle: ctx.rng() * 6.28 }); } } else free = Math.min(free + dt * .5, 8);
       }

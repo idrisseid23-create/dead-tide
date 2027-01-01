@@ -86,6 +86,7 @@ export default function create(ctx) {
     },
     say(id, opts = {}) {
       const row = lines.get(id); if (!row) { console.warn('[voice] no line', id); (ctx.missingLines ??= new Set()).add(id); return Promise.resolve(false); }
+      if (row.speaker === 'june' && ctx.sys.enemies?.juneQuiet) return Promise.resolve(false);   // you hit a living man at the door: she says nothing for a night
       if (opts.now) api.stop(); if (opts.wait === false && api.busy && !opts.over) return Promise.resolve(false);
       return new Promise(done => {
         const job = { row, opts, done };
