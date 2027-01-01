@@ -1,0 +1,8 @@
+<!DOCTYPE html><title>Dead Tide smoke test</title><meta charset=utf-8><script type="importmap">{"imports":{"three":"../../../vendor/three.module.js","three/addons/":"../../../vendor/addons/","rapier":"../../../vendor/rapier.js"}}</script><canvas id=c width=200 height=200></canvas><pre id=o></pre><script type=module>
+const r=window.R={},o=document.getElementById('o'),t=async(n,f)=>{try{r[n]=await f()}catch(e){r[n]='FAIL '+e.message}o.textContent=JSON.stringify(r,null,1)};
+await t('glb',async()=>{const T=await import('three'),{GLTFLoader:G}=await import('three/addons/loaders/GLTFLoader.js');const g=await new G().loadAsync('a.glb');const R=new T.WebGLRenderer({canvas:c});const s=new T.Scene();s.add(g.scene,new T.HemisphereLight());const k=new T.PerspectiveCamera(50,1,.1,9);k.position.z=4;R.render(s,k);return R.info.render.triangles+' triangles'});
+await t('wasm',async()=>{const R=(await import('rapier')).default;await R.init();const w=new R.World({x:0,y:-9.81,z:0}),b=w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0,21.6,0));w.createCollider(R.ColliderDesc.ball(.1),b);let n=0;while(b.translation().y>0){w.step();n++}return 'falls 21.6 m in '+(n/60).toFixed(2)+' s'});
+await t('worker',()=>new Promise((y,n)=>{const w=new Worker('w.js');w.onmessage=e=>y(e.data===42);w.onerror=()=>n(Error('blocked'));w.postMessage(21)}));
+await t('sound',async()=>{const a=new AudioContext();const b=await a.decodeAudioData(await(await fetch('a.mp3')).arrayBuffer());return b.duration.toFixed(2)+' s'});
+await t('storage',()=>{localStorage.setItem('x','1');return localStorage.getItem('x')});
+c.onclick=()=>t('lock',async()=>{await c.requestPointerLock();await new Promise(r=>setTimeout(r,200));return document.pointerLockElement===c});r.done=1</script>

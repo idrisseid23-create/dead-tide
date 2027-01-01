@@ -1,12 +1,9 @@
-html, body {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: #000;
-}
-
-#game {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
+html,body{margin:0;height:100%;overflow:hidden;background:#07110f;color:#dfe3da;font:16px/1.5 Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}
+#game{display:block;width:100%;height:100%;outline:none}
+#ui{position:fixed;inset:0;pointer-events:none}
+#boot{position:fixed;inset:0;display:grid;place-content:center;gap:14px;background:#07110f;transition:opacity 1.2s}
+#boot.done{opacity:0;pointer-events:none}
+#boot p{margin:0;text-align:center;color:#a9b8b1}
+#boot-bar{width:min(320px,70vw);height:2px;background:#1d2625}
+#boot-bar i{display:block;height:100%;width:0;background:#dfe3da}

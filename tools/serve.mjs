@@ -1,0 +1,7 @@
+// Static server for local play and tests: node tools/serve.mjs [port]
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), port = +process.argv[2] || 8080;
+const T = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', json: 'application/json', glb: 'model/gltf-binary', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', mp3: 'audio/mpeg', wasm: 'application/wasm' };
+// the same sort of policy the published page has: nothing from other hosts
+const CSP = "default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; worker-src 'self' blob:";
+http.createServer((q, s) => { const f = path.normalize(path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname))); if (!f.startsWith(root)) return s.writeHead(403).end(); const p = f.endsWith(path.sep) ? f + 'index.html' : f; fs.readFile(p, (e, d) => e ? s.writeHead(404).end() : s.writeHead(200, { 'content-type': T[p.split('.').pop()] || 'application/octet-stream', 'content-security-policy': process.env.NOWASM ? CSP.replace("'wasm-unsafe-eval'", '') : CSP, 'cache-control': 'no-store' }).end(d)); }).listen(port, '127.0.0.1', () => console.log('DEAD TIDE on http://127.0.0.1:' + port));
