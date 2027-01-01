@@ -33,7 +33,7 @@ export function createCaught({ ctx, api, P, pos, view, nerves, wake }) {
     },
     under,
     frame(dt) { under.update(dt); // on your back: the eye low, the lamp up there getting smaller and wavering
-      if (P.caught <= 0) { hold.k = Math.max(0, hold.k - dt * 1.3); if (hold.k <= 0) view.hold = null; return; } hold.k = Math.min(1, hold.k + dt * 1.6); const t = info.t, u = info.under; hold.pos.set(pos.x, pos.y + .42 + Math.sin(t * 2.3) * .035 - .1 * u, pos.z); up.set(0, hold.pos.y + (lamp.y - hold.pos.y) * (.58 + .42 * u), 0); // over his own boots, back at the lamp; under water only the lamp
+      if (P.caught <= 0) { hold.k = Math.max(0, hold.k - dt * 1.3); if (hold.k <= 0 && view.hold === hold) view.hold = null; return; } hold.k = Math.min(1, hold.k + dt * 1.6); const t = info.t, u = info.under; hold.pos.set(pos.x, pos.y + .42 + Math.sin(t * 2.3) * .035 - .1 * u, pos.z); up.set(0, hold.pos.y + (lamp.y - hold.pos.y) * (.58 + .42 * u), 0); // over his own boots, back at the lamp; under water only the lamp
       m.lookAt(hold.pos, up, UP); q.setFromRotationMatrix(m); e.set(ly + Math.sin(t * 5.1) * .03 * (1 - u) + Math.sin(t * 1.3) * .05 * u, -lx + Math.sin(t * 3.7) * .04, Math.sin(t * 2.3) * .09 * (1 - u) + Math.sin(t * .8) * .14 * u, 'YXZ'); hold.quat.copy(q).multiply(q2.setFromEuler(e));
     },
     reset() { info.on = false; info.used = false; info.t = 0; info.under = 0; P.caught = 0; P.rescued = false; view.hold = null; hold.k = 0; prints = 0; },

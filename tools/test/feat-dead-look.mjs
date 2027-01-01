@@ -8,7 +8,7 @@ const ALL = ['pell', 'maud', 'annie', 'sailor1', 'sailor2', 'sailor3', 'sailor4'
 await g.page.evaluate(async (need) => { DT.state.perm.seenWarning = true; DT.state.perm.openingDone = true; DT.sys.ui?.close?.(); await DT.sys.humans.load(need); }, need); let night = 0;
 for (const s of shots) {
   if ((s.night || night || 1) !== night || s.restart) { night = s.night || night || 1; await g.page.evaluate(async ([n, h]) => { DT.dbg.night(n, h); await DT.advanceA(2); DT.sys.render?.fade?.(0, 0); DT.sys.ui?.close?.(); }, [night, s.h ?? .5]); }
-  const D0 = 'const D=DT,S=DT.state,T=window.T,P=S.player,H=DT.sys.humans,E=DT.sys.enemies,B=DT.sys.bodies,V=(x,y,z)=>new DT.THREE.Vector3(x,y,z),G=(x,z)=>DT.sys.physics.terrain(x,z);', fn = (x) => x === undefined ? 'null' : typeof x === 'string' ? `()=>{${D0}return ${x}}` : `()=>(${JSON.stringify(x)})`;      // sent as a script: the page's own policy forbids eval
+  const D0 = 'const D=DT,S=DT.state,P=S.player,H=DT.sys.humans,E=DT.sys.enemies,B=DT.sys.bodies,V=(x,y,z)=>new DT.THREE.Vector3(x,y,z),G=(x,z)=>DT.sys.physics.terrain(x,z);', fn = (x) => x === undefined ? 'null' : typeof x === 'string' ? `()=>{${D0}return ${x}}` : `()=>(${JSON.stringify(x)})`;      // sent as a script: the page's own policy forbids eval
   await g.page.evaluate(`window.SHOT={js:async()=>{${s.js ? D0 + s.js : ''}},cam:${fn(s.cam)},look:${fn(s.look)}};0`).catch(e => console.log('BAD SHOT', s.n, e.message.slice(0, 200)));
   const info = await g.page.evaluate(async (s) => {
     const D = DT, P = D.state.player, T3 = D.THREE, V = (a) => new T3.Vector3(...a);

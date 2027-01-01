@@ -1,0 +1,29 @@
+// Gathers out/feat-tower/*.json (what the rule checks saw) and the verdicts on the pictures below into out/proof/tower.json. Used by feat-tower.mjs prove.
+// A feature passes only if every check of it passed in its last run AND its pictures were looked at and found right. PICS: id -> [right?, what they showed]; null = not looked at yet.
+import fs from 'fs'; import path from 'path';
+const FACTS = {
+  'place.tower': 'Lamp room floor stands 28.8 m above the sea; outside width goes 8.98 m at the foot, 7.97 at 8 m, 7.12 at 19 m, never wider going up',
+  'place.stairs': 'Walked on foot: lamp room to front door 24.5 s; mast 6.1, derrick 5.9, dock 9.6, shed 9.6, hole 11.1, cottage 12.8, horn 12.6, boathouse about 15.5 (to its doors), beach 15.1, graves 15.7 s, all within 2 s of the table; half a turn a floor',
+  'place.shaft': 'Rays fall free from the lamp room to the kitchen over a metre of width, rail about 1 m high on all five floors; a can raised to the service room in 6 s of cranking; three mirror parts found, mended and fired at Crowe: 4 s of light and 8 s held each, beaten at 24 s',
+  'place.cellar': '', 'place.kitchen': 'Soup took health from 65 to 90 once and was refused the second time, full again next night; the slot opens (nobody / the Passenger on Night 2); mug hot on 1 to 4, cold on 5',
+  'place.workshop': 'Bulb swing logged: 2.6 cm calm, 23 cm with climbers on the wall; tools hang by size on Night 2 only',
+  'place.radio': 'Left on and walked away from, it answered with lines the player had picked, in the keeper\'s voice; silent while you stand there or when off; the plug is taped to the back',
+  'place.bunk': 'Beds made, slept in, wet, rope out of the window, five dents on Nights 1 to 5; one bed of four is warm', 'place.watch': 'Counted 20 frames on the wall: nineteen photographs and the empty one; desk, clock and Book in place',
+  'place.photos': 'Photos turned to the sea: 1, 2, 3, 4 on Nights 1 to 4, all facing you within a few degrees on 5 and following; stared at the clock: it slipped back a minute while the night ran on, right again when you look away',
+  'place.service': 'Hand feed opened in a fault gave full light for one game hour, then the fault showed again; fuses reset in 3 s; on Night 3 lightning takes two fuses once; the fuse marked HIM is back when you return',
+  'place.lamproom': 'Measured eight panes 2.98 m tall and a lens 1.98 m high by 1.85 m wide on the brass wheel', 'place.balcony': 'Rail 1.13 m, most straight looks down pass through the grating; at 3 am on each of the five nights somebody in yellow came to the door and was gone when he looked away',
+  'lamp.level': 'Dirt 4% an hour, bulb 20%, fault 30%, fuel 6% a litre under ten, sea rescue 20%; two minutes each at 100, 45 and 20%: 0, 3 and 6 climbers at 0.8, 1.2 and 1.8 m/s', 'lamp.glass': '8% an hour in storm, never over 40; four panes wiped in 3.0 s each, +5% each; two bulbs changed in 5.0 s each, +20%',
+  'lamp.fault': '30% gone; 5 s hold and four taps on the beat, 8.8 s in all; an off-beat tap loses one', 'lamp.fuel': '10 litres an hour; pour 6 s, 25 litres; run dry: dark until poured and three pulls; one can wound up to the service room',
+  'lamp.aim': '60 degrees a second, 5 m wide on the beach; locked it stays lit after walking there, unlocked it drifts off; a Climber lets go after 3.0 s at full light and 5.0 s at 60%', 'lamp.mirror': 'Nothing at 29 degrees down, in by itself past 30; wall and ground lit out to 33 m, dark past 38 m, strip 5.1 m wide',
+  'light.beam': '', 'light.beamcut': '', 'light.flash': 'Lag log: 11.8 degrees behind at most in a fast turn, 1 degree at rest', 'light.battery': 'Left on: empty after 6 minutes, dims and flickers under a fifth, then a weak glow good for about 2 m; both cradles fill it in 20 s', 'light.moon': '',
+  'light.lightning': '150 s of storm logged: 44 pulses in 22 pairs 0.18 to 0.27 s apart, never more than 2 in any second', 'light.rooms': 'Ten-second logs: kitchen bulb 6.7 to 11 and stove fire 3.2 to 5.6 cd, workshop, radio, watch and service each with their own flicker, bunk lamp steady blue',
+  'light.shadowlimit': '600 frames of the worst scene a level, beam, flashlight, moon and lightning together: most redrawn in one frame 1 on Low, 2 on Medium, 3 on High', 'light.bounce': '', 'light.contact': '',
+};
+const PICS = {
+};
+const NOPIC = new Set(['place.stairs', 'lamp.level', 'lamp.glass', 'lamp.fault', 'lamp.fuel', 'lamp.aim', 'light.battery', 'light.lightning', 'light.shadowlimit']), NEED = { 'light.beam': 0, 'light.beamcut': 0, 'light.bounce': 0, 'light.contact': 0, 'place.cellar': 0 };
+export function prove(dir) {
+  const seen = {}; for (const f of fs.readdirSync(dir)) { if (!f.endsWith('.json')) continue; const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); for (const id in j.r) for (const [what, ok] of j.r[id]) (seen[id] ||= []).push([f.slice(0, -5), what, ok && !j.errors.length]); }
+  const list = Object.keys(FACTS).map(id => { const c = seen[id] || [], bad = c.filter(x => !x[2]), p = PICS[id], rules = id in NEED || c.length > 0, pic = NOPIC.has(id) || p?.[0]; const s = [c.length ? `feat-tower.mjs ${[...new Set(c.map(x => x[0]))].join(', ')}: ${c.length - bad.length} of ${c.length} checks pass` : '', FACTS[id], p ? 'Pictures (feat-tower-look.mjs): ' + p[1] : NOPIC.has(id) ? '' : 'Pictures not looked at', bad.length ? 'FAILED: ' + bad.map(x => x[1]).join('; ') : ''].filter(Boolean).join('. '); return { id, pass: !!(rules && pic && !bad.length), proof: s + '.' }; });
+  fs.mkdirSync(path.join(dir, '../proof'), { recursive: true }); fs.writeFileSync(path.join(dir, '../proof/tower.json'), JSON.stringify(list, null, 1)); for (const x of list) console.log(x.pass ? 'pass' : 'FAIL', x.id, '|', x.proof.slice(0, 200)); console.log(list.filter(x => x.pass).length + ' of ' + list.length);
+}

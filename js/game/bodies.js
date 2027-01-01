@@ -17,6 +17,7 @@ import { PEOPLE, person, DRAWABLE, TANGLE, KINDS, WORDS, MIX, BODY_PLAN } from '
 import { makeHouse } from './bodies-house.js';
 import { makeJobs } from './bodies-jobs.js';
 import { makeView } from './bodies-view.js';
+import { makeLook } from './bodies-look.js';
 import { makeLost } from './bodies-lost.js';
 import { setCarry, note } from './lamp-spots.js';
 import { coast, groundHeight } from '../world/ground.js';
@@ -26,7 +27,7 @@ export const TIMES = { bell: 90, check: 3, wash: 7, reach: 2.3, air: 60, beam: {
 const HIDES = ['cottage', 'graves', 'shed', 'dockHead', 'horn', 'mast'];
 
 export default function create(ctx) {
-  const S = ctx.state, bus = ctx.bus, P = S.player, v = new ctx.THREE.Vector3(); let nextId = 1, house, view, lost, cur = null, toll = 0, grooveX = 0, grooveZ = 0;
+  const S = ctx.state, bus = ctx.bus, P = S.player, v = new ctx.THREE.Vector3(); let nextId = 1, house, view, look = null, lost, cur = null, toll = 0, grooveX = 0, grooveZ = 0;
   const run = () => S.run, used = () => run().used || (run().used = []);
   const say = (id, b) => ctx.sys.voice?.say?.(id, { pos: v.set(b.x, b.y + .3, b.z) }), snd = (n, b, o) => ctx.sys.audio?.play?.(n, { pos: v.set(b.x, b.y + .3, b.z), ...o });
   const ground = (x, z) => house && house.inHouse(x, z, .2) ? 1.82 : ctx.sys.sand?.inSand?.(x, z) ? ctx.sys.sand.height(x, z) : groundHeight(x, z);
@@ -36,13 +37,13 @@ export default function create(ctx) {
   const api = {
     people: PEOPLE, TIMES, KINDS, plan: (n) => BODY_PLAN[n] || [], get current() { return cur; }, get dragged() { const a = S.bodies; for (let i = 0; i < a.length; i++) if (a[i].phase === 'drag') return a[i]; return null; },
     byId(id) { const a = S.bodies; for (let i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; },
-    humanOf: (b) => view?.humanOf(b) ?? null,
+    humanOf: (b) => view?.humanOf(b) ?? null, get look() { return look; },
     sheet(what) { view?.sheets(what); }, holdTag() { view?.holdTag(); },   // small changes in the boathouse while you are away (scares 11, 18, 31)
     line: (n) => { const p = person(n); return p ? `${p.name}, ${p.role}. ${p.detail}` : 'Nobody.'; },
     get house() { return house; }, get lost() { return lost; }, count: (n) => house.count(n),
     headOf(out) { return cur ? out.set(cur.x + Math.sin(cur.yaw) * .72, cur.y + .2, cur.z - Math.cos(cur.yaw) * .72) : null; },
-    async init() { house = makeHouse(ctx, api); lost = makeLost(ctx, api); makeJobs(ctx, api, house); if (ctx.renderer) { view = makeView(ctx, api, house); await view.init(); } api.reset(); },
-    reset() { for (const b of S.bodies) view?.drop(b); S.bodies.length = 0; cur = null; toll = 0; house?.reset(); lost?.reset(); if (!run().hidden.length) api.hide(); if (run().night === 4) api.fillBunks(); if (P.carry === 'body' || P.carry === 'survivor') setCarry(ctx, null); },
+    async init() { house = makeHouse(ctx, api); lost = makeLost(ctx, api); makeJobs(ctx, api, house); if (ctx.renderer) { view = makeView(ctx, api, house); await view.init(); look = makeLook(ctx, view); } api.reset(); },
+    reset() { look?.reset(); for (const b of S.bodies) view?.drop(b); S.bodies.length = 0; cur = null; toll = 0; house?.reset(); lost?.reset(); if (!run().hidden.length) api.hide(); if (run().night === 4) api.fillBunks(); if (P.carry === 'body' || P.carry === 'survivor') setCarry(ctx, null); },
 
     // ---- who is not so dead. Decided once, at the start of a run.
     hide() {
@@ -123,7 +124,7 @@ export default function create(ctx) {
       if (S.input.firePressed && cur && cur.phase === 'open' && Math.sin(P.yaw) * (cur.x - P.x) - Math.cos(P.yaw) * (cur.z - P.z) > 0 && P.pitch < -.3) api.strike(cur);
       house.fixed(dt);
     },
-    update(dt) { view?.update(dt); lost?.update(dt); },
+    update(dt) { view?.update(dt); look?.update(dt); lost?.update(dt); },
     snapshot: () => ({ nextId, bodies: structuredClone(S.bodies), morgue: { ...S.morgue } }),
     restore(o) { if (!o) return; for (const b of S.bodies) view?.drop(b); S.bodies.length = 0; for (const b of structuredClone(o.bodies)) { S.bodies.push(b); if (b.phase !== 'slab' && b.phase !== 'logged' && b.phase !== 'lost') view?.add(b); } nextId = o.nextId; Object.assign(S.morgue, o.morgue); },
   };

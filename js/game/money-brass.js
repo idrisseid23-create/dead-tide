@@ -1,4 +1,4 @@
-// Wreck brass: two porthole rims and a lamp cap on a crate in the Marigold's hold, Night 4. Pell pays $80 for it at dawn (spot 'wreck.brass').
+// Wreck brass: two porthole rims and a lamp cap on a crate in the Marigold's hold, Night 4. The hold is dry only at low water. Pell pays $80 for it at dawn (spot 'wreck.brass').
 // makeBrass(ctx, money) -> { init(), update(dt), mesh }   It rides in state.run.items.brass until the morning.   Event: brass:taken
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeSpots, note } from './lamp-spots.js';
@@ -14,7 +14,7 @@ export function makeBrass(ctx, money) {
   }
   const api = {
     get mesh() { return mesh; },
-    init() { makeSpots(ctx).add({ id: 'wreck.brass', pos: (o) => spot(o), radius: 2, label: 'Take the brass', hold: 1, when: () => here() && !P.carry, use() { S.run.flags.brass = true; S.run.items.brass = 1; ctx.sys.audio?.play?.('step_metal', { pos: spot(new T.Vector3()), gain: .7, rate: .8 }); note(ctx, 'Brass off her portholes. Pell buys brass.'); ctx.bus.emit('brass:taken', {}); } }); },
+    init() { makeSpots(ctx).add({ id: 'wreck.brass', pos: (o) => spot(o), radius: 2, label: 'Take the brass', hold: 1, when: () => here() && !P.carry && S.tide.level < -.6, use() { S.run.flags.brass = true; S.run.items.brass = 1; ctx.sys.audio?.play?.('step_metal', { pos: spot(new T.Vector3()), gain: .7, rate: .8 }); note(ctx, 'Brass off her portholes. Pell buys brass.'); ctx.bus.emit('brass:taken', {}); } }); },
     update(dt) { if (!ctx.renderer || (slow -= dt) > 0) return; slow = .5; if (!mesh) { if (here() && W()?.world && W()?.anchor?.('mirror', new T.Vector3())) build(); } else mesh.visible = here(); },
     fixed() { if (tell && S.mode === 'dawn' && Math.hypot(P.x + 6, P.z - 48) < 7) { tell = false; ctx.sys.audio?.play?.('coin', { gain: .5 }); note(ctx, 'Pell takes the brass. Eighty dollars.'); } },
   };

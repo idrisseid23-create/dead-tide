@@ -69,7 +69,8 @@ export default function create(ctx) {
   function setPause(v) { if (state.paused === v) return; state.paused = v; root.classList.toggle('still', v); bus.emit('paused', { on: v }); }
   function finish(v) { const r = resolver; api.turn = api.nudge = null; screen?.remove(); screen = null; screenName = null; state.menu = null; resolver = null; root.classList.remove('menu'); r?.(v); }
   // stopped means silent too. Any key or click wakes the sound (audio.js), so it is put back to sleep for as long as the game stands still
-  let deaf = null; function hush(on) { const ac = ctx.sys.audio?.context; if (!ac?.suspend) return; if (deaf !== ac) { deaf = ac; ac.addEventListener?.('statechange', () => { if (state.paused && ac.state === 'running') ac.suspend().catch(() => {}); }); } (on ? ac.suspend() : ac.resume()).catch(() => {}); }
+  let deaf = null; function hush(on) { const ac = ctx.sys.audio?.context; if (!ac?.suspend) return; if (deaf !== ac) { deaf = ac; const up = ac.resume.bind(ac); ac.resume = () => state.paused ? Promise.resolve() : up(); }      // the sound wakes on any key: not while the game is stopped
+    (on ? ac.suspend() : ac.resume()).catch(() => {}); }
   const screens = createScreens(ctx, api); api.screens = screens;
   // ---- moving about a screen without a mouse
   const focusables = () => screen ? [...screen.querySelectorAll('button:not([disabled]),input')].filter(x => x.offsetParent) : [];

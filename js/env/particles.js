@@ -13,7 +13,7 @@ import { makeRng } from '../core/rng.js';
 import { PLACES } from '../core/map.js';
 import { createOutdoors } from './outdoors.js';
 //            gravity drag wind  grow cell  alpha stretch life  glow
-const TYPE = { spray: [9.3, .5, .35, .9, 1, .85, .05, 1.1, 0], drip: [9.8, .05, .02, 0, 0, .8, .02, .9, 0], breath: [-.12, 2.2, .45, 2.2, 0, .16, 0, 1.7, 0], dust: [.12, 1.6, .5, .9, 0, .22, 0, 2.4, 0], bubbles: [-.62, 2.5, 0, .25, 2, .6, 0, 3.2, 0],
+const TYPE = { spray: [9.3, .5, .35, .9, 1, .85, .05, 1.1, 0], drip: [9.8, .05, .02, 0, 0, .8, .02, .9, 0], breath: [-.12, 2.2, .45, 2.2, 0, .26, 0, 1.7, 0], dust: [.12, 1.6, .5, .9, 0, .22, 0, 2.4, 0], bubbles: [-.62, 2.5, 0, .25, 2, .6, 0, 3.2, 0],
   sparks: [7.5, .7, .2, -.4, 0, 1, .035, .8, 1], mist: [1.1, 1.1, .8, 1.5, 0, .30, 0, 2.1, 0], steam: [-.7, 1.1, .5, 1.6, 0, .15, 0, 2.6, 0], sheet: [9.3, .3, .2, .5, 3, .8, 0, 1, 0], drip_up: [-2.2, .6, 0, 0, 0, .8, .03, 1.6, 0], fish: [9.8, .1, .02, 0, 0, 1, .012, 1.1, 0], smoke: [-.55, .9, .95, 4.2, 0, .17, 0, 5.5, 0] };
 const SIZE = { drip: .012, drip_up: .012, fish: .035, bubbles: .012, spray: .35, mist: .8, steam: .4, sheet: .6, dust: .1, breath: .08, sparks: .012, smoke: .22 };
 const NAMES = Object.keys(TYPE);

@@ -105,7 +105,7 @@ void main() {
       }
     }
   }
-  if (flashOn) {
+  if (flashOn) {   // in thick fog the shaft is held back: it must not hide what the flashlight is pointed at
     vec2 h = coneHit(camPos, v, flashPos.xyz, flashDir.xyz, flashPos.w * flashPos.w); float t0 = max(h.x, .25), t1 = min(min(h.y, far), 32.);
     if (t1 > t0) {
       float len = t1 - t0;
@@ -114,7 +114,7 @@ void main() {
         float f = (float(i) + j) / nf, t = t0 + len * f * f, dt = len / nf * 2. * f;
         vec3 p = camPos + v * t, q = p - flashPos.xyz; float l = length(q), c = dot(q, flashDir.xyz) / l;
         float edge = smoothstep(flashPos.w, 1., c); edge = edge * .25 + .75 * smoothstep(flashDir.w, 1., c);
-        float s = .5 * edge / (l * l + 1.6) * phase(-dot(v, flashDir.xyz)) * density(p, t) * lit(flashMap, flashMatrix, p) * exp(-1.5 * dtFogDepth(camPos.y, p.y, max(t - clearAir, 0.))) * dt;
+        float s = .5 / (1. + 7. * dtFog[0].x) * edge / (l * l + 1.6) * phase(-dot(v, flashDir.xyz)) * density(p, t) * lit(flashMap, flashMatrix, p) * exp(-1.5 * dtFogDepth(camPos.y, p.y, max(t - clearAir, 0.))) * dt;
         sum += flashCol * s; float g = s * flashCol.g; wT += t * g; w += g;
       }
     }

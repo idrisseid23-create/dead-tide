@@ -83,7 +83,7 @@ export function makeView(ctx, api, house) {
   function life(o, b, h, d, dt) {
     if (b.held > 0 && h.reach) { h.reach('R', w.set(P.x, P.y + .1, P.z), .96); o.held = true; } else if (o.held) { o.held = false; h.reach('R', null); lay(o, poseName(b)); }
     if (d < 9 && b.rolled) {
-      if (b.kind === 'grabber' && !b.quiet) { w.copy(cam.position); o.look ??= w.clone(); o.look.lerp(w, Math.min(1, dt * 1.1)); h.eyes(o.look); o.eyes = true; }            // late
+      if (b.kind === 'grabber' && !b.quiet) { w.copy(api.look?.light || cam.position); o.look ??= w.clone(); o.look.lerp(w, Math.min(1, dt * 1.1)); h.eyes(o.look); o.eyes = true; }            // late
       else if (b.kind === 'survivor') { if (!h.breath && b.phase !== 'died') h.breath = .5; } else if (o.eyes) { o.eyes = false; h.eyes(null); }
     }
     if (b.phase === 'died' && h.breath) h.breath = 0; if (b.phase === 'saved' && !h.breath) h.breath = .8;

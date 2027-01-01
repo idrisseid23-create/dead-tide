@@ -8,8 +8,8 @@ const LAYER = 5, D = 2.57, DECK = TOP + 21.6, clamp = (x, a = 0, b = 1) => Math.
 const NX = [], NZ = []; for (let k = 0; k < 8; k++) { NX.push(Math.sin(k * Math.PI / 4)); NZ.push(-Math.cos(k * Math.PI / 4)); }
 
 export function makeGlass(ctx, tower) {
-  const S = ctx.state, P = S.player, R = ctx.renderer, U = tower?.mats?.U, api = { update() {}, reset() {}, others: 0, panes: [-1, -1], on: false, drawn: 0, people: [] }; if (!R || !U) return api;
-  const cam = new THREE.PerspectiveCamera(), M = new THREE.Matrix4(), look = new THREE.Vector3(), eye = new THREE.Vector3(), head = new THREE.Vector3(), old = new THREE.Color(), rt = [null, null], people = api.people; cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
+  const S = ctx.state, P = S.player, R = ctx.renderer, U = tower?.mats?.U, api = { update() {}, reset() {}, others: 0, panes: [-1, -1], on: false, drawn: 0, people: [], rt: null }; if (!R || !U) return api;
+  const cam = new THREE.PerspectiveCamera(), M = new THREE.Matrix4(), look = new THREE.Vector3(), eye = new THREE.Vector3(), head = new THREE.Vector3(), old = new THREE.Color(), rt = api.rt = [null, null], people = api.people; cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.layers.set(LAYER);
   let lit = false, gone = 0, lastX = 0, lastZ = 0, speed = 0, turn = 0;
   const low = () => ctx.quality?.name === 'low';
 

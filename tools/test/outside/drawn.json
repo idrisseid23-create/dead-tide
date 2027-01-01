@@ -1,0 +1,14 @@
+{
+ "place.boathouse": {
+  "ok": true,
+  "text": "The cold tube light flickers for 1.1 s after you come near and then stays lit."
+ },
+ "place.beach": {
+  "ok": true,
+  "text": "8 waves were asked for in 30 s of standing on the sand (wash3, wash4, wash5, wash1, wash2)."
+ },
+ "place.dockhands": {
+  "ok": true,
+  "text": "Night 5: the group \"forty-one pairs\" is on the planks."
+ }
+}
