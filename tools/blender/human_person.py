@@ -37,7 +37,7 @@ def corners(v, q, uv, n=None, uv1=None, attrs=()):
 
 class Person:
     def __init__(self, name, age=30, sex=1, muscle=0., weight=0., height=0., shape=(), scale=1., expr=(), race='caucasian', seed=1):
-        b = self.b = Base.get(); self.name, self.seed, self.rng = name, seed, np.random.default_rng(seed); v = b.v.copy(); macro(v, sex, age, muscle, weight, height, race)
+        self.extra = {}; b = self.b = Base.get(); self.name, self.seed, self.rng = name, seed, np.random.default_rng(seed); v = b.v.copy(); macro(v, sex, age, muscle, weight, height, race)
         for n, k in shape: add(v, n, k)
         self.neutral_face = v.copy()
         for n, k in expr: add(v, FACE + n, k)
@@ -117,6 +117,10 @@ class Person:
         self.parts.append(Part('tongue', 'skin', v, tris(inv.reshape(q.shape)), uv, w, lods=(0,), group=group))
 
     # ---- helpers for things that lie on the body -----------------------------------------------------------------------
+    def refresh(self):
+        """After moving body points by hand."""
+        self.N = vertex_normals(self.B, self.q); self.tree = BVHTree.FromPolygons(self.B.tolist(), self.q.tolist()); self.__dict__.pop('_kd', None)
+
     def nearest(self, pts, k=3, src=None, W=None):
         """Weights for loose points from the closest body points."""
         src = self.B if src is None else src; W = self.BW if W is None else W
@@ -132,6 +136,16 @@ class Person:
         for p in self.parts:
             if p.mat in ('cloth', 'oilskin'): vs.append(p.v); ts.append(p.tri + o); o += len(p.v)
         return BVHTree.FromPolygons(np.concatenate(vs).tolist(), np.concatenate(ts).tolist())
+
+    # ---- bones beyond the standard ones (eels, chains, crab legs, floating hair) ----
+    extra = None
+
+    def bone(self, name, parent, p):
+        """p in the bind pose; parent None = stands on the root, p then is a standing position. Returns its column."""
+        r = self.rig; p = np.asarray(p, float); self.extra[name] = parent; r.p[name] = p.copy(); r.W[name] = np.eye(3) if parent is None else r.W[parent]; r.q[name] = p.copy() if parent is None else r.q[parent] + r.W[parent] @ (p - r.p[parent]); return len(BONES) + list(self.extra).index(name)
+
+    def one(self, n, col):
+        W = np.zeros((n, len(BONES) + max(len(self.extra), 1))); W[:, col] = 1; return W
 
     # ---- finish --------------------------------------------------------------------------------------------------------
     def shade(self, rays=36, far=.35):
@@ -155,11 +169,12 @@ class Person:
         os.makedirs(CACHE, exist_ok=True); blob, off, J = [], 0, {'name': self.name, 'parts': [], 'bones': [], 'meta': self.meta}
         def put(a, t):
             nonlocal off; d = np.ascontiguousarray(a, t).tobytes(); d += b'\0' * (-len(d) % 4); blob.append(d); o = off; off += len(d); return o
-        r = self.rig
-        for k in BONES:
-            pa = PARENT[k]; t = r.q[k] - (r.q[pa] if pa else 0); R = r.W[k]; M = np.eye(4); M[:3, :3] = R; M[:3, 3] = r.q[k] - R @ r.p[k]; G = np.eye(4); G[:3, 3] = -r.q[k]; ib = G @ M        # bind point -> bone space
+        r = self.rig; names = list(BONES) + list(self.extra)
+        for k in names:
+            pa = self.extra[k] if k in self.extra else PARENT[k]; t = r.q[k] - (r.q[pa] if pa else 0); R = r.W[k]; M = np.eye(4); M[:3, :3] = R; M[:3, 3] = r.q[k] - R @ r.p[k]; G = np.eye(4); G[:3, 3] = -r.q[k]; ib = G @ M        # bind point -> bone space
             J['bones'].append({'name': k, 'parent': pa, 't': t.tolist(), 'ibm': ib.T.ravel().tolist()})
         for p in self.parts:
+            if p.W.shape[1] < len(names): p.W = np.pad(p.W, ((0, 0), (0, len(names) - p.W.shape[1])))
             top = np.argsort(-p.W, 1)[:, :4]; w = np.take_along_axis(p.W, top, 1); w[w < .004] = 0; w /= w.sum(1, keepdims=True); wi = np.round(w * 255).astype(int); wi[:, 0] += 255 - wi.sum(1); top[wi == 0] = 0
             e = {'name': p.name, 'mat': p.mat, 'nv': len(p.v), 'nt': len(p.tri), 'budget': p.budget, 'lods': list(p.lods), 'group': p.group, 'v': put(p.v, 'f4'), 'n': put(p.n, 'f4'), 'uv': put(p.uv, 'f4'), 'col': put(np.clip(p.col, 0, 1), 'f4'), 'j': put(top, 'u1'), 'w': put(wi, 'u1'), 'tri': put(p.tri, 'u4')}
             if p.uv1 is not None: e['uv1'] = put(p.uv1, 'f4')

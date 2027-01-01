@@ -93,6 +93,8 @@ def atlas():
     for i, s in enumerate(('Bar it before midnight.', 'Look through the slot. Ask the name.', 'Nobody has walked here. Nobody can.', 'If he is wet he has come from the sea.', 'If he knows your name, leave it barred.')): text(d, (60, 148 + i * 66), s, font(ITAL, 42), '#2b2a33', r=r, jit=1.3)
     place('rules', age(im, 422, .7)); chart(place, r); pages(place, r); small(S, place, r)
     p = TEX + '/tower_atlas.webp'; S.save(p, quality=88, method=5, exact=True); print('atlas', os.path.getsize(p) // 1024, 'KB')
+    if os.path.exists(pf.replace('.png', '_shut.png')):                              # the same sheet, half size, every eye shut: swapped onto the frames for one scare
+        place('portraits', Image.open(pf.replace('.png', '_shut.png')).convert('RGB')); q = TEX + '/tower_atlas_shut.webp'; S.resize((1024, 1024), Image.LANCZOS).save(q, quality=86, method=5); print('shut', os.path.getsize(q) // 1024, 'KB')
 
 
 def chart(place, r):

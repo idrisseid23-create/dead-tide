@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, TAU = Math.PI * 2;
 export function createView(ctx, { pos, prev, vel, gait, out, nerves }) {
   const S = ctx.state, P = S.player, cam = ctx.camera, e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), eye = new THREE.Vector3(pos.x, pos.y + 1.62, pos.z), at = new THREE.Vector3(), right = new THREE.Vector3(), ahead = new THREE.Vector3();
-  let feetY = pos.y, feetV = 0, h = 1.62, dip = 0, dipV = 0, roll = 0, leanF = 0, breath = 0, bob = 0, amt = 0, t = 0, yaw0 = 0, turn = 0, jp = 0, jpV = 0, jr = 0, jrV = 0, lids = 0, blinkT = 3, blinkK = 0, cutNow = true, lowK = 0;
+  let feetY = pos.y, feetV = 0, h = 1.62, dip = 0, dipV = 0, roll = 0, leanF = 0, breath = 0, bob = 0, amt = 0, t = 0, yaw0 = 0, turn = 0, jp = 0, jpV = 0, jr = 0, jrV = 0, bend = 0, lids = 0, blinkT = 3, blinkK = 0, cutNow = true, lowK = 0;
   const V = {
     eye, lids: 0, offset: new THREE.Vector3(), roll: 0, effort: 0, breath: 0, get eyeHeight() { return h; }, hold: null, tiltP: 0, tiltR: 0, // tilt: the boat under him. hold: {pos, quat, k} another piece of code may take the camera (being dragged, rowing)
     cut() { cutNow = true; dip = dipV = jp = jpV = jr = jrV = 0; }, land(v) { dipV -= Math.min(2.6, v * .33); nerves.shake = Math.min(1, nerves.shake + clamp((v - 4) * .07, 0, .5)); }, step(side, running) { dipV -= running ? .16 : .05; jrV += side * (running ? .09 : .02); },
@@ -22,7 +22,7 @@ export function createView(ctx, { pos, prev, vel, gait, out, nerves }) {
       const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw), side = vel.x * cs + vel.z * sn, fwd = vel.x * sn - vel.z * cs, wl = (P.windPush || 0) * (1 - P.lee); roll += ((side * -.0052 - turn * .0042 * clamp(sp, 0, 3) * .4) * sway - roll) * k(6); leanF += (clamp(fwd, -2, 5) * .0024 * sway - leanF) * k(4);
       const sh = nerves.shake * nerves.shake * (.3 + .7 * sway), cold = clamp(P.cold / 100 - .45, 0, .55) * .0045 * sway + clamp(P.fear / 100 - .5, 0, .5) * .004 * sway, n1 = Math.sin(t * 31.3) * .6 + Math.sin(t * 53.7 + 1) * .4, n2 = Math.sin(t * 37.1 + 2) * .6 + Math.sin(t * 61.9) * .4, slow1 = Math.sin(t * .61) * .6 + Math.sin(t * 1.37 + .7) * .4, slow2 = Math.sin(t * .47 + 2) * .6 + Math.sin(t * 1.13) * .4;
       right.set(cs, 0, sn); ahead.set(sn, 0, -cs); const low = clamp(-P.pitch - .5, 0, 1); lowK += (low - lowK) * k(12); // looking down, the neck bends forward and the eyes move over the chest
-      eye.set(at.x, feetY + h, at.z).addScaledVector(right, bx + sh * n1 * .02).addScaledVector(ahead, .11 + lowK * .08 + leanF * .6); eye.y += by + br + dip + sh * n2 * .015 - lowK * .03;
+      eye.set(at.x, feetY + h, at.z).addScaledVector(right, bx + sh * n1 * .02).addScaledVector(ahead, .11 + (bend += ((S.lamp.beam.held ? .14 : 0) - bend) * k(4)) + lowK * .08 + leanF * .6); eye.y += by + br + dip + sh * n2 * .015 - lowK * .03;
       const wob = (.0016 + .004 * effort) * sway; e.set(P.pitch + slow1 * wob + br * .35 + jp + sh * n2 * .05 + cold * n1 - leanF + dip * .12 + (P.boat ? 0 : wl * .01 * slow1) + V.tiltP, -P.yaw + slow2 * wob + sh * n1 * .04 + cold * n2, roll + jr + sh * n2 * .05 + Math.sin(ph) * .0042 * amt * run * sway + wl * .016 * slow2 * sway + V.tiltR, 'YXZ');
       q.setFromEuler(e); const H = V.hold; if (H && H.k > 0) { eye.lerp(H.pos, H.k); q.slerp(H.quat, H.k); } cam.position.copy(eye); cam.quaternion.copy(q); V.roll = e.z;
       // lids: sleep coming, and an ordinary blink now and then

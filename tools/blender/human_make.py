@@ -10,6 +10,7 @@ from human_person import Person, Part, CACHE
 from human_wear import *
 from human_hair import *
 from human_props import *
+from human_boots import boots
 TEX = os.path.join(ROOT, 'assets/tex'); _tx = {}
 
 
@@ -25,7 +26,7 @@ def finish(P, skin='dead', rays=36, stripe='stripe_col'):
     """Shade, far colours, write."""
     t = time.time(); P.shade(rays); P.meta['skin'] = skin; P.meta['height'] = float(P.height)
     for p in P.parts:
-        if p.mat == 'skin': c = sample(f"skin_{skin.split('_')[0]}_col", p.uv)
+        if p.mat == 'skin': c = np.clip(sample(f"skin_{'live' if skin == 'pale' else skin.split('_')[0]}_col", p.uv) * ((1.15, 1.6, 1.95) if skin == 'pale' else 1), 0, .8)
         elif p.mat == 'eye': c = sample('eye_col', p.uv)
         elif p.mat == 'hair': c = np.full((len(p.v), 3), .42)
         else: c = sample(stripe, p.uv1) if p.uv1 is not None else sample(p.mat + '_col', p.uv)
@@ -43,8 +44,8 @@ def trousers(P, color, legs=1.93, waist=None, slack=.10, frames=18, budget=3600,
     return pc.sew(name, mat, color, budget=budget, dirt=soak(.45, 3, wet)) if sew else pc
 
 
-def top(P, color, sleeve=1.9, hem=None, neck=.5, offset=.007, slack=.10, frames=20, budget=6500, mat='cloth', over=(), stripes=False, name='shirt', gap=.005, collar=0., depth=.018, thick=.0035, wet=.25, sew=True, bend=.4, skirt=None, dense=1, mass=.35, flare=.2, rings=9):
-    hy = P.rig.q['hips'][1]; hem = hem if hem is not None else hy - .07 * P.scale; r = (P.y > hem - .035) & (P.arm < sleeve + .1) & (P.hand < .45) & (P.w('neck') + P.headw < neck) & (P.w('foot', 'toe', 'shin') < .1); r &= ~((P.w('thigh') > .75) & (P.y < hem)); pc = Piece(P, r, [('y', hem)] + ([('arm', sleeve)] if sleeve else []), offset)
+def top(P, color, sleeve=1.9, hem=None, neck=.5, offset=.007, slack=.10, frames=20, budget=6500, mat='cloth', over=(), stripes=False, name='shirt', gap=.005, collar=0., depth=.018, thick=.0035, wet=.25, sew=True, bend=.4, skirt=None, dense=1, mass=.35, flare=.2, rings=9, bare=None):
+    hy = P.rig.q['hips'][1]; hem = hem if hem is not None else hy - .07 * P.scale; r = (P.y > hem - .035) & ((P.arm < sleeve + .1) if sleeve else (P.w('arm', 'fore', 'twist') < .42)) & (P.hand < .45) & (P.w('neck') + P.headw < neck) & (P.w('foot', 'toe', 'shin') < .1); r &= ~((P.w('thigh') > .75) & (P.y < hem)); r &= ~((P.B[:, 0] > 0) & (P.arm > .22)) if bare == 'R' else True; pc = Piece(P, r, [('y', hem)] + ([('arm', sleeve)] if sleeve else []), offset)
     L = [l for l in pc.rim() if np.median(pc.a['y'][l, 0]) > P.rig.q['neck'][1] - .1 * P.scale and len(l) > 20]
     for l in L: pc.v[l] = laplace_loop(pc.v[l], 6)
     if collar and L: raise_collar(P, pc, L[0], collar)
@@ -63,7 +64,7 @@ def raise_collar(P, pc, L, h, lean=.25, rings=2):
     m = len(L); p0 = pc.v[L].copy(); c = p0.mean(0); out = norm((p0 - c) * [1, 0, 1]); n0 = len(pc.v); prev = L; Q, U = [], []; add = {k: [] for k in pc.a}; arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(p0, -1, 0) - p0, axis=1))])
     for r in range(1, rings + 1):
         f = r / rings; p = p0 + np.array([0, h * f, 0]) + out * lean * h * f; ids = n0 + (r - 1) * m + np.arange(m)
-        for k in add: add[k].append(p if k == 'v' else pc.a[k][L] + (h * f if k == 'y' else 0))
+        for k in add: add[k].append(p if k == 'v' else np.full((m, 1), .8) if k == 'pin' else pc.a[k][L] + (h * f if k == 'y' else 0))
         Q.append(np.stack([prev, np.roll(prev, -1), np.roll(ids, -1), ids], 1)); U.append(np.stack([np.stack([arc[:-1], np.full(m, h * (f - 1 / rings))], 1), np.stack([arc[1:], np.full(m, h * (f - 1 / rings))], 1), np.stack([arc[1:], np.full(m, h * f)], 1), np.stack([arc[:-1], np.full(m, h * f)], 1)], 1)); prev = ids
     Q, U = np.concatenate(Q), np.concatenate(U); d = {(int(a), int(b)) for f in pc.q for a, b in zip(f, np.roll(f, -1))}
     if (int(Q[0, 0]), int(Q[0, 1])) in d: Q, U = Q[:, [1, 0, 3, 2]], U[:, [1, 0, 3, 2]]
@@ -124,7 +125,7 @@ def sailor4():
 
 def sailor5():
     """55, heavy. Black oilskin jacket over nothing much, thick neck, sparse hair."""
-    P = Person('sailor5', 57, 1, .0, .85, -.05, [('head/head-fat', .5) if False else ('head/head-round', .6), ('neck/neck-double-incr', .8), ('lr:cheek/cheek-volume-incr', .6), ('nose/nose-point-width-incr', .7), ('nose/nose-width3-incr', .4), ('mouth/mouth-scale-horiz-decr', .2), ('lr:eyes/eye-bag-incr', .7), ('stomach/stomach-tone-decr', .6), ('asym/asym-jaw-1-l', .4)], seed=25)
+    P = Person('sailor5', 57, 1, .0, .85, -.05, [('head/head-round', .6), ('neck/neck-double-incr', .8), ('lr:cheek/cheek-volume-incr', .6), ('nose/nose-point-width-incr', .7), ('nose/nose-width3-incr', .4), ('mouth/mouth-scale-horiz-decr', .2), ('lr:eyes/eye-bag-incr', .7), ('stomach/stomach-tone-decr', .6), ('asym/asym-jaw-1-l', .4)], seed=25)
     tr = trousers(P, (.045, .043, .042), slack=.13, budget=2600); top(P, (.034, .037, .038), over=(tr,), sleeve=1.9, collar=.05, slack=.12, offset=.014, gap=.008, thick=.005, bend=2.5, budget=4600, name='jacket', mat='oilskin', wet=.1, hem=P.rig.q['hips'][1] - .10 * P.scale); placket(P, .0, -.30, .25, (.032, .035, .036)); buttons(P, .0, [P.rig.q['chest'][1] + y for y in (-.25, -.12, .01, .14)], .010, (.05, .045, .03))
     hair(P, (.05, .046, .042), (.03, .06), 80, front=.085, fringe=.2, grey=.5, bald=.055); brows(P, (.05, .045, .04), 80, 1.1, grey=.4); body(P, 0); finish(P)
 
@@ -139,13 +140,13 @@ def maud():
     """34, stewardess. Grey-navy dress to the knee, white collar, hair come down."""
     P = Person('maud', 34, 0, -.1, -.15, .1, [('head/head-oval', .5), ('mouth/mouth-cupidsbow-incr', .4), ('mouth/mouth-lowerlip-volume-incr', .3), ('lr:eyes/eye-scale-incr', .25), ('nose/nose-scale-horiz-decr', .25), ('lr:cheek/cheek-bones-incr', .3), ('breast/breast-volume-vert-down', .2), ('asym/asym-brown-2-r', .3), ('asym/asym-mouth-1-l', .3)], seed=31)
     top(P, (.070, .082, .105), sleeve=1.35, hem=P.rig.q['hips'][1] - .02, skirt=P.rig.q['shinL'][1] + .02, collar=0., neck=.25, offset=.006, slack=.09, flare=.16, rings=11, budget=6400, name='dress', wet=.35, frames=26); band(P, P.rig.q['spine'][1] + .03, .030, (.045, .05, .06), name='belt', mat='cloth', buckle=(.3, .3, .3)); collar_flat(P, (.42, .42, .39)); buttons(P, 0., [P.rig.q['chest'][1] + y for y in (-.05, .02, .09, .16)], .007, (.35, .35, .33))
-    hair(P, (.040, .024, .016), (.16, .30), 190, front=.064, fringe=.5, width=(.0035, .008), part_side=.4); brows(P, (.035, .024, .018), 60, .7); body(P, 0, budget=5600); weed(P, [((.06, cy(P, .36), .05), (.3, -1, .2), .30, .013)]); finish(P)
+    hair(P, (.040, .024, .016), (.16, .30), 170, front=.064, fringe=-.24, width=(.0035, .008), part_side=.9); brows(P, (.035, .024, .018), 60, .7); body(P, 0, budget=5600); weed(P, [((.06, cy(P, .36), .05), (.3, -1, .2), .30, .013)]); finish(P)
 
 
 def keeper():
     """The player. Yellow raincoat with the hood down, dark trousers, black rubber boots. Living skin. The head is its own mesh."""
     P = Person('keeper', 33, 1, .15, -.1, .05, [('head/head-oval', .3), ('nose/nose-hump-incr', .3), ('chin/chin-prominent-incr', .2)] + [(n, k * .5) for n, k in GAUNT], seed=41)
-    bt = boots(P, 1.38, TAR, budget=2600); tr = trousers(P, (.048, .050, .056), legs=1.55, slack=.12, budget=2200, over=()); ct = top(P, YELLOW, over=(tr,), sleeve=1.96, neck=.12, offset=.017, slack=.13, gap=.010, thick=.005, bend=3.5, budget=8200, name='coat', mat='oilskin', wet=.06, hem=P.rig.q['hips'][1] - .02, skirt=P.rig.q['shinL'][1] + .10, flare=.16, rings=9, frames=24, depth=.03)
+    tr = trousers(P, (.048, .050, .056), legs=1.52, slack=.10, budget=2200, flare=.0); ct = top(P, YELLOW, over=(tr,), sleeve=1.96, neck=.5, collar=.040, offset=.016, slack=.13, gap=.010, thick=.005, bend=3.5, budget=8200, name='coat', mat='oilskin', wet=.06, hem=P.rig.q['hips'][1] - .02, skirt=P.rig.q['shinL'][1] + .06, flare=.17, rings=10, frames=26, depth=.03); boots(P, 1.36, TAR, over=(tr,))
     placket(P, .012, -.56, .22, np.array(YELLOW) * .92, width=.05); buttons(P, .012, [P.rig.q['chest'][1] + y for y in (-.50, -.36, -.22, -.08, .06, .19)], .0115, np.array(YELLOW) * .55); hood_down(P, np.array(YELLOW) * .95)
     hair(P, (.035, .026, .020), (.04, .075), 120, fringe=.8, group='keeper_head'); brows(P, (.03, .022, .017), 70, group='keeper_head'); body(P, 3, head_budget=5200, budget=5600, group='keeper_head'); finish(P, 'live')
 
@@ -174,9 +175,16 @@ def beard(P, color, length=.07, n=260, grey=0., gap=True):
     st.part(P, 'beard', (0,), W=jw); s1.part(P, 'beard1', (1,), W=jw)
 
 
+def stubble(P, color=(.34, .335, .32), n=420):
+    """Two days without a razor: a pale bloom on the skin and short fine hairs."""
+    st = Strips(); r = P.rig; k = P.scale * P.headk; e = (r.p['eyeL'] + r.p['eyeR']) / 2; d = (P.B - e) / k; m = (P.headw + P.w('neck') > .5) & ~P.ear & (d[:, 1] < -.038 - .02 * (np.abs(d[:, 0]) < .03)) & (d[:, 1] > -.135) & (d[:, 2] < .07) & (np.abs(d[:, 0]) < .078); mouth = np.hypot(d[:, 0] / .030, (d[:, 1] + .068) / .012) < 1; m &= ~mouth; g = m * (.5 + .5 * noise3(P.B, 180, 9)) * .45; P.tint = P.tint * (1 - g[:, None]) + g[:, None] * np.array([.95, 1.25, 1.5]); P.tint = np.clip(P.tint, 0, 1); q = P.q[m[P.q].all(1)]
+    for i in range(n): f = q[P.rng.integers(len(q))]; w = P.rng.dirichlet([1, 1, 1, 1]); p, nn = w @ P.B[f], norm(w @ P.N[f]); dr = norm(nn * .8 + np.array([P.rng.normal(0, .3), -.9, 0])); L = P.rng.uniform(.0025, .0055) * k; st.add(np.array([p - nn * .0005, p + dr * L]), np.repeat(nn[None], 2, 0), np.array([.00055, .0002]) * k, np.array(color) * P.rng.uniform(.7, 1.2), lift=.2)
+    st.part(P, 'stubble', (0,))
+
+
 def placket(P, x, y0, y1, color, width=.042, mat='oilskin', name='placket'):
     """The buttoned strip down the front. Heights relative to the chest joint, standing."""
-    c = P.rig.p['chest'][1]; ys = np.linspace(y0, y1, 12) * P.scale + c; strap(P, [(x, y, -.5) for y in ys], width * P.scale, color, name, mat, thick=.0035, n=36)
+    c = P.rig.p['chest'][1]; ys = np.linspace(y0, y1, 12) * P.scale + c; strap(P, [(x, y, -.5) for y in ys], width * P.scale, color, name, mat, thick=.0035, n=36, straight=True)
 
 
 def collar_flat(P, color, mat='cloth'):
@@ -191,4 +199,5 @@ def collar_flat(P, color, mat='cloth'):
 
 
 if __name__ == '__main__':
-    for n in sys.argv[1:]: t = time.time(); print(n); globals()[n](); print(f'  {n} total {time.time() - t:.1f} s', flush=True)
+    import human_make2
+    for n in sys.argv[1:]: t = time.time(); print(n); (globals().get(n) or getattr(human_make2, n))(); print(f'  {n} total {time.time() - t:.1f} s', flush=True)

@@ -3,7 +3,7 @@
 // People come from ctx.sys.humans (one model per look: sailor1..6, maud, joss). A model that is not there falls back to one that is: see NEXT.
 // Sheets: assets/models/sheets.glb (tools/blender/sheets.py), one draw call for each of: two shapes of cover, folded, wire, label.
 import { PEOPLE } from './bodies-data.js';
-import { addPoses, TURN } from './bodies-poses.js';
+import { addPoses } from './bodies-poses.js';
 import { groundHeight } from '../world/ground.js';
 
 const NEXT = ['sailor4', 'sailor1', 'sailor2', 'sailor3', 'sailor5', 'sailor6', 'joss'], FAR = 95;
@@ -15,13 +15,14 @@ export function makeView(ctx, api, house) {
   const modelFor = (n) => H()?.has?.(n) ? n : NEXT.find(k => H()?.has?.(k)) || null;
   const inView = (x, y, z, wide = .35) => { v.set(x - cam.position.x, y - cam.position.y, z - cam.position.z); const d = v.length(); if (d < .01) return true; return v.dot(fwd) / d > wide && d < 60; };
 
+  const FRONT = ['drowned', 'face_down', 'lie_front2'], BACK = ['back', 'lie_back2'];
   function poseName(b) {
-    if (b.phase === 'drag') return 'lie_drag'; if (b.phase === 'saved') return 'lie_curl'; if (b.phase === 'bunk' || b.phase === 'named') return b.who % 3 ? 'lie_line' : 'lie_folded';
-    if (b.face !== 'up') return b.who === 13 ? 'joss' : b.id % 2 ? 'lie_front' : 'lie_front2'; if (b.kind === 'survivor') return 'lie_curl'; if (b.who === 12) return 'lie_folded'; return b.id % 2 ? 'lie_back' : 'lie_back2';
+    if (b.phase === 'drag') return 'lie_drag'; if (b.phase === 'saved') return 'curled'; if (b.phase === 'bunk' || b.phase === 'named') return b.who % 3 ? 'lie_line' : 'hands_folded';
+    if (b.face !== 'up') return b.who === 13 ? 'joss' : FRONT[b.id % 3]; if (b.kind === 'survivor') return 'curled'; if (b.who === 12) return 'hands_folded'; return BACK[b.id % 2];
   }
   // Put the person where the body is. settle() lays chest, head and limbs on the sand; it is not cheap, so only when a body comes to rest.
   function lay(o, name, fade) {
-    const b = o.b, h = o.h, turn = TURN[name] || 0; o.name = name; h.yaw = b.yaw + turn; h.root.position.set(b.x, b.y, b.z); h.root.quaternion.setFromAxisAngle(UP, -h.yaw);
+    const b = o.b, h = o.h; o.name = name; h.yaw = b.yaw; h.root.position.set(b.x, b.y, b.z); h.root.quaternion.setFromAxisAngle(UP, -h.yaw);
     const flat = b.phase === 'bunk' || b.phase === 'named' || b.phase === 'saved', G = flat ? () => b.y : ground; h.pose(name); try { h.settle(G, { sink: flat ? .035 : .022, tilt: !flat }); } catch (x) { if (!o.warned) { o.warned = true; console.warn('[bodies] could not settle', h.name, x); } h.root.position.y = b.y - .78 * h.size; }
     o.lift = h.root.position.y - b.y; o.tilt.copy(h.root.quaternion); if (fade) { /* the turn itself is hidden by your own arms and the sheet of water running off him */ }
   }
@@ -65,8 +66,8 @@ export function makeView(ctx, api, house) {
         if (b.phase === 'washing') { // rides in on the wash, rocking, legs last
           const sea = Math.sin(clock * 1.9 + b.id) * .5 + Math.sin(clock * 1.2) * .5, f = Math.min(1, Math.max(0, (b.x - b.x1) / 4)); r.position.set(b.x, b.y + o.lift + f * .03 * sea, b.z); q.setFromEuler(e.set(.05 * sea * f, 0, .12 * f * Math.sin(clock * 1.4 + b.id))); r.quaternion.copy(o.tilt).multiply(q);
         } else if (b.phase === 'drag') { // follows your hand; heels stay low
-          h.yaw = b.yaw + Math.PI; const s = .6, fx = Math.sin(b.yaw), fz = -Math.cos(b.yaw), pit = Math.atan2(ground(b.x + fx * s, b.z + fz * s) - ground(b.x - fx * s, b.z - fz * s), s * 2), g = Math.min(1, dt * 10), jog = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0)) * Math.sin(clock * 6.5);
-          q.setFromEuler(e.set(-pit - .05, -h.yaw, jog * .025)); r.quaternion.slerp(q, g); r.position.set(b.x, b.y + o.lift + .05, b.z);
+          h.yaw = b.yaw; const s = .6, fx = Math.sin(b.yaw), fz = -Math.cos(b.yaw), pit = Math.atan2(ground(b.x + fx * s, b.z + fz * s) - ground(b.x - fx * s, b.z - fz * s), s * 2), g = Math.min(1, dt * 10), jog = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0)) * Math.sin(clock * 6.5);
+          q.setFromEuler(e.set(pit + .05, -h.yaw, jog * .025)); r.quaternion.slerp(q, g); r.position.set(b.x, b.y + o.lift + .05, b.z);
         } else if (o.roll > 0) { // turned over by the shoulder: the last of the turn is seen, the first is under your hands
           o.roll = Math.max(0, o.roll - dt); const k = o.roll / .5; q.setFromAxisAngle(w.set(0, 0, 1), k * k * .85); r.quaternion.copy(o.tilt).multiply(q); r.position.set(b.x, b.y + o.lift + k * .05, b.z);
         }

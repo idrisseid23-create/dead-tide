@@ -109,7 +109,9 @@ def main():
     # mouth interior and sockets are dark and wet
     gum = mix(np.repeat(lin('3a2c33')[None], len(P), 0), lin('15121a'), sm(-.13, -.07, P[:, 2])); sock = np.isin(I, (5736, 12941))
     dead[mouth] = gum[mouth] * .8; live[mouth] = gum[mouth] * [1.7, 1.05, 1.]; dead[sock] = lin('3d3036') * .6; live[sock] = lin('6b3a3a') * .6; rough[mouth | sock] = .22; thin[mouth] = .1
-    for a in (dh, young, old): a[mouth | sock] = (fbm3(P[mouth | sock], 300, 2, 170) - .5) * 1e-4
+    # a glove a size too big: long soft folds lying across every limb, small crumples between them (climbers)
+    st = P * np.array([1., 1., 1.]); q1 = np.stack([fbm3(P, 14, 3, 191 + k) - .5 for k in range(3)], 1) * .045; f1 = 1 - np.abs(noise3(st + q1, 42, 195) * 2 - 1) * 1.9; f2 = 1 - np.abs(noise3(st + q1 * .6, 95, 196) * 2 - 1) * 2.1; glove = np.minimum(h, 9) * .6 + np.clip(f1, 0, 1) ** 2 * 1.9e-3 + np.clip(f2, 0, 1) ** 2 * .75e-3 - wr * 2.4e-4 - fine * 1.2e-4
+    for a in (dh, young, old, glove): a[mouth | sock] = (fbm3(P[mouth | sock], 300, 2, 170) - .5) * 1e-4
     print('paint', round(time.time() - t0, 1))
 
     def full(a, k): o = np.zeros((N, N, k), np.float32); o[M] = a if k > 1 else a[:, None]; return dilate(o, M, max(4, N // 200))
@@ -122,9 +124,9 @@ def main():
     save('skin_dead_col', srgb(swatches(full(dead, 3), '8d8a72', '3b3540'))); save('skin_live_col', srgb(swatches(full(live, 3), 'a89c82', '6d3a3c')))
     # normal maps: slope of the height divided by the real size of a pixel, per island
     Pf = full(P, 3); gx = (np.roll(Pf, -1, 1) - np.roll(Pf, 1, 1)) / 2; gy = (np.roll(Pf, 1, 0) - np.roll(Pf, -1, 0)) / 2; E1, F1, G1 = (gx * gx).sum(-1), (gx * gy).sum(-1), (gy * gy).sum(-1); su, sv = np.sqrt(E1), np.sqrt(G1); med = np.median(su[M]); su, sv = np.clip(su, med * .2, med * 6), np.clip(sv, med * .2, med * 6)
-    for name, a in (('skin_dead_nrm', dh), ('skin_live_nrm', young), ('skin_old_nrm', old + grain * 1e-4)):
+    for name, a in (('skin_dead_nrm', dh), ('skin_live_nrm', young), ('skin_old_nrm', old + grain * 1e-4), ('skin_glove_nrm', glove + grain * .6e-4)):
         H_ = full(a, 1)[..., 0]; dx = (np.roll(H_, -1, 1) - np.roll(H_, 1, 1)) / 2 / su; dy = (np.roll(H_, 1, 0) - np.roll(H_, -1, 0)) / 2 / sv; edge = ~(M & np.roll(M, 1, 0) & np.roll(M, -1, 0) & np.roll(M, 1, 1) & np.roll(M, -1, 1)); dx[edge] = dy[edge] = 0
-        n = norm(np.stack([-np.clip(dx, -1.5, 1.5), -np.clip(dy, -1.5, 1.5), np.ones_like(dx)], -1)); save(name, n * .5 + .5, q=90)
+        n = norm(np.stack([-np.clip(dx, -1.5, 1.5), -np.clip(dy, -1.5, 1.5), np.ones_like(dx)], -1)); save(name, n * .5 + .5, N // 2 if 'glove' in name else None, q=90)
     save('skin_orm', full(np.stack([ao, rough, thin], 1), 3), N // 2); print('done', round(time.time() - t0, 1))
 
 

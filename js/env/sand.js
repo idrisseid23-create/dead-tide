@@ -7,6 +7,7 @@
 //        Left and right alternate by themselves. depth may be left out. yaw = where the toes (or the head of a body) point.
 //   groove(x0,z0,x1,z1,w,d)      a dragged thing
 //   effect('breathe', {x,z,r,seconds,period,amp})  effect('handprint', {x,z,yaw})  effect('bubbleline', {seconds,behind})
+//   effect('bodyprint', {x,z,yaw})   the dent of a body that is not there
 //   effect('trail', {x0,z0,x1,z1,shape,step})      effect('dents', {points:[[x,z,yaw]..]})      each returns {stop()}
 //   The player's own steps are pressed here from the bus event `step`; nobody else should press them (a double is ignored).
 //   heel {x,z,tilt}: how far waves have dug under the heels of someone standing at the water's edge (tilt in radians)
@@ -41,6 +42,7 @@ export default function create(ctx) {
     handprint: (e, t) => { const d = t < 2.4 ? -.026 * sm(0, 2.4, t) : t < 3.4 ? -.026 * (1 - sm(2.4, 2.9, t)) + .020 * sm(2.6, 3.4, t) : .020; if (t - e.last > .1 || t >= 3.4) { e.last = t; stamp(e.x, e.z, e.yaw, 'hand', d, e.side, 1.06, .6, t >= 3.4); if (t > .2 && t < .35) bus.emit('sand:hand', e); } return t >= 3.4; },
     bubbleline: (e, t) => { if (t >= e.seconds) return true; if (t - e.last > .38) { e.last = t; e.n++; const z = P.z + (e.n % 2 ? .08 : -.08) + Math.sin(e.n * 2.1) * .2 - Math.sign(P.vz || 1) * e.behind, d = env.rest + .9 + .35 * Math.sin(e.n * .7); let x = 47; while (x > X0 + 1 && F.baseVal(x, z, 1) < d) x -= .08; if (F.inside(x, z)) { stamp(x, z, 0, 'round', .010, 1, .16, .7); stamp(x + .05, z + .04, 0, 'round', .008, 1, .09, .7); v3.set(x, F.height(x, z) + .01, z); ctx.sys.particles?.burst?.('bubbles', v3, { size: .02, n: 5 }); ctx.sys.audio?.play?.('bubble_pop', { pos: v3, gain: .25, rate: 1 + Math.sin(e.n) * .2 }); } } return false; },
     trail: (e, t) => { const L = Math.hypot(e.x1 - e.x0, e.z1 - e.z0), yaw = Math.atan2(e.x1 - e.x0, -(e.z1 - e.z0)); while (e.n * e.step <= L && (!e.pace || e.n * e.step <= t * e.pace)) { const k = e.n * e.step / L, s = e.n % 2 ? 1 : -1, o = e.shape === 'small' ? .045 : .08; press(e.x0 + (e.x1 - e.x0) * k + Math.cos(yaw) * o * s, e.z0 + (e.z1 - e.z0) * k + Math.sin(yaw) * o * s, yaw + s * .09, e.shape + (s > 0 ? 'R' : 'L')); e.n++; } return e.n * e.step > L; },
+    bodyprint: (e) => { press(e.x, e.z, e.yaw || .9, 'body', e.depth); return true; },      // where a body lay, and no body
     dents: (e) => { for (const p of e.points) press(p[0], p[1], p[2] || 0, 'body', e.depth); return true; },
   };
   function effect(kind, o = {}) {

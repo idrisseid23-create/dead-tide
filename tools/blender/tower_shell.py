@@ -136,7 +136,7 @@ def partition(rm, i):
     """Board wall round the stairwell that comes up from below, with the landing doorway at its end."""
     id, R, y, th = rm.id, RAD[rm.id], FLOOR[rm.id], theta(i); Rc = R - STAIR_W - .1; a0, a1 = th - 130, th - LAND; top = y + CEIL + .26
     tint = dict(workshop=(.62, .5, .38), radio=(.5, .58, .5), bunk=(.6, .66, .62), watch=(.5, .46, .4), service=(.62, .3, .26))[id]
-    p = cyl_wall(Rc, y, top, 'planks', a0=a0, a1=a1, inward=False, lump=.002, da=4, dy=.3).uvrot().tint(*tint).dirty(.45, 1.5, 7, low=y); rm.add(p)
+    p = cyl_wall(Rc, y, top, 'planks', a0=a0, a1=a1, inward=True, lump=.002, da=4, dy=.3).uvrot().tint(*tint).dirty(.45, 1.5, 7, low=y); rm.add(p)
     e0, e1 = W(a0, Rc), W(a0, R + .03); up = lambda v, h: v + [0, h, 0]
     rm.add(patch(up(e1, y), up(e0, y), up(e0, top), up(e1, top), 'planks', 5, 12).uvrot().tint(*tint).dirty(.45, 1.5, 7, low=y))
     rm.add(put([rbox(.09, CEIL + .26, .09, 'wood', .008, (1, 8, 1)).tint(.55)], a0, Rc + .01, y + (CEIL + .26) / 2)); rm.add(lathe([(Rc - .02, y), (Rc - .02, y + .12), (Rc, y + .135)], 'wood', 24, a0=a0, a1=a1).flip().tint(.5) if False else tube(arc(Rc - .012, a0, a1, y + .065, 24), .065, 'wood', 4, flat=.25).tint(.5).dirty(.4))
@@ -225,7 +225,7 @@ def well(g, i):
     up, Rb, y1 = UP[i + 1], RAD[UP[i + 1]], FLOOR[UP[i + 1]]; a0, a1 = theta(i) + HOLE0, theta(i) + RAMP; lamp = up == 'lamp'; top = y1 + (CEIL + .26 if not lamp else 0); Ri = Rb - STAIR_W
     g.add(cyl_wall(Rb, y1 - .34, top if not lamp else y1 + .02, 'plaster', a0=a0, a1=a1, lump=.005).tint(.8).dirty(.5, 1.2, 9)); g.add(sector(Rb, RAD[UP[i]] + .02, a0, a1, y1 - .34, 'plaster', up=False, nr=2).tint(.6))
     bot = y1 - .3; fas = 'planks' if not lamp else 'metalpaint'; T = (.62, .55, .46) if not lamp else (.34, .31, .28)
-    p = cyl_wall(Ri, bot, top if not lamp else y1, fas, a0=a0, a1=a1, inward=True, lump=0, da=4, dy=.3); g.add((p if lamp else p.uvrot()).tint(*T).dirty(.45, 1.5, 7))
+    p = cyl_wall(Ri, bot, top if not lamp else y1, fas, a0=a0, a1=a1, inward=False, lump=0, da=4, dy=.3); g.add((p if lamp else p.uvrot()).tint(*T).dirty(.45, 1.5, 7))
     g.add(sector(Ri - .1, Ri, a0, a1, bot, 'wood', up=False, nr=2).tint(.6))                       # lower lip
     e0, e1 = W(a0, Ri - .1), W(a0, Rb + .03); v = lambda p, h: p + [0, h, 0]; t_ = top if not lamp else y1
     q = patch(v(e0, bot), v(e1, bot), v(e1, t_), v(e0, t_), fas, 5, 10 if not lamp else 2).tint(*T).dirty(.45, 1.5, 7); g.add(q if lamp else q.uvrot())

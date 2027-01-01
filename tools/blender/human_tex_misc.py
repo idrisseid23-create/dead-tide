@@ -84,11 +84,12 @@ def cloth():
 
 
 def oilskin():
-    """Half a metre of waxed cotton: stiff flat facets, sharp worn creases, grime in the folds, water film."""
-    N = 1024; u, v = uvgrid(N, N); w1, w2 = tf(u, v, 2, 601, 3) * .12, tf(u, v, 2, 605, 3) * .12; d1, d2 = worl(u + w1, v + w2, 6, 611); e1, e2 = worl(u - w2, v + w1, 13, 613); cr = np.clip(1 - (d2 - d1) * 5.5, 0, 1); cr2 = np.clip(1 - (e2 - e1) * 6, 0, 1) * smooth(-.25, .2, tf(u, v, 3, 615, 2)); roll = tf(u + w2, v - w1, 3, 617, 3)
-    wv = (np.sin(u * 2 * np.pi * 320) * np.sin(v * 2 * np.pi * 320)); h = roll * 5e-3 + cr ** 2 * 1.6e-3 + cr2 ** 2 * .8e-3 + wv * 2.2e-5 + tf(u, v, 60, 619, 3) * 1.2e-4; save('oilskin_nrm', nmap(h, .5, 1.), 90)
-    grime = tf(u, v, 3, 621, 5, .6); worn = cr ** 3 * smooth(-.1, .3, tf(u, v, 5, 625, 3)); col = .80 + grime * .34 - smooth(.35, .95, cr) * .16 * (1 - worn) + worn * .10 - cr2 ** 2 * .08 + tf(u, v, 90, 627, 2) * .06; drip = smooth(.18, .5, tf(u, v, 24, 629, 3, .6, fv=2)) * .22; col = col - drip * smooth(-.2, .3, grime)
-    c3 = np.stack([col, col * (1 - .05 * np.clip(.3 - grime, 0, 1)), col * (1 - .22 * np.clip(.25 - grime, 0, 1))], -1); save('oilskin_col', srgb(np.clip(c3, .04, 1))); rough = np.clip(.36 - grime * .22 + worn * .28 + wv * .02 - drip * .3, .14, .8); ao = np.clip(1 - cr ** 2 * .3, 0, 1); save('oilskin_orm', np.stack([ao, rough, 0 * ao], -1)[::2, ::2], 82)
+    """Half a metre of waxed cotton: soft rolls, a few sharp folded creases, grime, runs of water. Creases come from ridged noise, so they start and stop instead of closing into cells."""
+    N = 1024; u, v = uvgrid(N, N); w1, w2 = tf(u, v, 2, 601, 3) * .10, tf(u, v, 2, 605, 3) * .10; rid = lambda a, b, sd, k: np.clip(1 - np.abs(tf(u * 1 + a, v + b, k, sd, 3, .45)) * 5.5, 0, 1)
+    cr = rid(w1, w2, 611, 4) ** 3 * smooth(-.05, .35, tf(u, v, 3, 612, 2)); cr2 = rid(-w2, w1, 613, 9) ** 4 * smooth(0, .4, tf(u, v, 4, 615, 2)); roll = tf(u + w2, v - w1, 3, 617, 3); roll2 = tf(u - w1, v + w2, 7, 618, 3)
+    wv = (np.sin(u * 2 * np.pi * 320) * np.sin(v * 2 * np.pi * 320)); h = roll * 6.0e-3 + roll2 * 1.9e-3 + cr * 1.1e-3 + cr2 * .45e-3 + wv * 2.6e-5 + tf(u, v, 60, 619, 3) * 1.1e-4; save('oilskin_nrm', nmap(h, .5, 1.), 90)
+    grime = tf(u, v, 3, 621, 5, .6); worn = cr * smooth(-.1, .3, tf(u, v, 5, 625, 3)); col = .82 + grime * .32 - cr * .05 + worn * .07 + roll2 * .10 + tf(u, v, 90, 627, 2) * .06; drip = smooth(.18, .5, tf(u, v, 24, 629, 3, .6, fv=2)) * .20; col = col - drip * smooth(-.2, .3, grime)
+    c3 = np.stack([col, col * (1 - .05 * np.clip(.3 - grime, 0, 1)), col * (1 - .22 * np.clip(.25 - grime, 0, 1))], -1); save('oilskin_col', srgb(np.clip(c3, .04, 1))); rough = np.clip(.38 - grime * .22 + worn * .22 + wv * .02 - drip * .3, .15, .8); ao = np.clip(1 - cr * .25, 0, 1); save('oilskin_orm', np.stack([ao, rough, 0 * ao], -1)[::2, ::2], 82)
 
 
 def stripe():

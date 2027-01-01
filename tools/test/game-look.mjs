@@ -19,7 +19,7 @@ const SCENES = {
   },
   // bodies: who, kind, phase to reach; the camera looks at the body from `from` metres (x, z) and height up
   bodies: {
-    joss: { who: 13, from: [-1.5, 1.6, 1.5] }, front: { who: 3, from: [-.9, 1.1, 1.0] }, back: { who: 3, rolled: true, from: [-.8, 1.05, 1.0] }, maud: { who: 12, from: [-1.3, 1.7, 1.5] }, grabber: { who: 5, kind: 'grabber', rolled: true, held: true, from: [-.9, 1.1, 1.5] },
+    joss: { who: 13, from: [-1.5, 1.6, 1.5] }, front: { who: 9, from: [-.9, 1.1, 1.0] }, back: { who: 3, rolled: true, from: [-.9, 1.2, 1.1] }, maud: { who: 12, from: [-1.3, 1.7, 1.5] }, grabber: { who: 5, kind: 'grabber', rolled: true, held: true, from: [-.9, 1.1, 1.5] },
     drag: { who: 3, rolled: true, drag: true, from: [-1.1, 1.3, 1.3] }, survivor: { who: 0, kind: 'survivor', rolled: true, from: [-1.2, 1.7, 1.4] }, storm: { storm: true, from: [-7, -2, 2.4] }, gallery: { storm: true, beam: true, from: [-38, -2, 26] },
   },
   // things set down, on the boathouse floor

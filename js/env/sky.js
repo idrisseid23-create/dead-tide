@@ -4,7 +4,8 @@
 //   sun 0..1          dawn 0..1 (hour 9 to 10)       ambient  1 on a clear moonlit night, .3 in a storm, about 12 at full dawn
 //   ambientColor, zenith, horizon  [r,g,b] linear    flash 0..1 lightning right now, flashDir [x,y,z] towards it
 // moonBlink()       night 3 scare: the moon is in the wrong place, and blinks
-// Drawing: dome (fog off, no depth write), lightning bolt, and a small environment map in scene.environment (also ctx.cfg.envMap).
+// Drawing: dome (fog off, no depth write), lightning bolt, and a small environment map in scene.environment (also ctx.cfg.envMap);
+// its strength follows the room you are in: .6 outside, .3 in the lamp room, .05 in closed rooms.
 import * as THREE from 'three';
 import { SKY_UNIFORMS as U, DOME_VERT, DOME_FRAG, cloudNoise } from './sky-glsl.js';
 import { createBolt } from './sky-bolt.js';
@@ -17,7 +18,7 @@ export default function create(ctx) {
   Object.assign(E, { moon: .5, sun: 0, sunDir: [.8, -.2, .4], ambientColor: [.02, .035, .04], zenith: [0, 0, 0], horizon: [0, 0, 0], flash: 0, flashDir: [0, .2, -1] });
   const cloud = new THREE.Vector4(.5, .3, 0, 1), drift = new THREE.Vector4(), lit = new THREE.Vector3(), dark = new THREE.Vector3(), rot = new THREE.Matrix3(), stars = new THREE.Vector2(1, 0);
   const uniforms = { ...U, uCloudTex: { value: noise.tex }, uCloud: { value: cloud }, uDrift: { value: drift }, uCloudLit: { value: lit }, uCloudDark: { value: dark }, uStarRot: { value: rot }, uStars: { value: stars }, uLid: { value: 0 } }, bk = { on: 0, t: 0, off: 0 }, look = new THREE.Vector3();
-  let dome, envScene, pmrem, envRT, bolt, envAge = 99, envDawn = -1, tick = 0, lastStep = -1; const m4 = new THREE.Matrix4(), pole = new THREE.Vector3(0, Math.sin(58.8 * RAD), -Math.cos(58.8 * RAD));
+  let dome, envScene, pmrem, envRT, bolt, envAge = 99, envDawn = -1, envK = .6, tick = 0, lastStep = -1; const m4 = new THREE.Matrix4(), pole = new THREE.Vector3(0, Math.sin(58.8 * RAD), -Math.cos(58.8 * RAD));
   const put = (v, a) => { v.x = a[0]; v.y = a[1]; v.z = a[2]; };
   const dirOf = (out, az, alt) => { out[0] = Math.sin(az * RAD) * Math.cos(alt * RAD); out[1] = Math.sin(alt * RAD); out[2] = -Math.cos(az * RAD) * Math.cos(alt * RAD); };
   const cloudAt = (x, y, z) => { const k = .17 / (y + .11), u = x * k, v = z * k, n = noise.R(u + drift.x, v + drift.y) * .72 + noise.R(u * 3.37 + drift.z, v * 3.37 + drift.w) * .2 + noise.B(u * 3.37 + drift.z, v * 3.37 + drift.w) * .12 - .02; return sm(cloud.x, cloud.x + cloud.y, n); };
@@ -37,7 +38,7 @@ export default function create(ctx) {
   }
   ctx.bus.on('lightning', (e) => { // two pulses inside 0.4 s
     const far = Math.max(60, e.dist); fl.t = ctx.time.now; fl.k = e.tower ? 1.6 : clamp(1.35 / (1 + (far / 2600) ** 1.6), .05, 1.3); fl.two = .17 + ctx.time.now * 7.31 % 1 * .1; fl.x = Math.sin(e.bearing); fl.z = -Math.cos(e.bearing); E.flashDir[0] = fl.x * .97; E.flashDir[1] = .24; E.flashDir[2] = fl.z * .97; U.uFlash.value.set(fl.x * .97, .24, fl.z * .97, 0);
-    fl.bolt = 0; if (bolt && !e.tower && far < 7000) { const c = ctx.camera.position, r = Math.min(far, 2100), k = r / far; fl.bolt = 1; bolt.strike(c.x + fl.x * r, -2, c.z + fl.z * r, 950 * k + 60, fl.x, fl.z, Math.max(.8, 3.4 * k * (r / 900))); }
+    fl.bolt = 0; if (bolt && !e.tower && far < 7000) { const c = ctx.camera.position, r = Math.min(far, 2100), k = r / far; fl.bolt = 1; bolt.strike(c.x + fl.x * r, -2, c.z + fl.z * r, 950 * k + 60, fl.x, fl.z, Math.max(.8, 3.4 * k * (r / 900)), Math.min(1, W.rain * 1.3)); }
   });
   // The moon stands in the wrong place, blinks twice when you look at it, and is back when you look again.
   function blink(dt) {
@@ -69,8 +70,9 @@ export default function create(ctx) {
     fixed(dt) { // clouds ride a wind faster and steadier than the one on the ground
       const s = (5 + W.wind * .9) * .000045 * dt * 1.6, x = Math.sin(W.windDir) * s, z = -Math.cos(W.windDir) * s; drift.x -= x; drift.y -= z; drift.z -= x * 4.1; drift.w -= z * 4.1; flash(); if (bk.on) blink(dt); if (tick++ % 6 === 0) solve();
     },
-    update() {
+    update(dt = 0) {
       if (!dome) return; dome.position.copy(ctx.camera.position); const a = -(ctx.state.clock.h + 3) * 15 * RAD; m4.makeRotationAxis(pole, a); rot.setFromMatrix4(m4); env();
+      const room = ctx.state.player.room, want = !room || room === 'outside' || room === 'balcony' ? .6 : room === 'lamp' ? .3 : .05; envK += (want - envK) * Math.min(1, dt * 3); ctx.scene.environmentIntensity = envK; // closed rooms get next to no sky
     },
   };
 }

@@ -20,8 +20,10 @@ function pack(name) {
     const list = parts.filter(p => p.lods.includes(lod)), idx = new Map(); let fixed = 0, flex = 0; const full = (p) => p.nt, want = (p) => p.budget && lod === 0 ? Math.min(p.nt, p.budget) : p.nt;
     // budgets: level 0 uses each part's own; lower levels share the target by size, and by how much it matters
     const weightOf = (p) => want(p) ** .8 * (p.name === 'head' ? 1.5 : 1), tot = list.reduce((s, p) => s + weightOf(p), 0);
+    // level 0 never passes 28500: whatever can be simplified gives way
+    const sum0 = list.reduce((a, p) => a + want(p), 0), soft = list.reduce((a, p) => a + (p.budget ? want(p) : 0), 0), squeeze = lod === 0 && sum0 > 28500 ? Math.max(.55, (28500 - (sum0 - soft)) / soft) : 1;
     for (const p of list) {
-      let t = lod === 0 ? want(p) : Math.min(p.nt, Math.max(40, TARGET[lod] * weightOf(p) / tot)); let I = p.T;
+      let t = lod === 0 ? want(p) * (p.budget ? squeeze : 1) : Math.min(p.nt, Math.max(40, TARGET[lod] * weightOf(p) / tot)); let I = p.T;
       if (t < p.nt * .97) I = simplify(p, Math.floor(t) * 3, lod); idx.set(p, I); counts[lod] += I.length / 3;
     }
     const groups = new Map(); for (const p of list) { const k = lod === 2 ? (p.group || '') + '|far' : (p.group || '') + '|' + p.mat + (p.U1 ? '_s' : ''); (groups.get(k) ?? groups.set(k, []).get(k)).push(p); }

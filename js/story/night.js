@@ -2,6 +2,7 @@
 // Each night is a file (night1.js ...) exporting { title, sub, weather:[[h,name,seconds]...], events:[{h,id,run(api)*}] , setup(api), low, checkpoint }.
 import { createRunner } from './script.js'; import { createSay } from './say.js'; import { freshRun } from '../core/state.js';
 import { opening } from './opening.js'; import { dawn } from './dawn.js'; import { createTitle } from './title.js';
+import { endingThree } from './endings.js';
 import night1 from './night1.js'; import night2 from './night2.js'; import night3 from './night3.js'; import night4 from './night4.js'; import night5 from './night5.js';
 const NIGHTS = [null, night1, night2, night3, night4, night5], WORD = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 const KEEP = ['tide', 'lamp', 'stir', 'ships', 'bodies', 'money', 'enemies', 'spots', 'flood', 'scares', 'wreck', 'marigold']; // systems that can be saved half way through a night
@@ -38,9 +39,11 @@ export default function create(ctx) {
     checkpoint() { const cp = {}; for (const k of KEEP) { const v = ctx.sys[k]?.snapshot?.(); if (v !== undefined) cp[k] = v; } state.run.cp = structuredClone(cp); save.saveRun({ night: state.run.night, h: C.h }); bus.emit('saved', {}); },
     finishNight() { const n = state.run.night + 1; delete state.run.cp; state.run.night = n; save.saveRun({ night: n, h: 0 }); api.start(n); },   // dawn is over
     lost(text) { if (over) return; over = true; C.running = false; state.run.deaths++; state.perm.deaths = (state.perm.deaths || 0) + 1; save.savePerm(); const at = save.peekRun()?.at; const d = state.run.deaths; try { const v = save.peekRun(); if (v) { v.run.deaths = d; } } catch {} api.fade(1, 1.2); bus.emit('lost', {}); R.run((function* () { yield 2.4; state.mode = 'dead'; ctx.sys.ui?.open?.('dead', { text, at }); })(), 'lost'); },
+    finale(gen, name) { if (state.mode === 'ending') return; over = true; C.running = false; R.stopAll(); ctx.sys.voice?.stop?.(); R.run(gen, name); },
+    endingThree: () => api.finale(endingThree(api), 'ending three'),
     toTitle() { api.clear(); state.mode = 'title'; state.paused = false; title?.show(); ctx.sys.ui?.open?.(state.perm.seenWarning ? 'title' : 'warning', { then: () => ctx.sys.ui.open('title') }); },
     end(id, o) { over = true; C.running = false; state.run.ending = id; state.mode = 'ending'; state.perm.endings[id] = (state.perm.endings[id] || 0) + 1; state.perm.runs++; state.perm.service++; for (const n of state.run.named) if (!state.perm.book.includes(n)) state.perm.book.push(n); save.savePerm(); save.clearRun(); bus.emit('ending', { id }); ctx.sys.ui?.open?.('ending', o); },
-    update(dt) { title?.update(dt); const h = ctx.camHold; if (h) { ctx.camera.position.copy(h.pos); ctx.camera.up.set(0, 1, 0); ctx.camera.lookAt(h.look); } },   // a scene can hold the camera
+    update(dt) { title?.update(dt); const h = ctx.camHold; if (h) { ctx.camera.position.copy(h.pos); ctx.camera.up.set(0, 1, 0); ctx.camera.lookAt(h.look); if (h.roll) ctx.camera.rotateZ(h.roll); } },   // a scene can hold the camera
   };
   bus.on('player:dead', () => api.lost('The sea kept you.'));
   bus.on('stir:wake', (d) => { if (d.ending) { api.endingThree?.() ?? api.lost('The light went out.'); } else api.lost('The light went out. Something moved underneath you.'); });

@@ -16,7 +16,7 @@ def bake(mode, room, spp, seed, size=N):
     t0 = time.time(); s = reset(); d = pickle.load(open(D + 'tower.pkl', 'rb')); marks = json.load(open(D + 'marks.json')); lit, free = {}, {}
     for id in (room, 'stair_' + room):
         for (n, vis), mats in d.get(id, {}).items():
-            if not vis or n.startswith('win_') or n.startswith('pane_') or n == 'lens_glass' or n.startswith('front_door') and mode == 'dark': continue
+            if not vis or n.startswith('win_') or n.startswith('pane_') or n == 'lens_glass': continue
             for (m, q), w in mats.items():
                 if not m.startswith('glow') and m not in ('paneglass', 'lensglass', 'atlas_decal', 'glassjar'): (lit if q else free).setdefault(m, []).append(w)
     def cat(g):
@@ -28,7 +28,7 @@ def bake(mode, room, spp, seed, size=N):
     for m in ob.data.materials: nt = m.node_tree; n = nt.nodes.new('ShaderNodeTexImage'); n.image = img; nt.nodes.active = n
     k = json.load(open(D + 'cal.json'))['w_per_cd']; bg = s.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = 1 if mode == 'dark' else 0
     for a, c, cd, *_ in ({'lit': LAMPS.get(room, []), 'stove': STOVE, 'dark': []}[mode]): point(marks[a], cd * k, tuple(hexc(c)), .3 if room == 'lamp' else .03)
-    c = s.cycles; c.samples = spp; c.seed = seed; c.max_bounces = 6; c.diffuse_bounces = 5; c.sample_clamp_indirect = 4; c.use_adaptive_sampling = False; c.caustics_reflective = c.caustics_refractive = False
+    c = s.cycles; c.samples = spp; c.seed = seed; c.max_bounces = 6; c.diffuse_bounces = 5; c.sample_clamp_indirect = 1.2 if mode != 'dark' else 4; c.use_adaptive_sampling = False; c.caustics_reflective = c.caustics_refractive = False
     ob.data.uv_layers['LM'].active = True; ob.select_set(True); bpy.context.view_layer.objects.active = ob; t1 = time.time(); bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, uv_layer='LM', margin=0, use_clear=True)
     a = np.empty(size * size * 4, 'f'); img.pixels.foreach_get(a); a = a.reshape(size, size, 4); f = f'{D}bake_{mode}_{room}.npz'; old = np.load(f) if os.path.exists(f) and seed else None; sm, w = (a[..., :3] * spp, spp) if old is None or old['s'].shape != a[..., :3].shape else (old['s'] + a[..., :3] * spp, old['w'] + spp); np.savez(f, s=sm, w=w, m=a[..., 3] > .5); e = sm / w; print(f'BAKE {mode} {room} {spp}spp setup {t1 - t0:.1f}s bake {time.time() - t1:.1f}s total spp {int(w)} mean {e[a[..., 3] > .5].mean():.4f} max {e.max():.2f} covered {(a[..., 3] > .5).mean():.2f}')
 

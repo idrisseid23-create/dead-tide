@@ -59,7 +59,7 @@ def hair(P, color=(.030, .026, .022), length=(.05, .09), count=150, front=.060, 
     P.parts.append(Part('haircap', 'hair', v[i] + P.N[ids][i] * lift[i][:, None], tris(cq), u, P.BW[ids][i], gcol, lods=(0, 1, 2), group=group))
     cand = np.nonzero(on & (h > .002))[0]; wts = 1 / (1 + 30 * np.maximum(h[cand] - .05, 0)); wts *= 1 + fringe * 3 * (P.B[cand, 2] < P.rig.p['head'][2] - .05 * P.scale) * (h[cand] < .03); wts /= wts.sum(); st, st1 = Strips(), Strips()
     for c in range(count):
-        i = rng.choice(cand, p=wts); p = P.B[i] + rng.normal(0, .002, 3); out = P.B[i] - crown - np.array([part_side * .03, 0, 0]); out[1] *= .4; d = norm(out + rng.normal(0, .009 * spread, 3) + np.array([0, -.01, back * .05])); L = rng.uniform(*length) * (1.15 if h[i] > .03 else .85); n = 7 if L < .13 else 10; w0 = rng.uniform(*width)
+        i = rng.choice(cand, p=wts); p = P.B[i] + rng.normal(0, .002, 3); out = P.B[i] - crown - np.array([part_side * .03, 0, 0]); out[1] *= .4; d = norm(out + rng.normal(0, .009 * spread, 3) + np.array([0, -.01, back * .05])); L = rng.uniform(*length) * (1.15 if h[i] > .03 else .85); n = 7 if L < .13 else 10 if L < .35 else int(L / .036); w0 = rng.uniform(*width)
         wob = np.cumsum(rng.normal(0, .035 * spread, (n, 3)), 0); pts, nr = walk(P.tree, p, d, L, n, .0045, wob=wob); pts[0] -= nr[0] * .0038; f = np.linspace(0, 1, n); w = w0 * np.minimum(1, f * 4 + .12) * (1 - f ** 1.6 * .88); cc = col * rng.uniform(.6, 1.5); cc = cc + (np.array([.30, .31, .30]) - cc) * (grey * rng.uniform(.3, 1)); st.add(pts, nr, w, cc, u0=rng.uniform(0, 1))
         if c % 3 == 0: st1.add(pts[::2], nr[::2], w[::2] * 1.9, cc, u0=rng.uniform(0, 1))
     st.part(P, 'hair', (0,), group=group); st1.part(P, 'hair1', (1,), group=group)

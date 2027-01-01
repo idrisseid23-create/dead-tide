@@ -17,11 +17,11 @@ export async function loadArrays(ctx, size) {
   const mk = (d, srgb) => { const t = new THREE.DataArrayTexture(d, size, size, n); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; };
   return [mk(col, true), mk(nrm, false)];
 }
-export const GROUND_U = { uGCol: { value: null }, uGNrm: { value: null }, uSplat: { value: null }, uGW: { value: new THREE.Vector4(.3, 0, .2, 0) }, uSea: { value: new THREE.Vector4(0, .3, 0, 0) }, uDrop: { value: 0 } };
+export const GROUND_U = { uGCol: { value: null }, uGNrm: { value: null }, uSplat: { value: null }, uGW: { value: new THREE.Vector4(.3, 0, .2, 0) }, uSea: { value: new THREE.Vector4(0, .3, 0, 0) }, uDrop: { value: 0 }, uSpill: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) } };
 // uGW: wetness, rain, puddle level, time.   uSea: tide level, wave height, 1 = splash, -
 
 export const GROUND_GLSL = /* glsl */`
-uniform sampler2DArray uGCol,uGNrm; uniform sampler2D uSplat; uniform vec4 uGW,uSea; varying vec3 vWP,vWN; varying vec4 vGC;
+uniform sampler2DArray uGCol,uGNrm; uniform sampler2D uSplat; uniform vec4 uGW,uSea,uSpill[4]; varying vec3 vWP,vWN; varying vec4 vGC;
 float gH(vec2 p){ p=fract(p*vec2(127.1,311.7)+.13); p+=dot(p,p+34.5); return fract(p.x*p.y*7.7); }
 float gN(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return mix(mix(gH(i),gH(i+vec2(1,0)),f.x),mix(gH(i+vec2(0,1)),gH(i+vec2(1,1)),f.x),f.y); }
 float gF(vec2 p){ return gN(p)*.55+gN(p*2.13+7.)*.3+gN(p*4.7-3.)*.15; }
@@ -34,7 +34,8 @@ void gRock(vec3 p,vec3 n,float sc,out vec3 c,out vec3 dn,out float r,out float h
   if(w.y>.01){ vec2 u=p.xz, a=px.xz,b=py.xz; c+=w.y*textureGrad(uGCol,vec3(u,0.),a,b).rgb; t=textureGrad(uGNrm,vec3(u,0.),a,b); dn+=w.y*vec3(t.x*2.-1.,0.,t.y*2.-1.); r+=w.y*t.z; h+=w.y*t.w; }
   if(w.x>.01){ vec2 u=vec2(p.z,-p.y)+.37, a=vec2(px.z,-px.y),b=vec2(py.z,-py.y); c+=w.x*textureGrad(uGCol,vec3(u,0.),a,b).rgb; t=textureGrad(uGNrm,vec3(u,0.),a,b); dn+=w.x*vec3(0.,-(t.y*2.-1.),t.x*2.-1.); r+=w.x*t.z; h+=w.x*t.w; }
   if(w.z>.01){ vec2 u=vec2(p.x,-p.y)+.71, a=vec2(px.x,-px.y),b=vec2(py.x,-py.y); c+=w.z*textureGrad(uGCol,vec3(u,0.),a,b).rgb; t=textureGrad(uGNrm,vec3(u,0.),a,b); dn+=w.z*vec3(t.x*2.-1.,-(t.y*2.-1.),0.); r+=w.z*t.z; h+=w.z*t.w; } }
-vec2 gDrops(vec2 p,float t){ vec2 g=vec2(0.); for(int k=0;k<2;k++){ vec2 q=p*(k==0?5.5:8.3)+float(k)*3.7, ci=floor(q), cf=fract(q)-.5; float h=gH(ci), a=fract(t*(1.1+h*.7)+h*9.), d=length(cf-(vec2(h,fract(h*17.))-.5)*.5); float rr=a*.55, w=sin((d-rr)*46.)*smoothstep(.07,0.,abs(d-rr))*(1.-a); g+=normalize(cf+1e-4)*w; } return g; }
+vec2 gDrops(vec2 p,float t){ vec2 g=vec2(0.); float aa=smoothstep(.06,.02,max(fwidth(p.x),fwidth(p.y))*.9); if(aa<=0.) return g;   // rings finer than the screen can show are left out
+  for(int k=0;k<2;k++){ vec2 q=p*(k==0?5.5:8.3)+float(k)*3.7, ci=floor(q), cf=fract(q)-.5; float h=gH(ci), a=fract(t*(1.1+h*.7)+h*9.), d=length(cf-(vec2(h,fract(h*17.))-.5)*.5); float rr=a*.55, w=sin((d-rr)*46.)*smoothstep(.07,0.,abs(d-rr))*(1.-a); g+=normalize(cf+1e-4)*w; } return g*aa; }
 `;
 const MAIN = /* glsl */`
   vec3 p=vWP, n0=normalize(vWN); float dist=length(vViewPosition), steep=1.-n0.y; 
@@ -42,6 +43,7 @@ const MAIN = /* glsl */`
   vec4 sp=vec4(0.); float ao0=vGC.x, cav=.5;
   #else
   vec4 sp=texture2D(uSplat,p.xz/${SPAN.toFixed(1)}+.5); float ao0=vGC.x, cav=vGC.y; if(abs(p.x)>${(SPAN / 2 - .5).toFixed(1)}||abs(p.z)>${(SPAN / 2 - .5).toFixed(1)}) sp=vec4(0.);
+  sp.b=max(sp.b,smoothstep(.52,.72,gN(p.xz*.62+3.))*smoothstep(.45,.6,sp.g)*.55);   // hollows worn into the paths
   #endif
   float big=gF(p.xz*.13+p.y*.21), mid=gF(p.xz*.71+p.y*1.3), fine=gF(p.xz*5.3+p.y*6.1);
   // ---- rock
@@ -60,7 +62,7 @@ const MAIN = /* glsl */`
   vec3 cc; vec2 nn; float rr,hh; float e=(fine-.5)*.38+(h-.8)*.35;
   float mud=smoothstep(.16,.34,sp.g+e*.5)*(1.-smoothstep(.45,.9,steep*2.)); if(mud>.01){ gFlat(3.,p.xz*.5,cc,nn,rr,hh); cc*=.7+.6*big; c=mix(c,cc,mud); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.1,mud); r=mix(r,rr,mud); por=mix(por,.8,mud); h=mix(h,hh,mud); }
   float grs=smoothstep(.34,.62,sp.r+e)*(1.-smoothstep(.5,1.1,steep*2.)); if(grs>.01){ gFlat(1.,p.xz*.5,cc,nn,rr,hh); vec3 g2; vec2 n2; float r3,h3; gFlat(1.,p.zx*.137+.3,g2,n2,r3,h3); cc*=.5+.5*g2/vec3(.030,.030,.018); cc*=.66+.68*mid; cc=mix(cc,vec3(dot(cc,vec3(.3,.6,.1)))*vec3(.97,1.,.92),.45); cc=mix(cc,cc*vec3(1.16,.97,.88),smoothstep(.52,.75,big)*.7); c=mix(c,cc,grs); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.3,grs); r=mix(r,rr,grs); por=mix(por,.85,grs); h=mix(h,hh,grs); soil=grs; }
-  float shl=smoothstep(.50,.68,sp.g+e*.45); if(shl>.01){ gFlat(2.,p.xz/1.5,cc,nn,rr,hh); cc*=.58+.42*smoothstep(.25,.7,mid)+.16*(big-.5); c=mix(c,cc,shl); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.25,shl); r=mix(r,rr,shl); por=mix(por,.5,shl); h=mix(h,hh,shl); }
+  float shl=smoothstep(.50,.68,sp.g+e*.45); if(shl>.01){ gFlat(2.,p.xz/1.5,cc,nn,rr,hh); cc*=.50+.42*smoothstep(.25,.7,mid)+.16*(big-.5); c=mix(c,cc,shl); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.25,shl); r=mix(r,rr,shl); por=mix(por,.72,shl); h=mix(h,hh,shl); }
   float snd=smoothstep(.10,.42,vGC.a+(fine-.5)*.22+(.75-h)*.5-steep*.55); if(snd>.01){ gFlat(4.,p.xz/.7,cc,nn,rr,hh); c=mix(c,cc*.82,snd); dn=mix(dn,vec3(nn.x,0.,nn.y),snd); r=mix(r,.93,snd); por=mix(por,.9,snd); }
   #else
   float shl=0., snd=0., mud=0., grs=0.;
@@ -72,7 +74,8 @@ const MAIN = /* glsl */`
   #ifndef GROUND_ROCK
   pud=smoothstep(0.,.10,sp.b*(1.-snd)+(.80-h)*.35-(1.-uGW.z)*.82)*(1.-smoothstep(.02,.09,steep))*step(.02,sp.b);
   #endif
-  c*=mix(1.,mix(.80,.40,por),wet); r=mix(r,mix(.34,.20,1.-por),wet*.88); r=mix(r,.14,film); dn*=1.-.45*film; c*=1.-.25*film;
+  for(int k=0;k<4;k++) if(uSpill[k].w>0.){ float s=uSpill[k].w*(1.-smoothstep(.62,1.,(length(p.xz-uSpill[k].xy)+(mid-.5)*.9)/uSpill[k].z)); wet=max(wet,s); pud=max(pud,smoothstep(.55,.9,s+(.8-h)*.6)*(1.-smoothstep(.05,.14,steep))*.9); }
+  c*=mix(1.,mix(.72,.34,por),wet); r=mix(r,mix(.34,.20,1.-por),wet*.88); r=mix(r,.14,film); dn*=1.-.45*film; c*=1.-.25*film;
   c=mix(c,c*vec3(.46,.48,.47),pud); r=mix(r,.035,pud); vec3 dp=vec3(0.); if(pud>.01){ vec2 w=vec2(gN(p.xz*7.+uGW.w*.8)-gN(p.xz*7.+.15+uGW.w*.8),gN(p.xz*7.3-uGW.w*.7)-gN(p.xz*7.3+.15-uGW.w*.7))*.05; if(uGW.y>.02&&dist<22.) w+=gDrops(p.xz,uGW.w)*.28*min(1.,uGW.y*2.); dp=vec3(w.x,0.,w.y); } dn=mix(dn,dp-vec3(n0.x,0.,n0.z),pud);
   gAO=ao0*mix(mix(1.,h,.8),1.,pud); gRough=clamp(r,.03,1.); c*=mix(1.,smoothstep(.05,.62,cav+.12),.55*(1.-pud)); c+=c*smoothstep(.62,.95,cav)*.35*(1.-grs)*(1.-pud);
   float nk=1./(1.+dist*.012); gNrm=normalize(n0+(dn-n0*dot(dn,n0)*(1.-pud))*nk); diffuseColor.rgb=max(c,vec3(.006));
@@ -88,5 +91,5 @@ export function groundMaterial({ rock = false } = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=0.;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gNrm,0.)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO; reflectedLight.directDiffuse*=mix(1.,gAO,.45); reflectedLight.directSpecular*=mix(1.,gAO,.6);');
   };
-  m.customProgramCacheKey = () => 'ground4' + rock; return m;
+  m.customProgramCacheKey = () => 'ground7' + rock; return m;
 }

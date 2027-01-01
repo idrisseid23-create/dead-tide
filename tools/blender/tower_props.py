@@ -2,7 +2,7 @@
 fill(rooms) places them. Merged props keep a named node; movers stay objects of their own."""
 from tower_kit import *
 from tower_atlas import rect
-ENAMEL, GREEN, GREY, BLACK, CREAM = (.72, .74, .7), (.17, .27, .2), (.34, .36, .36), (.1, .1, .105), (.6, .58, .48)
+ENAMEL, GREEN, GREY, BLACK, CREAM = (.72, .74, .7), (.1, .2, .17), (.34, .36, .36), (.1, .1, .105), (.6, .58, .48)
 
 
 # ---------- small kit ----------
@@ -136,9 +136,9 @@ def fill(R):
     kitchen(R['kitchen']); P2.workshop(R['workshop']); P2.radio(R['radio']); P2.bunk(R['bunk']); P2.watch(R['watch'])
     import tower_props3 as P3
     P3.service(R['service']); P3.lamp(R['lamp']); P3.cellar(R['cellar'], R['kitchen']); P3.hidden(R)
-def light(rm, name, a, r, y, L=1.0, shade=True):
+def light(rm, name, a, r, y, L=1.0, shade=True, dead=False):
     """Hanging lamp: pivot object, glass child, and a mark where the light sits."""
-    at = W(a, r, y); rm.prop('bulb_' + name, bulb(L, shade), at=at, yaw=0, move=True, L=L); rm.prop('bulbglass_' + name, bulb_glass(L), at=at, yaw=0, move=True, lit=False, parent='bulb_' + name); rm.mark('light_' + name, at=at - [0, L + .02, 0])
+    at = W(a, r, y); rm.prop('bulb_' + name, bulb(L, shade), at=at, yaw=0, move=True, L=L); g = bulb_glass(L); [setattr(q, 'mat', 'glassjar' if dead else q.mat) for q in g]; rm.prop('bulbglass_' + name, g, at=at, yaw=0, move=True, lit=False, parent='bulb_' + name); rm.mark('light_' + name, at=at - [0, L + .02, 0])
 
 
 def kitchen(rm):
@@ -186,9 +186,10 @@ def front_door(rm):
     o += [rbox(.13, .2, .05, 'iron', .006).move(-w + .1, 1.32, -.09), lathe([(.0, .004), (.012, .004), (.016, 0)][::-1], 'brass', 12).rx(90).move(-w + .13, 1.2, .032)]
     for p in o: p.dirty(.35, 3, 5, low=0)
     hz = 3.74; rm.prop('front_door', o, at=(w / 2, .005, hz), yaw=0, move=True); rm.prop('door_ring', ring, at=(w / 2 - w + .13, 1.055, hz), yaw=0, move=True, parent='front_door'); rm.prop('door_slot', [rbox(.24, .1, .01, 'iron', .003), knob(.012, 'iron').ry(180).move(.08, 0, -.006)], at=(w / 2 + fx, 1.645, hz - .05), yaw=0, move=True, parent='front_door', slide=.24); rm.mark('door_handle', at=(-w / 2 + .13, 1.02, hz - .1)); rm.mark('door_slot_eye', at=(0, 1.64, hz - .35)); rm.mark('door_out', at=(0, 0, 5.2), yaw=0); rm.mark('door_in', at=(0, 0, 2.6), yaw=180)
-    fr = [rbox(.11, 2.96, .1, 'wood', .008, (1, 7, 1), 2).move(s * (w / 2 + .06), 1.48, hz - .01).tint(*T) for s in (-1, 1)] + [rbox(w + .24, .09, .1, 'wood', .008, (4, 1, 1), 2).move(0, 2.945, hz - .01).tint(*T)]
+    fr = [rbox(.2, 3.02, .1, 'wood', .008, (1, 7, 1), 2).move(s * (w / 2 + .105), 1.5, hz - .01).tint(*T) for s in (-1, 1)] + [rbox(w + .3, .2, .1, 'wood', .008, (4, 1, 1), 2).move(0, 3.005, hz - .01).tint(*T)]
+    fr += [rbox(.05, 2.92, .03, 'wood', .006, (1, 7, 1)).move(s * (w / 2 - .008), 1.46, hz + .062).tint(*T) for s in (-1, 1)] + [rbox(w, .05, .03, 'wood', .006, (4, 1, 1)).move(0, 2.892, hz + .062).tint(*T), rbox(w + .1, .04, .2, 'iron', .008, (4, 1, 1)).move(0, -.014, hz + .01)]   # stops the leaf shuts against, and an iron sill
     for s in (-1, 1): fr += [rbox(.06, .2, .014, 'iron', .004).move(s * (w / 2 + .12), 1.42, 3.6), tube(smooth_path([[s * (w / 2 + .12), 1.36, 3.6], [s * (w / 2 + .12), 1.33, 3.56], [s * (w / 2 + .12), 1.345, 3.5], [s * (w / 2 + .12), 1.47, 3.485]], 5), .013, 'iron', 9)]
-    rm.add(*[p.dirty(.35, 3, 6, low=0) for p in fr]); rm.prop('door_bar', [rbox(1.72, .135, .07, 'wood', .012, (6, 1, 1), 2).warp(.003, 4).tint(.55).dirty(.35, 3), *[rbox(.05, .14, .076, 'iron', .004).move(x, 0, 0) for x in (-.7, .7)]], at=(0, 1.43, 3.535), yaw=0, move=True)
+    [p.dirty(.35, 3, 6, low=0) for p in fr]; rm.prop('door_frame', fr, at=(0, 0, 0), yaw=0, move=True); rm.prop('door_bar', [rbox(1.72, .135, .07, 'wood', .012, (6, 1, 1), 2).warp(.003, 4).tint(.55).dirty(.35, 3), *[rbox(.05, .14, .076, 'iron', .004).move(x, 0, 0) for x in (-.7, .7)]], at=(0, 1.43, 3.535), yaw=0, move=True)
 
 
 def trapdoor(rm):

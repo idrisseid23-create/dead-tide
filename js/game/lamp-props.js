@@ -6,7 +6,7 @@ export function makeProps(ctx) {
     async init() {
       const g = await ctx.assets.model('can'); let mesh = null; g?.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
       let geo, mat;
-      if (mesh) { mesh.updateWorldMatrix(true, false); geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); const o = ctx.assets.material('metalpaint', { vertexColors: true, metalness: 0 }); o.map = o.metalnessMap = null; o.name = 'can'; mat = o; }
+      if (mesh) { mesh.updateWorldMatrix(true, false); geo = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld); const o = ctx.assets.material('metalpaint', { vertexColors: true, metalness: 0 }); o.map = o.metalnessMap = null; o.color.setRGB(.2, .2, .2); o.name = 'can'; mat = o; }
       else { geo = new T.BoxGeometry(.34, .44, .16); geo.translate(0, .22, 0); mat = new T.MeshStandardMaterial({ color: 0x2a3330, roughness: .55, metalness: .6 }); }
       inst = new T.InstancedMesh(geo, mat, MAX_LOOSE); inst.castShadow = inst.receiveShadow = true; inst.frustumCulled = false; inst.count = 0; inst.name = 'loose cans'; ctx.scene.add(inst);
     },

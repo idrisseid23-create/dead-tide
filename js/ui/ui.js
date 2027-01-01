@@ -13,7 +13,7 @@ export default function create(ctx) {
   const size = () => { document.documentElement.style.setProperty('--ts', settings.textSize); root.style.filter = ''; }; size(); bus.on('settings', size);
   const lockOff = () => { if (document.pointerLockElement) document.exitPointerLock(); }, lockOn = () => { ctx.sys.input?.capture?.(); };
   // ---- subtitles
-  const show = (html, dur, cls) => { if (off || !settings.subs) return; const p = el('p', cls); p.innerHTML = html; subs.append(p); while (subs.children.length > 3) subs.firstChild.remove(); now.push({ p, t: dur }); };
+  const show = (html, dur, cls) => { if (off || !settings.subs) return; const p = el('p', cls); p.innerHTML = html; subs.append(p); while (subs.children.length > 3) subs.firstChild.remove(); now.push({ p, t: ctx.time.now + dur }); };
   bus.on('subtitle', (d) => { const who = NAMES[d.speaker] ?? d.speaker ?? ''; show((who ? `<b>${who}</b>` : '') + esc(d.text), (d.dur || 3) + .5); });
   bus.on('sound:key', (d) => show(`<em>${esc(d.text)}</em>`, 2.6));
   function esc(s) { return String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
@@ -36,7 +36,7 @@ export default function create(ctx) {
     close(v) { const n = screenName; finish(v); if (n && !screenName && !['title', 'warning'].includes(n)) { setPause(false); lockOn(); } },
     pause() { if (!screenName && ['night', 'dawn', 'opening'].includes(state.mode)) api.open('pause'); },
     update(dt) {
-      for (let i = now.length - 1; i >= 0; i--) { now[i].t -= dt; if (now[i].t <= 0) { now[i].p.remove(); now.splice(i, 1); } }
+      for (let i = now.length - 1; i >= 0; i--) { if (ctx.time.now > now[i].t) { now[i].p.remove(); now.splice(i, 1); } }
       const play = ['night', 'dawn', 'opening'].includes(state.mode) && !screenName, it = play ? ctx.sys.interact?.near : null, lab = it ? (typeof it.label === 'function' ? it.label() : it.label) : '', pk = lab || '';
       if (pk !== lastP) { lastP = pk; prompt.classList.toggle('on', !!pk); dot.classList.toggle('on', !!pk); if (pk) { pText.textContent = pk; pKey.textContent = ctx.sys.input?.padActive ? 'A' : 'E'; } }
       dot.style.display = play && !state.player.frozen ? '' : 'none'; const pr = it?.progress ?? ctx.sys.interact?.progress ?? 0; if (pr !== api._pr) { api._pr = pr; pFill.style.height = (pr * 100).toFixed(0) + '%'; }

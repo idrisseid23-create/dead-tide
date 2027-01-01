@@ -63,7 +63,7 @@ export default function create(ctx) {
   function waterAt(x, z, y = 0) { // height of the water surface here. Inside the tower only the flood counts
     if (x * x + z * z < 16 && y > 2) { const f = ctx.state.flood; return f.on ? TOP + f.y : -99; } const o = ctx.sys.ocean; return o?.height ? o.height(x, z) : ctx.state.tide.level;
   }
-  function windAt(p, out) { const w = ctx.state.weather; if (w.vx !== undefined) { out.x = w.vx; out.z = w.vz; } else { const s = w.wind * (1 + w.gust * .5); out.x = Math.sin(w.windDir) * s; out.z = -Math.cos(w.windDir) * s; } out.y = 0; return p.x * p.x + p.z * p.z < 13.5 && p.y > 2 && p.y < TOP + 26 ? 0 : 1; }
+  function windAt(p, out) { const w = ctx.state.weather; if (w.vx !== undefined) { out.x = w.vx; out.z = w.vz; } else { const s = w.wind * (1 + w.gust * .5); out.x = Math.sin(w.windDir) * s; out.z = -Math.cos(w.windDir) * s; } out.y = 0; return p.x * p.x + p.z * p.z < (p.y > TOP + 21 ? 7.4 : 13.5) && p.y > 2 && p.y < TOP + 26 ? 0 : 1; } /* up at the lamp the wall is thinner: 2.7 m out is the balcony */
   function floatPoint(h, b, v, w, lx, ly, lz, vol, cell, mass, drag) { // push up by the water moved, and drag, at one point. Returns how far under (0..1)
     t1.set(lx, ly, lz).applyQuaternion(h.quat); const px = h.pos.x + t1.x, py = h.pos.y + t1.y, pz = h.pos.z + t1.z, s = waterAt(px, pz, py), sub = Math.min(1, Math.max(0, (s - py) / (2 * cell) + .5)); if (sub <= 0) return 0;
     const vx = v.x + w.y * t1.z - w.z * t1.y, vy = v.y + w.z * t1.x - w.x * t1.z, vz = v.z + w.x * t1.y - w.y * t1.x, sp = Math.sqrt(vx * vx + vy * vy + vz * vz), k = Math.min(.45 * mass * 60, (drag * 14 + drag * 420 * sp) * Math.pow(vol, .667)) * sub / 60;

@@ -30,7 +30,7 @@ export function makeHouse(ctx, api) {
   const posOf = (s, out) => { if (!s) return out.set(0, -99, 0); at(s.slab, tmpl); return out.set(tmpl.x, tmpl.y + .3, tmpl.z); };
 
   const slabPos = (out) => { const i = freeSlab(); if (i < 0) return out.set(0, -99, 0); at(i, tmpl); return out.set(tmpl.x, tmpl.y + .2, tmpl.z); };
-  add({ id: 'morgue.slab', pos: slabPos, radius: 5, needLook: false, label: 'Lay the body down', hold: 2, when: () => !!api.dragged && inHouse(S.player.x, S.player.z, .6) && freeSlab() >= 0, use: () => { const b = api.dragged, i = freeSlab(); api.letGo(); house.store(b, i); } });
+  add({ id: 'morgue.slab', pos: slabPos, radius: 6.6, needLook: false, label: 'Lay the body down', hold: 2, when: () => !!api.dragged && inHouse(S.player.x, S.player.z, -.1) && freeSlab() >= 0, use: () => { const b = api.dragged, i = freeSlab(); api.letGo(); house.store(b, i); } });
   const logPos = anchorPos(ctx, 'places', ['morgue.log', 'boathouse.log', 'log'], HOUSE.x0 + .5, BY + 1.2, HOUSE.z1 - .6);
   add({ id: 'morgue.log', pos: logPos, radius: 2.2, label: 'Write the name in the log', hold: 2, when: () => !!pending(), use: () => house.log() });
   const doorPos = anchorPos(ctx, 'places', ['boathouse.door', 'morgue.door'], 33, BY + 1.1, HOUSE.z1 + .35);

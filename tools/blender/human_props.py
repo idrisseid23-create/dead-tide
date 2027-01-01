@@ -28,14 +28,18 @@ def part(P, name, mat, v, t, uv, color, W=None, bone=None, **k):
     col = np.ones((len(v), 4)); col[:, :3] = color; p = Part(name, mat, v, t, uv, W, col, **k); P.parts.append(p); return p
 
 
-def strap(P, pts, width, color, name='strap', mat='cloth', thick=.003, tree=None, n=40, lods=(0, 1), lift=.0025, W=None):
+def strap(P, pts, width, color, name='strap', mat='cloth', thick=.003, tree=None, n=40, lods=(0, 1), lift=.0025, W=None, straight=False):
     """A band laid over the clothes through rough points (they are pulled onto the surface)."""
     tree = tree or P.solid(); pts = np.array(pts, float); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); s = np.linspace(0, L[-1], n); c = np.stack([np.interp(s, L, pts[:, i]) for i in range(3)], 1)
     for _ in range(4): c[1:-1] = c[1:-1] * .5 + (c[2:] + c[:-2]) * .25
     nr = np.zeros_like(c)
     for i in range(n): q, nn, _, _ = tree.find_nearest(c[i]); c[i], nr[i] = q, nn
     for _ in range(3): c[1:-1] = c[1:-1] * .5 + (c[2:] + c[:-2]) * .25; nr[1:-1] += nr[2:] + nr[:-2]; nr = norm(nr)
-    for i in range(n): q, nn, _, d = tree.find_nearest(c[i]); q, nn = np.array(q), np.array(nn); c[i] = q if (c[i] - q) @ nn < 0 else c[i]
+    if straight: # down the front: keeps its line, takes only the depth from the cloth
+        x0 = np.interp(s, L, pts[:, 0]); yy = np.interp(s, L, pts[:, 1]); z = np.array([(lambda h: h[0][2] if h[0] is not None else np.nan)(tree.ray_cast((a, b, -.9), (0, 0, 1), 1.3)) for a, b in zip(x0, yy)]); ok = ~np.isnan(z); z = np.interp(np.arange(n), np.nonzero(ok)[0], z[ok])
+        for _ in range(3): z[1:-1] = np.minimum(z[1:-1], z[1:-1] * .5 + (z[2:] + z[:-2]) * .25)
+        c = np.stack([x0, yy, z], 1); nr = np.repeat(np.array([[0, 0, -1.]]), n, 0)
+    for i in range(0 if straight else n): q, nn, _, d = tree.find_nearest(c[i]); q, nn = np.array(q), np.array(nn); c[i] = q if (c[i] - q) @ nn < 0 else c[i]
     t = norm(np.gradient(c, axis=0)); side = norm(np.cross(t, nr)); o = [(-.5, -.001), (-.5, lift + thick * .6), (0, lift + thick), (.5, lift + thick * .6), (.5, -.001)]; V = np.concatenate([c + side * width * a + nr * b for a, b in o]).reshape(5, n, 3).transpose(1, 0, 2).reshape(-1, 3); uv = np.stack([np.tile([0, .1, .5, .9, 1.], n) * width / .5, np.repeat(s, 5) / .5], 1); T = fix_out(P, V, grid_tris(n, 5), tree); return part(P, name, mat, V, T, uv, color, lods=lods, W=None if W is None else W(V))
 
 
@@ -43,7 +47,7 @@ def band(P, y, width, color, name='belt', mat='oilskin', thick=.004, n=44, tree=
     """A belt at standing height y."""
     tree = tree or P.solid(); off = y - P.rig.q['hips'][1] + P.rig.p['hips'][1]; c = np.array([0, off, P.rig.p['hips'][2] + .0]); pts = []
     for i in range(n):
-        a = i / n * 2 * np.pi; d = np.array([np.sin(a), 0, -np.cos(a)]); r = tree.ray_cast(c + d * .6 * P.scale, -d, .6 * P.scale); pts.append(np.array(r[0]) if r[0] is not None else c + d * .16 * P.scale)
+        a = i / n * 2 * np.pi; d = np.array([np.sin(a), 0, -np.cos(a)]); r = tree.ray_cast(c + d * .31 * P.scale, -d, .31 * P.scale); pts.append(np.array(r[0]) if r[0] is not None else c + d * .16 * P.scale)
     pts = np.array(pts)
     for _ in range(6): pts = np.maximum(pts * 0 - 9, pts * .5 + (np.roll(pts, 1, 0) + np.roll(pts, -1, 0)) * .25)
     out = norm((pts - c) * [1, 0, 1]); pts += out * .004; V, U = [], []
@@ -96,8 +100,8 @@ def head_ring(P, up=.05):
 
 def hat(P, kind, color, band_color=None, mat='cloth', tilt=0., group=None, lods=(0, 1, 2)):
     """'flat' working cap, 'captain' peaked cap, 'fedora'. Lathed on the head's own oval."""
-    a, b, c, top = head_ring(P, .042 if kind != 'fedora' else .036); h = top - c[1]; n = 28; rng = P.rng; A = np.arange(n) / n * 2 * np.pi
-    R = {'flat': [(1.03, -.012), (1.05, .004), (1.16, .016), (1.24, .030), (1.18, h * .72), (.95, h + .006), (.5, h + .014), (.02, h + .015)], 'captain': [(1.03, -.014), (1.045, -.002), (1.05, .028), (1.06, .034), (1.30, .062), (1.30, .070), (1.05, .084), (.5, h + .010), (.02, h + .012)],
+    a, b, c, top = head_ring(P, .042 if kind != 'fedora' else .036); h = top - c[1]; n = 40; rng = P.rng; A = np.arange(n) / n * 2 * np.pi
+    R = {'flat': [(1.02, -.022), (1.05, .000), (1.16, .016), (1.24, .030), (1.18, h * .72), (.95, h + .006), (.5, h + .014), (.02, h + .015)], 'captain': [(1.03, -.014), (1.045, -.002), (1.05, .028), (1.06, .034), (1.30, .062), (1.30, .070), (1.05, .084), (.5, h + .010), (.02, h + .012)],
          'fedora': [(1.52, .012), (1.60, .002), (1.59, -.003), (1.3, -.004), (1.06, .002), (1.05, .012), (1.04, .045), (1.02, h * .7), (.94, h + .012), (.80, h + .028), (.55, h + .020), (.25, h + .012), (.02, h + .010)]}[kind]
     V, U = [], []
     for i, (r, y) in enumerate(R):
@@ -111,11 +115,11 @@ def hat(P, kind, color, band_color=None, mat='cloth', tilt=0., group=None, lods=
     V = np.array(V); T = grid_tris(len(R), n + 1); cen = c + [0, .03, .0]; f = ((np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])) * (V[T].mean(1) - cen)).sum(); T = T if f > 0 else T[:, ::-1]
     parts = [(V, T, np.array(U))]; part(P, 'hat', mat, V, T, np.array(U), color, bone='head', lods=lods, group=group)
     if kind in ('flat', 'captain'): # the peak
-        m = 15; V2 = []; L = .052 if kind == 'captain' else .042
+        m = 21; V2 = []; L = .052 if kind == 'captain' else .042
         for up in (0, .003):
             for j in range(4):
-                for k in range(m): t = (k / (m - 1) - .5) * 2.1; f = j / 3; r = 1.03; ext = L * f * np.cos(t * .74) ** .7; V2.append(c + np.array([np.sin(t) * (a * r + ext * .55), -.008 - .020 * f * np.cos(t) ** 2 + up, -np.cos(t) * (b * r) - ext]))
-        V2 = np.array(V2); g = grid_tris(4, m); T2 = np.concatenate([g, g[:, ::-1] + 4 * m]); part(P, 'peak', 'oilskin' if kind == 'captain' else mat, V2, T2, V2[:, [0, 2]] / .5, (.012, .012, .014) if kind == 'captain' else np.array(color) * .9, bone='head', lods=(0, 1), group=group)
+                for k in range(m): t = (k / (m - 1) - .5) * 2.1; f = j / 3; r = .99; ext = L * f * np.cos(t * .74) ** .7; V2.append(c + np.array([np.sin(t) * (a * r + ext * .55), -.004 - .024 * f * np.cos(t) ** 2 + up, -np.cos(t) * (b * r) - ext - .014 * np.cos(t) * (kind == 'flat')]))
+        V2 = np.array(V2); g = grid_tris(4, m); T2 = np.concatenate([g, g[:, ::-1] + 4 * m]); part(P, 'peak', 'oilskin', V2, T2, V2[:, [0, 2]] / .5, (.012, .012, .014) if kind == 'captain' else np.array(color) * .9, bone='head', lods=(0, 1), group=group)
     if band_color is not None:
         y0, y1 = (.003, .032) if kind == 'fedora' else (-.002, .028); V3 = np.array([c + np.array([np.sin(t) * a * 1.065, y, -np.cos(t) * b * 1.065]) for y in (y0, y1) for t in np.arange(n + 1) / n * 2 * np.pi]); T3 = grid_tris(2, n + 1); f = (np.cross(V3[T3[:, 1]] - V3[T3[:, 0]], V3[T3[:, 2]] - V3[T3[:, 0]]) * (V3[T3].mean(1) - cen)).sum(); part(P, 'hatband', 'cloth', V3, T3 if f > 0 else T3[:, ::-1], V3[:, [0, 1]] / .5, band_color, bone='head', lods=(0,), group=group)
 
@@ -124,7 +128,7 @@ def hood_down(P, color, mat='oilskin', size=1.):
     """The hood lying folded on the shoulders: a soft roll round the neck that widens into a bag at the back."""
     r = P.rig; k = P.scale; nk = r.p['neck'] + np.array([0, .005, .012]) * k; nA, nC = 33, 15; V, U = [], []; tree = P.solid(); rng = P.rng
     for i in range(nA):
-        a = (i / (nA - 1) - .5) * 2 * np.radians(146); bk = np.cos(a * .5) ** 1.5; d = np.array([np.sin(a), 0, np.cos(a)]); rad = (.072 + .030 * bk) * k; drop = .150 * bk ** 3 * size * k; th = (.013 + .017 * bk) * k * size; c = nk + d * rad + np.array([0, .004 - .052 * (1 - bk), -.016 * (1 - bk)]) * k
+        a = (i / (nA - 1) - .5) * 2 * np.radians(146); bk = np.cos(a * .5) ** 1.5; d = np.array([np.sin(a), 0, np.cos(a)]); rad = (.072 + .030 * bk) * k; drop = .150 * bk ** 3 * size * k; en = smooth(0, .22, 1 - abs(a) / np.radians(146)); th = (.013 + .017 * bk) * k * size * (.12 + .88 * en); c = nk + d * (rad + .006 * k) + np.array([0, .004 - .052 * (1 - bk) - .022 * (1 - en), -.016 * (1 - bk)]) * k
         for j in range(nC + 1):
             t = j / nC * 2 * np.pi; ou, upv = np.cos(t), np.sin(t); fold = 1 + .10 * np.sin(a * 7 + t * 2) + .08 * np.sin(a * 13 + 1.3 - t); p = c + d * ou * th * fold * (1.25 if ou > 0 else .8) + np.array([0, upv * th * fold * 1.15, 0]); dn = max(0, -upv) ** 1.0 * (ou > -.55); p = p + np.array([0, -drop * dn, 0]) + d * drop * .16 * dn
             q, n, _, dist = tree.find_nearest(p); s = (p - np.array(q)) @ np.array(n)

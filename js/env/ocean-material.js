@@ -78,7 +78,7 @@ const FRAG = (WN) => /* glsl */`
   float milk=F.b*.75+boil*.35, rise=clamp((vSea.y-s.lvl)/(uSea.y*.42+.12),0.,1.3), crest=rise*rise*(.35+.65*sst(.95,.45,J))+s.brk*.6+sst(.0,.5,s.trainY/(s.dep+.3))*.6;
   vec3 body=mix(vec3(.0020,.0054,.0046),vec3(.030,.033,.026),exp(-max(vSea.y-s.ground,0.)*1.4)*.8); body=mix(body,vec3(.035,.085,.075),clamp(milk,0.,1.)*.55);
   vec3 glow=vec3(.008,.050,.036)*crest+vec3(.03,.075,.065)*milk*.5;
-  diffuseColor.rgb=mix(body,vec3(.58,.61,.59)*(.10+.60*mix(l1.r,l2.r,.55)*mix(l1.b+.35,1.,.5)+.24*bub)*mix(.62,1.,fm),foam); float seaRough=mix(clamp(pow(2.*sig2,.25),.07,.75),.85,foam);
+  diffuseColor.rgb=mix(body,vec3(.58,.61,.59)*(.10+.60*mix(l1.r,l2.r,.55)*mix(l1.b+.35,1.,.5)+.24*bub)*mix(.62,1.22,fm),foam); float seaRough=mix(clamp(pow(2.*sig2,.25),.07,.75),.85,foam);
 #ifdef STRIP
   float ragged=(l2.r-.5)*.10+(l1.r-.5)*.16, wet=sst(-.02,.16,back+ragged), col=max(vSea.y-vG,0.), solid=1.-exp(-col*7.); solid=max(solid,foam); float join=sst(uSw.y-1.6,uSw.y-.3,vD)*sst(.35,.6,s.beach); if(wet*join<.01) discard; diffuseColor.rgb=mix(vec3(.030,.028,.021),diffuseColor.rgb,max(foam,sst(.05,.5,col)));
 #endif
