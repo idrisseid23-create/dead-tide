@@ -32,14 +32,14 @@ export default function create(ctx) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   }
   function stripGeo(step) { // the sand, from well below low water up to the back of the beach
-    const zs = [], ds = []; for (let z = -5; z <= 27.01; z += step * 1.1) zs.push(z); for (let d = -19; d <= 13; d += step * (d < -6 ? 1.6 : 1)) ds.push(d);
+    const zs = [], ds = []; for (let z = -5; z <= 27.01; z += step * 1.1) zs.push(z); for (let d = -19; d <= 13; d += step * (d < -9 ? 1.35 : 1)) ds.push(d);
     const pos = [], aD = [], idx = [], nz = zs.length; for (const d of ds) for (const z of zs) { let lo = 20, hi = 75; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (coast(m, z) > d) lo = m; else hi = m; } pos.push(lo, groundHeight(lo, z), z); aD.push(d); }
     for (let i = 0; i < ds.length - 1; i++) for (let j = 0; j < nz - 1; j++) { const a = i * nz + j, b = a + 1, c = a + nz, e = c + 1; idx.push(a, c, b, b, c, e); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(aD, 1)); g.setIndex(idx); return g;
   }
   function build() {
     const q = ctx.quality, M = q.sea; mesh?.geometry.dispose(); strip?.geometry.dispose(); mat?.dispose(); matS?.dispose(); mat = createSeaMaterial(ctx, false); matS = createSeaMaterial(ctx, true); LOOK_UNIFORMS.uSectors.value = M;
-    const gs = stripGeo(q.name === 'low' ? .5 : q.name === 'high' ? .3 : .38);
+    const gs = stripGeo(q.name === 'low' ? .46 : q.name === 'high' ? .24 : .31);
     if (!mesh) { mesh = new THREE.Mesh(grid(M), mat); strip = new THREE.Mesh(gs, matS); mesh.name = 'sea'; strip.name = 'sea_strip'; for (const o of [mesh, strip]) { o.frustumCulled = false; o.receiveShadow = true; o.matrixAutoUpdate = false; ctx.scene.add(o); } mesh.renderOrder = 5; strip.renderOrder = -5; }
     else { mesh.geometry = grid(M); mesh.material = mat; strip.geometry = gs; strip.material = matS; }
   }

@@ -73,7 +73,7 @@ const FRAG = (WN) => /* glsl */`
   float cov=clamp(F.g*.78,0.,.95), lace=sst(1.-cov,1.-cov+.22,L*.93+.03)*mix(1.,.75,lodf), ce=F.r*1.2, white=sst(1.-ce,1.3-ce,L*.74+bub*.26+.04)*min(1.,F.r*3.);
   float foam=clamp(max(white,lace*(.28+.5*F.g)*(.7+.5*bub)),0.,1.)*(1.-under);
   // the body of the water: black, green where a crest is thin, milky where it holds air, sandy in the shallows
-  float milk=F.b*.75+boil*.5, rise=clamp((vSea.y-s.lvl)/(uSea.y*.42+.12),0.,1.3), crest=rise*rise*(.35+.65*sst(.95,.45,J))+s.brk*.6+sst(.0,.5,s.trainY/(s.dep+.3))*.6;
+  float milk=F.b*.75+boil*.35, rise=clamp((vSea.y-s.lvl)/(uSea.y*.42+.12),0.,1.3), crest=rise*rise*(.35+.65*sst(.95,.45,J))+s.brk*.6+sst(.0,.5,s.trainY/(s.dep+.3))*.6;
   vec3 body=mix(vec3(.0020,.0054,.0046),vec3(.030,.033,.026),exp(-max(vSea.y-s.ground,0.)*1.4)*.8); body=mix(body,vec3(.035,.085,.075),clamp(milk,0.,1.)*.55);
   vec3 glow=vec3(.008,.050,.036)*crest+vec3(.03,.075,.065)*milk*.5;
   diffuseColor.rgb=mix(body,vec3(.60,.65,.64)*(.16+.62*mix(l1.r,l2.r,.55)*mix(l1.b+.35,1.,.5)+.3*bub),foam); float seaRough=mix(clamp(pow(2.*sig2,.25),.07,.75),.85,foam);

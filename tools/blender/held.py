@@ -115,13 +115,13 @@ i.lathe([(.0166, -.066), (.0182, -.064), (.0182, .048), (.0166, .050)], 4, 28); 
 def glove(s):
     k = -1 if s == 'L' else 1; mb = bpy.data.metaballs.new('g'); mb.resolution = .0085; mb.threshold = .55; ob = bpy.data.objects.new('g', mb); bpy.context.collection.objects.link(ob)
     def ball(x, y, z, r, sx=1, sy=1, sz=1): e = mb.elements.new(type='ELLIPSOID'); e.co = (x * k, -z, y); e.radius = r * 1.45; e.size_x, e.size_y, e.size_z = sx, sz, sy
-    ball(.008, -.075, .0, .060, .82, 1, 1); ball(.004, -.118, .002, .058, .86, .8, 1); ball(-.022, -.135, .004, .044, .9, .7, 1.15); ball(-.030, -.098, .004, .034, .8, .9, 1.2); ball(.006, -.02, .004, .044, .85, 1.1, .95); ball(-.020, -.062, -.050, .027, .9, 1.25, .9); ball(-.030, -.098, -.050, .024, .9, 1.1, .9)
+    ball(.008, -.075, .0, .060, .82, 1, 1); ball(.004, -.118, .002, .058, .86, .8, 1); ball(-.022, -.135, .004, .044, .9, .7, 1.15); ball(-.030, -.098, .004, .034, .8, .9, 1.2); ball(.004, -.02, .003, .050, .9, 1.1, .98); ball(.0, .022, .002, .049, .92, .9, .98); ball(-.020, -.062, -.050, .027, .9, 1.25, .9); ball(-.030, -.098, -.050, .024, .9, 1.1, .9)
     bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); bpy.data.objects.remove(ob); g = Item('glove' + s); V = [(v.co.x, v.co.z, -v.co.y) for v in me.vertices]; b = 0; g.v = V
     for p in me.polygons:
         vs = list(p.vertices); ctr = np.mean([V[q] for q in vs], 0); a0 = math.atan2(ctr[2], ctr[0]); uv = []
         for q in vs: x, y, z = V[q]; a = math.atan2(z, x); a += 6.2832 * round((a0 - a) / 6.2832); uv.append(g.uvs(2, 1 - abs(((a / 3.14159 + 1) % 2) - 1), min(1, max(0, -(y - .03) / .22))))
         g.f.append(vs); g.uv.append(uv); g.m.append(0); g.smooth.append(True)
-    g.lathe([(.0385, .0), (.0405, .008), (.0395, .03), (.041, .058), (.0432, .064), (.0432, .07), (.0395, .072), (.036, .06)], 2, 26, at=(0, 0, .002), sq=1.05); [g.tube([(-k * .0395 * math.cos(t) , .012 + j * .013 + q * .006 * t, .002 + .041 * math.sin(t)) for t in np.linspace(-.5, .5, 7)], .0016, 8, 5) for j in range(4) for q in (-1, 1)]; return g.done()
+    g.lathe([(.034, -.012), (.0415, -.006), (.0412, .008), (.0395, .03), (.041, .058), (.0432, .064), (.0432, .07), (.0395, .072), (.036, .06)], 2, 26, at=(0, 0, .002), sq=1.05); [g.tube([(-k * .0395 * math.cos(t) , .012 + j * .013 + q * .006 * t, .002 + .041 * math.sin(t)) for t in np.linspace(-.5, .5, 7)], .0016, 8, 5) for j in range(4) for q in (-1, 1)]; return g.done()
 glove('L'); glove('R')
 for o in list(bpy.context.scene.objects): o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_apply=True, export_yup=True, export_image_format='WEBP', export_image_quality=82, export_animations=False, export_tangents=False)

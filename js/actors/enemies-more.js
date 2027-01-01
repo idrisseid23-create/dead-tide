@@ -62,7 +62,7 @@ export const tangle = {
   start(e, api) { e.x = 1.4; e.z = 1.4; e.y = TOP; e.freed = 0; e.cut = 0; e.men = FIVE.slice(); e.inside = true; api.go(e, 'up'); e.solid = null; },
   pose(e, api, ctx, s) { anim(e, { up: 'tangle_roll', wedge: 'tangle_wedge', reach: 'tangle_reach', free: 'tangle_loosen', over: 'tangle_loosen' }[s ?? e.state]); },
   step(e, dt, api, ctx) {
-    const S = ctx.state, P = S.player, d = Math.hypot(P.x - e.x, (P.y - e.y) * 1.2, P.z - e.z); e.sound -= dt; if (e.sound <= 0) { e.sound = 4 + ctx.rng() * 3; ctx.sys.voice?.say?.('tangle.' + ctx.rng.int(1, 3), { pos: api.v.set(e.x, e.y + 1, e.z) }); api.sound(e, 'rope', { gain: .9 }); }
+    const S = ctx.state, P = S.player, d = Math.hypot(P.x - e.x, (P.y - e.y) * 1.2, P.z - e.z); e.sound -= dt; if (e.sound <= 0) { e.sound = 9 + ctx.rng() * 7; ctx.sys.voice?.say?.('tangle.' + ctx.rng.int(1, 3), { pos: api.v.set(e.x, e.y + 1, e.z) }); api.sound(e, 'rope', { gain: .9 }); }
     const fire = ctx.sys.money?.trapAt?.(e.x, e.y, e.z, 1.5); if (fire?.lit > 0) { e.hp -= 60 * dt; if (e.hp <= 0) return over(e, api, ctx, true); } if (api.burn(e, dt, 9)) return over(e, api, ctx, true);
     switch (e.state) {
       case 'up': { const top = Y.service, near = d < 2.1 && Math.abs(P.y - e.y) < 2; if (near) { api.go(e, 'wedge'); break; } api.stairs(e, top, 1.6 * .62, dt); if (Math.abs(e.y - top) < .05) { if (e.fused !== true) { e.fused = true; ctx.sys.lamp?.tripFuse?.(); } api.go(e, 'wedge'); } break; }

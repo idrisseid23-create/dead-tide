@@ -252,6 +252,8 @@ void main() {
   col = max(col + vol.rgb, 0.);
   // Glow: a real eye and a wet lens both spread a few per cent of the light.
   vec3 bl = textureLod(tBloom, uv, 1.).rgb * .34 + soft(2.) * .28 + soft(3.) * .2 + soft(4.) * .12 + soft(5.) * .06; col = mix(col, bl, .085);
+  // The eye also adapts piece by piece: ground far from the beam's bright pool is seen better than one exposure could show it.
+  float round1 = dot(soft(max(floor(log2(float(textureSize(tBloom, 0).x)) - 3.3), 0.)), vec3(.2126, .7152, .0722)) * e; e *= clamp(pow(.07 / (round1 + .006), .32), .88, 1.9);
   col *= e;
   // Rod vision: in very low light colour goes and everything leans blue-green.
   float l = dot(col, vec3(.2126, .7152, .0722)), rod = 1. - smoothstep(.0, .16, l); col = mix(col, l * vec3(.80, 1.03, 1.06), rod * .6);

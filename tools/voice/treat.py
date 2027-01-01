@@ -35,13 +35,13 @@ def dry_(x, l, r):
 def clean(x, l, r): c = _pad(x, .02, .05); return c.copy(), c
 def close(x, l, r): c = _pad(x, .02, .1); return filt(c, 'high', 70, 2) + .45 * filt(c, 'low', 260, 2) + .25 * filt(c, 'high', 3000, 2), c
 def cellar(x, l, r):
-    c = _pad(x, .02, .9); y = echo(c, room(1.9, .7, r, .014, 8, .016), .55, .85)[:len(c)]; return fade(y, .002, .5), c
+    c = _pad(x, .02, .9); y = echo(c, room(1.9, .7, r, .026, 8, .016), .32, .9)[:len(c)]; return fade(y, .002, .5), c
 def trapdoor(x, l, r):
     c = _pad(x, .02, .9); y = filt(echo(c, room(1.5, .8, r, .014, 8, .016), .8, .5)[:len(c)], 'low', 750, 3); return fade(y, .002, .5), c
 def deep(x, l, r):
     """Crowe: as if the sea were still in his chest, with his ship's bell somewhere under it."""
     c = _pad(x, .25, 1.5); n = len(c); t = np.arange(n) / SR; low = filt(c, 'low', 1150, 3); wob = map_coordinates(low, [np.clip(np.arange(n) - SR * (.016 + .006 * np.sin(2 * np.pi * .7 * t)), 0, n - 1)], order=1)
-    y = low * .95 + wob * .5 + filt(c, 'band', (1100, 3400), 2) * .5 + .4 * filt(c, 'low', 180, 2); y = echo(y.astype(np.float32), room(2.3, .9, r, .02, 6, .03), .5, .85)[:n]
+    y = c * .6 + low * .5 + wob * .3 + .3 * filt(c, 'low', 180, 2); y = echo(y.astype(np.float32), room(2.3, .9, r, .04, 6, .03), .3, .95)[:n]
     y = add(y, filt(bell(311, min(3.2, n / SR - .05), r, .8), 'low', 1500, 2), secs(.03), .17)[:n]; return fade(y, .01, .8), c
 def drip_(x, l, r):
     c = _pad(x, .15, .7); y = filt(c, 'high', 120, 2) + .3 * filt(c, 'high', 2600, 2); ir = room(.45, .4, r, .004, 6, .009); y = echo(y, ir, .16)[:len(c)]; t = r.uniform(.02, .2)
@@ -53,13 +53,13 @@ def floor(x, l, r): c = _pad(x, .05, .5); y = filt(echo(c, room(.6, .8, r), .5)[
 def hollow(x, l, r):
     c = _pad(x, .05, 1.0); y = c * .7
     for d, g in ((.017, .4), (.031, .33)): y = add(y, warp(c, np.full(len(c), 1 + r.uniform(-.006, .006))), secs(d), g)[:len(c)]
-    return fade(echo(filt(y, 'band', (130, 4200), 2), room(1.5, .7, r, .01, 6, .022), .5, .7)[:len(c)], .003, .5), c
+    return fade(echo(filt(y, 'band', (130, 4200), 2), room(1.5, .7, r, .02, 6, .022), .34, .8)[:len(c)], .003, .5), c
 def page(x, l, r): c = _pad(x, .03, .25); y = filt(c, 'band', (85, 6200), 2); return fade(echo(y, room(.4, .7, r), .12)[:len(c)], .003, .15), c
 def copyradio(x, l, r):
     """Your own voice, on a set nobody switched on. A second copy runs a hair behind it."""
     c = _pad(x, .16, .25); y = c * .8; y = add(y, warp(c, np.full(len(c), .991)), secs(.011), .45)[:len(c)]; y = _radio(y.astype(np.float32), r) + crackle(len(c), r, 5, -47); return fade(y, .01, .05), c
 def copycellar(x, l, r):
-    c = _pad(x, .05, 1.0); y = add(c * .8, warp(c, np.full(len(c), .992)), secs(.012), .4)[:len(c)]; y = filt(echo(y, room(1.6, .8, r, .02, 8, .016), .7, .6)[:len(c)], 'band', (140, 1500), 2); return fade(y, .003, .5), c
+    c = _pad(x, .05, 1.0); y = add(c * .8, warp(c, np.full(len(c), .992)), secs(.012), .4)[:len(c)]; y = filt(echo(y, room(1.6, .8, r, .025, 8, .016), .48, .75)[:len(c)], 'band', (140, 1500), 2); return fade(y, .003, .5), c
 def roomradio(x, l, r):
     """Roll Call: she starts on the radio and ends in the room with you."""
     c = _pad(x, .16, .5); n = len(c); k = np.clip((np.arange(n) / SR - n / SR * .36) / (n / SR * .12), 0, 1).astype(np.float32); a = _radio(c, r) + crackle(n, r, 9, -49, .0022); b = filt(c, 'high', 80, 2) + .3 * filt(c, 'low', 250, 2)

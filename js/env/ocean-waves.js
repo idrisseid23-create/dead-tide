@@ -69,7 +69,7 @@ export function seaAt(x0, z0, o) {
 waves.train = { y: 0, brk: 0 };
 // Shape of the shoreward waves at one spot, by depth and seconds to the waterline.
 function trainAt(dep, tc, dl, t, o) {
-  const ks = clamp(Math.pow(dep / 5, -.25), .8, 1.5), cap = .78 * dep, near = sm(5.5, 1, tc), tf = 1.5 - 1.18 * near, tb = 1.6 + .5 * near; let y = 0, br = 0;
+  const ks = clamp(Math.pow(dep / 5, -.25), .8, 1.5), cap = .78 * dep, near = sm(5.5, 1, tc), tf = 1.5 - 1.04 * near, tb = 1.6 + .5 * near; let y = 0, br = 0;
   for (let i = 0; i < NW; i++) { const w = SWASH_UNIFORMS.uSwW.value[i], a = w.x + (t - waves.stamp) - dl + tc; if (a < -5 || a > 7) continue; const raw = waves.near * w.y * ks, H = Math.min(raw, cap), q = a < 0 ? a / tf : a / tb, g = Math.exp(-q * q) - .14 * Math.exp(-((a - 3.6) ** 2) / 3); y += H * g; const b = sm(.8, 1.25, raw / (cap + .001)) * Math.exp(-q * q); if (b > br) br = b; }
   o.y = y; o.brk = br;
 }
@@ -96,7 +96,7 @@ float seaMapped(vec2 p){ return sst(${HALF.toFixed(1)},${(HALF - 12).toFixed(1)}
 vec2 seaUV(vec2 p){ return (p+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; }
 // y: height, z: its slope in time, x: how broken (0..1)
 vec3 seaTrain(float dep,float tc,float dl){
-  float ks=clamp(pow(dep/5.,-.25),.8,1.5), cap=.78*dep, near=sst(5.5,1.,tc), tf=1.5-1.18*near, tb=1.6+.5*near; vec3 r=vec3(0.);
+  float ks=clamp(pow(dep/5.,-.25),.8,1.5), cap=.78*dep, near=sst(5.5,1.,tc), tf=1.5-1.04*near, tb=1.6+.5*near; vec3 r=vec3(0.);
   for(int i=0;i<${NW};i++){ float a=uSwW[i].x-dl+tc; if(a<-5.||a>7.) continue; float raw=uSea.w*uSwW[i].y*ks, H=min(raw,cap), w=a<0.?tf:tb, q=a/w, e=exp(-q*q), e2=.14*exp(-(a-3.6)*(a-3.6)/3.);
     r.y+=H*(e-e2); r.z+=H*(-2.*q/w*e+e2*(a-3.6)*.6667); r.x=max(r.x,sst(.8,1.25,raw/(cap+.001))*e); }
   return r; }

@@ -65,8 +65,9 @@ def eyes():
 
 
 def hair():
-    u, v = uvgrid(512, 512); warp = tf(u, v, 3, 401, 2, fv=2) * .03; s1, s2 = tf(u + warp, v, 48, 402, 3, .6, fv=2), tf(u + warp, v, 14, 403, 2, .6, fv=1); h = s1 * .6 + s2 * .7
-    col = np.clip(.42 + s1 * .42 + s2 * .3, .08, 1); save('hair_col', srgb(np.stack([col] * 3, -1))); save('hair_nrm', nmap(h * 1.0e-3, .06, 1.1), 88)
+    """Wet strands, pressed together. The normal map is kept lossless: lossy WebP turns fine strands into a hatch."""
+    u, v = uvgrid(512, 512); warp = tf(u, v, 3, 401, 2, fv=2) * .03; s0, s1, s2 = tf(u + warp, v, 48, 402, 3, .6, fv=2), tf(u + warp, v, 18, 404, 2, .5, fv=1), tf(u + warp, v, 7, 403, 2, .5, fv=1); h = s1 * .45 + s2 * 1.1
+    col = np.clip(.46 + s0 * .22 + s1 * .24 + s2 * .3, .1, 1); save('hair_col', srgb(np.stack([col] * 3, -1))); n = nmap(h * 1.1e-3, .06, 1.)[::2, ::2]; Image.fromarray((n * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'hair_nrm.webp'), lossless=True, method=6); print('hair_nrm', os.path.getsize(os.path.join(OUT, 'hair_nrm.webp')) // 1024, 'KB')
 
 
 def cloth():
