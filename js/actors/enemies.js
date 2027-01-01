@@ -37,7 +37,7 @@ export default function create(ctx) {
       if (!ok) return false; if (Math.abs(ty - e.y) < .03) { e.y = ty; return true; } const dy = Math.min(Math.abs(ty - e.y), sp * .44 * dt) * up; e.y += dy; const na = STAIR0 + (e.y - TOP) / FLOOR_H * Math.PI; e.x = Math.sin(na) * tr; e.z = -Math.cos(na) * tr; e.yaw = na + up * Math.PI / 2; return false;
     },
     to(e, x, z, sp, dt) { const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .04) return true; const k = Math.min(1, sp * dt / d); e.x += dx * k; e.z += dz * k; let a = Math.atan2(dx, -dz) - e.yaw; e.yaw += wrap(a) * Math.min(1, dt * 7); return d < .2; },
-    grabPlayer(e, dmg) { if (P.caught > 0 || P.hp <= 0) return; ctx.sys.player?.damage?.(dmg, e); if (!ctx.sys.player?.damage) { P.hp = Math.max(0, P.hp - dmg); bus.emit('player:hurt', { n: dmg }); } ctx.sys.player?.shake?.(.35); },
+    grabPlayer(e, dmg) { if (P.caught > 0 || P.hp <= 0 || ctx.time.now < (api.nextGrab || 0)) return; api.nextGrab = ctx.time.now + 1.25;   /* a crowd takes turns: nobody dies in three seconds */ ctx.sys.player?.damage?.(dmg, e); if (!ctx.sys.player?.damage) { P.hp = Math.max(0, P.hp - dmg); bus.emit('player:hurt', { n: dmg }); } ctx.sys.player?.shake?.(.35); },
     fall(e, hard) { e.fallV = 0; api.go(e, 'fall'); bus.emit('enemy:letgo', { e }); },
     hit(ray, dmg, { reach = 1.9, arc = .55, weapon = 'club' } = {}) { // nearest thing in front of a swing or a shot
       let best = null, bd = 1e9; for (const e of S.enemies) { if (e.gone || !TYPES[e.type].hit) continue; const dx = e.x - ray.origin.x, dy = e.y + 1 - ray.origin.y, dz = e.z - ray.origin.z, d = Math.hypot(dx, dy, dz); if (d > reach + .5) continue; const c = (dx * ray.dir.x + dy * ray.dir.y + dz * ray.dir.z) / (d || 1); if (c < 1 - arc * (reach > 4 ? .05 : 1)) continue; if (d < bd) { bd = d; best = e; } }
@@ -60,7 +60,7 @@ export default function create(ctx) {
   function count(type) { let n = 0; for (const e of S.enemies) if (e.type === type && !e.gone && e.state !== 'down') n++; return n; }
   // Three holding you, or no health left, and they take you down to the water
   bus.on('horn', () => api.distract(ctx.map.PLACES.horn[0], ctx.map.PLACES.horn[1], 15));
-  bus.on('player:free', () => { for (const e of S.enemies) if (e.type === 'climber' && !e.gone && ['hold', 'chase', 'inside', 'stove', 'walk', 'up', 'door'].includes(e.state) && Math.hypot(e.x - P.x, e.z - P.z) < 16) api.go(e, 'leave'); });   // you got away: the ones who had you let it be
+  bus.on('player:free', () => { for (const e of S.enemies) if (e.type === 'tangle') e.tired = ctx.time.now + 14; else if (e.type === 'climber' && !e.gone && ['hold', 'chase', 'inside', 'stove', 'walk', 'up', 'door'].includes(e.state) && Math.hypot(e.x - P.x, e.z - P.z) < 16) api.go(e, 'leave'); });   // you got away: the ones who had you let it be
   bus.on('player:caught', () => { for (const e of S.enemies) if (e.type === 'climber' && e.state === 'hold') api.go(e, 'leave'); });
   return api;
 }

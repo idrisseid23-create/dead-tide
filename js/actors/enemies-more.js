@@ -66,7 +66,7 @@ export const tangle = {
     const fire = ctx.sys.money?.trapAt?.(e.x, e.y, e.z, 1.5); if (fire?.lit > 0) { e.hp -= 60 * dt; if (e.hp <= 0) return over(e, api, ctx, true); } if (api.burn(e, dt, 9)) return over(e, api, ctx, true);
     switch (e.state) {
       case 'up': { const top = Y.service, near = d < 2.1 && Math.abs(P.y - e.y) < 2; if (near) { api.go(e, 'wedge'); break; } api.stairs(e, top, 1.6 * .62, dt); if (Math.abs(e.y - top) < .05) { if (e.fused !== true) { e.fused = true; ctx.sys.lamp?.tripFuse?.(); } api.go(e, 'wedge'); } break; }
-      case 'wedge': if (d < 2.2 && e.t > 1.4) api.go(e, 'reach'); else if (d > 5 && e.t > 9) api.go(e, 'up'); break;
+      case 'wedge': if (d < 2.2 && e.t > 1.4 && ctx.time.now > (e.tired || 0)) api.go(e, 'reach'); else if (d > 5 && e.t > 9) api.go(e, 'up'); break;
       case 'reach': if (e.t > .7 && !e.bit) { e.bit = true; if (d < 2.3) { api.grabPlayer(e, 30); const a = Math.atan2(P.x - e.x, -(P.z - e.z)); ctx.sys.player?.push?.(Math.sin(a) * 3, -Math.cos(a) * 3); } } if (e.t > 1.6) { e.bit = false; api.go(e, 'wedge'); } break;
       case 'free': if (e.t > 1.5) api.go(e, e.men.length ? 'wedge' : 'over'); break;
       case 'over': if (e.t > 4) api.remove(e); break;
