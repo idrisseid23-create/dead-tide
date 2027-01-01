@@ -68,7 +68,7 @@ def roomradio(x, l, r):
 TREAT = dict(radio=radio, ship=ship, fakeship=fakeship, tape=tape, dry=dry_, clean=clean, close=close, cellar=cellar, trapdoor=trapdoor, deep=deep, drip=drip_, shiver=shiver, door=door, floor=floor, hollow=hollow, page=page, copyradio=copyradio, copycellar=copycellar, roomradio=roomradio)
 
 # ---------------------------------------------------------------- lines that are not plain speech
-TUNE = [(0, 1.0), (3, .8), (5, .8), (2, 1.0), (0, 1.9)]                 # semitones above the first note, seconds
+TUNE = [(0, 1.2), (3, .9), (7, 1.2), (5, .9), (2, 2.3)]                 # semitones above the first note, seconds. The same five as the accordion in tools/sound/make_fx.py
 def hum(l, r):
     """June humming the accordion tune. A made voice: a soft buzz through the nose, then the radio."""
     out = silence(.1); f0 = 196.0
@@ -77,6 +77,14 @@ def hum(l, r):
         g = np.maximum(0, np.sin(2 * np.pi * ph)) ** 2.2 - .28 + r.standard_normal(n) * .03; y = filt(g, 'band', (200, 420), 1) + .5 * filt(g, 'band', (850, 1250), 1) + .3 * filt(g, 'band', (2100, 2700), 1)
         e = np.minimum(1, t / .09) * np.minimum(1, (d - t) / .16) * (1 + .1 * smooth_noise(n, 4, r)); out = np.concatenate([out, (y * e * .3).astype(np.float32), silence(.04)])
     return out
+def tangle_hum(l, r):
+    """The same tune from five men who each have only one note of it. They come in late and never quite stop."""
+    c = silence(sum(d for _, d in TUNE) * 1.25 + 1.6); q = .3
+    for i, (s, d) in enumerate(TUNE):
+        d = d * 1.25 + .5; n = secs(d); t = np.arange(n) / SR; own = (.996, 1.006, .992, 1.004, .989)[i]; f = 110.0 * own * 2 ** (s / 12) * (1 - .05 * np.exp(-t * 7) + .012 * smooth_noise(n, 3, r)); ph = np.cumsum(f) / SR
+        g = np.maximum(0, np.sin(2 * np.pi * ph)) ** 2.6 - .25 + r.standard_normal(n) * .1; a = (360, 400, 330, 420, 380)[i]; y = filt(g, 'band', (a * .6, a * 1.3), 1) + .45 * filt(g, 'band', (a * 2.1, a * 3.2), 1)
+        e = np.minimum(1, t / .22) * np.minimum(1, (d - t) / .5) * (1 + .25 * smooth_noise(n, 5, r)); c = add(c, fade((y * e * .25).astype(np.float32)), secs(q), 1); q += TUNE[i][1] * 1.25
+    return hollow(c, l, r)
 def crowd_breath(l, r):
     """Hundreds of people breathing in at the same moment, then nothing."""
     n = secs(3.4); y = np.zeros(n, np.float32); t = np.arange(n) / SR
@@ -117,6 +125,7 @@ def finish(line):
     if sp == 'hum': return radio(hum(line, r), line, r, .8)
     if sp == 'crowdbreath': return crowd_breath(line, r)
     if sp == 'tangle': return tangle(line, r)
+    if sp == 'tanglehum': return tangle_hum(line, r)
     if sp == 'cough': return shiver(np.concatenate([cough(r), silence(.25), cough(r)]), line, r)
     x = dry(line, r)
     if sp == 'tape7':

@@ -1,15 +1,16 @@
 // What the sand looks like: shape from the height maps, colour and shine from wetness. A patched MeshStandardMaterial,
 // so every light, shadow and the shared fog work on it. Also builds the mesh: rings of squares, finest at your feet.
 import * as THREE from 'three';
-import { X0, Z0, CELL, NX, NZ, BX, BZ, BCELL } from './sand-field.js';
+import { X0, Z0, CELL, NX, NZ, BX, BZ, BCELL } from './sand-field.js'; import { arcIndex } from '../render/view-arc.js';
 
 // One mesh of nested rings. Each ring has squares twice the size of the one inside. Odd border points sit on their
 // neighbours, so there are no cracks. Moves in steps of its biggest square, so points never slide over the sand.
-export function ringGeometry(cell, N, levels) {
+// from, to: only these rings. With from > 0 the triangles are also sorted by direction, so what lies behind the eye is not drawn.
+export function ringGeometry(cell, N, levels, from = 0, to = levels) {
   const P = [], I = [], map = new Map(); let n = 0;
   const vert = (L, i, j) => { const h = N / 2, c = cell * 2 ** L; if (L < levels - 1) { if ((Math.abs(i) === h) && (j & 1)) j -= 1; if ((Math.abs(j) === h) && (i & 1)) i -= 1; } const k = Math.round(i * 2 ** L) + ',' + Math.round(j * 2 ** L); if (!map.has(k)) { map.set(k, n++); P.push(i * c, 0, j * c); } return map.get(k); };
-  for (let L = 0; L < levels; L++) for (let j = -N / 2; j < N / 2; j++) for (let i = -N / 2; i < N / 2; i++) { if (L && i >= -N / 4 && i < N / 4 && j >= -N / 4 && j < N / 4) continue; const a = vert(L, i, j), b = vert(L, i + 1, j), c = vert(L, i, j + 1), d = vert(L, i + 1, j + 1), t = (x, y, z) => { if (x !== y && y !== z && x !== z) I.push(x, y, z); }; if ((i + j) & 1) { t(a, c, b); t(b, c, d); } else { t(a, c, d); t(a, d, b); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); g.userData.step = cell * 2 ** (levels - 1); return g;
+  for (let L = from; L < to; L++) for (let j = -N / 2; j < N / 2; j++) for (let i = -N / 2; i < N / 2; i++) { if (L && i >= -N / 4 && i < N / 4 && j >= -N / 4 && j < N / 4) continue; const a = vert(L, i, j), b = vert(L, i + 1, j), c = vert(L, i, j + 1), d = vert(L, i + 1, j + 1), t = (x, y, z) => { if (x !== y && y !== z && x !== z) I.push(x, y, z); }; if ((i + j) & 1) { t(a, c, b); t(b, c, d); } else { t(a, c, d); t(a, d, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const big = P.length / 3 > 65535, ix = big ? Uint32Array.from(I) : Uint16Array.from(I); if (from) { const s = g.userData.arc = arcIndex(ix, (v) => Math.atan2(P[v * 3 + 2], P[v * 3]), 24); g.setIndex(new THREE.BufferAttribute(s.index, 1)); } else g.setIndex(new THREE.BufferAttribute(ix, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); g.userData.step = cell * 2 ** (levels - 1); return g;
 }
 export function makeUniforms(field) {
   const half = (data, w, h, name) => { const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType); t.internalFormat = 'RGBA16F'; t.minFilter = t.magFilter = THREE.LinearFilter; t.name = name; t.needsUpdate = true; return t; };

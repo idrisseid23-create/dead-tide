@@ -2,9 +2,10 @@
 //
 // API (beside the contract's beamHits and beamOnDeep):
 //   beamHits(pos, radius) 0..1 x level      beamOnDeep() 0..1          aim(yaw,pitch) / aimAt(x,y,z) turn there at wheel speed, then stop
+//   lensHits(x,z) 0..1 x level: what the glass does to someone standing in the lamp room, by which way the lens is turned (Crowe)
 //   lock(on)  grab(on)  setOn(on)           handFeed(on)  pour()  wipe(pane)  changeBulb()  breakBulb()  fault()  tap()
 //   tripFuse() -> fuses left (the Passenger uses this; at 0 the lamp is out until someone resets them)   trip() all at once   resetFuses()
-//   lose20() the light loses a fifth, in a way you can mend      addCan(litres) one more can in the shed      dropCan()
+//   lose20() the light loses a fifth, in a way you can mend (also on 'player:rescued')      addCan(litres) one more can in the shed      dropCan()
 //   climb -> { mode, speed, every, breakGlass } what the dead do at this light (see lamp-rules.js CLIMB)
 //   shaft(on)  fireShaft(floor?)            snapshot() / restore(o) for the night checkpoint
 // Extra state.lamp fields: cap (highest level allowed, 1), handOn, fuses 0..4, winch{at,L}, loose[] cans lying about {x,y,z,L}, fix{stage,hits,t},
@@ -59,6 +60,7 @@ export default function create(ctx) {
     // ---- the contract
     beamHits: (pos, r) => beam.hits(pos, r),
     beamOnDeep: () => beam.onDeep(),
+    lensHits: (x, z) => beam.lens(x, z),
     get climb() { return climbRule(L.level, S.run.night, L.on); },
     get dirtLoss() { return dirtLoss(L.panes); },
 
@@ -114,6 +116,8 @@ export default function create(ctx) {
     if (L.faultAt.length && S.clock.h >= L.faultAt[0]) { L.faultAt.shift(); api.fault(); }
   }
   function beatStep(dt) { const f = L.fix; f.t += dt; if (f.t >= LAMP.beat) { f.t -= LAMP.beat; bus.emit('gen:beat'); } }
+  // the sea gave you back, and it took a fifth of the light for it
+  bus.on('player:rescued', () => api.lose20());
   // bought cans and bulbs that were not used carry over to the next night
   bus.on('night:end', () => { const left = L.cans + L.loose.length; S.run.items.cans = Math.max(0, Math.min(S.run.items.cans || 0, left)); });
   return api;

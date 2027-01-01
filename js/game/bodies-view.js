@@ -59,7 +59,7 @@ export function makeView(ctx, api, house) {
         if (o.going) { // gone. The sea takes back what it brought; anyone else is simply not there the next time you look
           o.going += dt; if (o.sea) { const k = o.going / 7; r.position.x = b.x + k * k * 9; r.position.y = b.y + o.lift - k * k * 1.5 + Math.sin(k * 9) * .05; r.rotateY(dt * .09); if (k >= 1) { end(o); } } else if (!inView(b.x, b.y, b.z, .2)) end(o); continue;
         }
-        if (b.phase === 'slab' || b.phase === 'logged') { end(o); sig = -1; continue; } if (b.phase === 'carried') { r.visible = false; continue; }
+        if (b.phase === 'slab' || b.phase === 'logged') { end(o); sig = -1; continue; } if (b.phase === 'worn') { end(o); continue; } if (b.phase === 'carried') { r.visible = false; continue; }
         r.visible = d < FAR + 10; if (!r.visible) { if (d > FAR + 25) end(o); continue; }
         h.setLOD(d < 6 ? 0 : d < 20 ? 1 : 2);
         if (b.phase !== o.was) { const a = o.was; o.was = b.phase; if (a === 'washing' || a === 'carried' || b.phase === 'named' && a !== 'bunk') lay(o, poseName(b)); }

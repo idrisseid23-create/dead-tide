@@ -14,15 +14,15 @@ export function createRain(ctx, rng) {
 
   function build() {
     for (const m of [rain, splash, sheets]) if (m) { group.remove(m); m.geometry.dispose(); m.material.dispose(); }
-    const q = ctx.quality; n = q.rain; const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = rng();
+    const q = ctx.quality; n = q.rain; const s = new Float32Array(n * 4); for (let i = 0; i < s.length; i++) s[i] = i % 4 === 3 ? (i >> 2) / n : rng();     // sorted by w: light rain is the first part of the list
     rain = new THREE.Mesh(quads(n, { aQ: new THREE.InstancedBufferAttribute(s, 4) }, 3), new THREE.ShaderMaterial({ uniforms: lit(U), lights: true, fog: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
       vertexShader: `${AIR_LIGHT} attribute vec4 aQ; uniform vec3 uCam,uFall,uVel; uniform vec4 uAmt; uniform float uPx,uT; varying vec4 vC; varying vec3 vQ;
-void main(){ vec4 aS=fract(aQ+position.z*vec4(.373,.617,.239,.131)); const vec3 B=vec3(${BX}.,${BY}.,${BX}.); bool wet=uAmt.z>.5; bool hail=!wet&&aS.z<uAmt.y*.5; float on=wet?step(aS.w,.3):hail?1.:step(aS.w,uAmt.x);
+void main(){ vec4 aS=fract(aQ+position.z*vec4(.373,.617,.239,0.)); const vec3 B=vec3(${BX}.,${BY}.,${BX}.); bool wet=uAmt.z>.5; bool hail=!wet&&aS.z<uAmt.y*.5; float on=wet?step(aS.w,.3):hail?1.:step(aS.w,uAmt.x);
   vec3 f=uFall*(hail?1.45:.85+.3*aS.z); if(wet) f=uFall*.0+vec3(sin(uT*.13+aS.x*40.),sin(uT*.11+aS.y*30.)-uT*.02,cos(uT*.09+aS.z*50.))*.8;
   vec3 r=mod(aS.xyz*B+f-uCam,B)-B*vec3(.5,.42,.5), p=uCam+r; vec3 v=hail?uVel*1.45:uVel*(.85+.3*aS.z); float d=length(r), len=wet?.004+.008*aS.y:hail?.03:(.12+.14*uAmt.x)*(.6+.8*aS.y), w=wet?len*.5:hail?.005:.0009+.0009*aS.y;
   float want=max(w,uPx*d*.62), a=w/want; w=want; vec3 dir=wet?vec3(0.,1.,0.):normalize(v), side=normalize(cross(dir,normalize(r)+1e-4)); p+=side*w*position.x-dir*len*(position.y-.5);
   on*=(wet?1.:openSky(p))*smoothstep(${(BX / 2).toFixed(1)},${(BX / 2 - 3).toFixed(1)},length(r.xz))*smoothstep(.5,2.2,d); vec4 mvPosition=viewMatrix*vec4(p,1.); gl_Position=on<.01?vec4(2.,2.,2.,1.):projectionMatrix*mvPosition;
-  float al=sqrt(a)*on*(wet?.5:hail?.9:.8); vec3 L=airLight(mvPosition.xyz); L/=1.+2.4*max(L.r,max(L.g,L.b)); vC=vec4(L*(hail?.5:wet?.5:.09+.26*aS.y*aS.y*aS.y),al); // near drops in the torch must not burn white vQ=vec3(position.x,position.y*2.-1.,wet||hail?1.:0.);
+  float al=sqrt(a)*on*(wet?.5:hail?.9:.8); vec3 L=airLight(mvPosition.xyz); L/=1.+2.4*max(L.r,max(L.g,L.b)); vC=vec4(L*(hail?.5:wet?.5:.09+.26*aS.y*aS.y*aS.y),al); /* near drops in the torch must not burn white */ vQ=vec3(position.x,position.y*2.-1.,wet||hail?1.:0.);
   #include <fog_vertex>
 }`, fragmentShader: `#include <common>
 #include <fog_pars_fragment>
@@ -57,7 +57,7 @@ uniform sampler2D tF; uniform float uT; varying vec3 vC; varying vec4 vQ; void m
     update(dt, t) {
       ctx.camera.getWorldPosition(cam); const wet = (ctx.cfg.underwater?.on || 0) > .5, amt = W.rain; vel.set(W.vx * .8, -(6.2 + 3 * amt), W.vz * .8); fall.addScaledVector(vel, dt); for (const k of ['x', 'y', 'z']) fall[k] %= (k === 'y' ? BY : BX) * 2000;
       U.uAmt.value.set(amt > .01 ? .12 + .88 * amt : 0, W.hail, wet ? 1 : 0, 0); U.uT.value = t; const h = ctx.sys.render?.size?.sh || ctx.renderer.domElement.height || 720; U.uPx.value = 2 * Math.tan(ctx.camera.fov * Math.PI / 360) / h;
-      rain.visible = wet || amt > .01 || W.hail > .02; rain.geometry.instanceCount = wet ? Math.min(n, 500) : n; splash.visible = !wet && (amt > .02 || W.hail > .05);
+      rain.visible = wet || amt > .01 || W.hail > .02; rain.geometry.instanceCount = wet ? Math.min(n, 500) : W.hail > .02 ? n : Math.max(1, Math.ceil(n * U.uAmt.value.x)); splash.visible = !wet && (amt > .02 || W.hail > .05);
       const low = Math.max(0, W.fog * (W.fogTop < 14 ? 1.6 : .5)); U.uFog.value.set(W.fogX, W.fogZ, Math.min(.75, low), Math.max(.1, groundHeight(cam.x, cam.z))); sheets.visible = !wet && low > .03 && cam.y < 14;
       if (!splash.visible) return; owed = Math.min(12, owed + dt * nSplash / .34 * Math.min(1, amt * 1.3 + W.hail)); const P = splash.geometry.attributes.aP, ph = ctx.sys.physics; let did = false;
       while (owed >= 1) { owed--; const a = rng() * 6.283, r = .6 + 6.5 * Math.pow(rng(), .7), x = cam.x + Math.sin(a) * r, z = cam.z + Math.cos(a) * r; if (inside(x, cam.y, z)) continue; let y = groundHeight(x, z); const sea = ctx.sys.ocean?.height?.(x, z) ?? -9; if (sea > y) { y = sea; if (rng() < .5) continue; }

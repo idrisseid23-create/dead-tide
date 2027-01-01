@@ -8,22 +8,25 @@
 //      fillBunks() the six in the wreck (done by itself on Night 4)                          unnamed() how many still climb on Night 5: 38 less those laid to rest
 //      plan(night) BODY_PLAN row, line(n) 'Joss Tarrant, deckhand. Yellow button in his fist.'
 // Body: { id, who, name, kind, model, x,y,z,yaw (feet to head), phase, bell, until, rolled, touched, eyes, mirror, pulse, tagged, slab, quiet, held, sign, extra, tape }
-//   phase: washing -> ashore -> open -> drag -> slab -> logged, or lost, carried, saved, died, bunk, named
+//      unwear(id, e) a Hermit drops the man it was wearing at e -> body     lost = bodies-lost.js: where the ones you missed are standing
+//   phase: washing -> ashore -> open -> drag -> slab -> logged, or lost (then open again if you find him), worn by a Hermit, carried, saved, died, bunk, named
 // Extra events: bell{left,first} tolls faster as the 90 s run out   body:roll/tag/drag/drop/stored{body}  body:sign{body,sign}  body:grab{body}  body:quiet{body}
-//   body:hermit{body} it dropped him and ran  body:answered{body}  body:saved/died{body}  body:lost{body,hide} hide = a PLACES name  name{n,how}  tape:found{n}
+//   body:hermit{body, angry} angry: it got up wearing him, else it dropped him and ran  body:dropped{body}  body:found{body}  survivor:truth{n}  body:answered{body}  body:saved/died{body}  body:lost{body,hide} hide = a PLACES name  name{n,how}  tape:found{n}
 // 'late' and 'whisperer' show exactly the same words as a real dead man for eyes, on purpose: a Late One gives no sign, ever.
 import { PEOPLE, person, DRAWABLE, TANGLE, KINDS, WORDS, MIX, BODY_PLAN } from './bodies-data.js';
 import { makeHouse } from './bodies-house.js';
 import { makeJobs } from './bodies-jobs.js';
 import { makeView } from './bodies-view.js';
+import { makeLost } from './bodies-lost.js';
 import { setCarry, note } from './lamp-spots.js';
 import { coast, groundHeight } from '../world/ground.js';
+import { TOP } from '../core/map.js';
 import { PAY } from './money.js';
 export const TIMES = { bell: 90, check: 3, wash: 7, reach: 2.3, air: 60, beam: { grabber: 1.5, hermit: 3 }, drag: 1.5 };
 const HIDES = ['cottage', 'graves', 'shed', 'dockHead', 'horn', 'mast'];
 
 export default function create(ctx) {
-  const S = ctx.state, bus = ctx.bus, P = S.player, v = new ctx.THREE.Vector3(); let nextId = 1, house, view, cur = null, toll = 0, grooveX = 0, grooveZ = 0;
+  const S = ctx.state, bus = ctx.bus, P = S.player, v = new ctx.THREE.Vector3(); let nextId = 1, house, view, lost, cur = null, toll = 0, grooveX = 0, grooveZ = 0;
   const run = () => S.run, used = () => run().used || (run().used = []);
   const say = (id, b) => ctx.sys.voice?.say?.(id, { pos: v.set(b.x, b.y + .3, b.z) }), snd = (n, b, o) => ctx.sys.audio?.play?.(n, { pos: v.set(b.x, b.y + .3, b.z), ...o });
   const ground = (x, z) => house && house.inHouse(x, z, .2) ? 1.82 : ctx.sys.sand?.inSand?.(x, z) ? ctx.sys.sand.height(x, z) : groundHeight(x, z);
@@ -36,10 +39,10 @@ export default function create(ctx) {
     humanOf: (b) => view?.humanOf(b) ?? null,
     sheet(what) { view?.sheets(what); }, holdTag() { view?.holdTag(); },   // small changes in the boathouse while you are away (scares 11, 18, 31)
     line: (n) => { const p = person(n); return p ? `${p.name}, ${p.role}. ${p.detail}` : 'Nobody.'; },
-    get house() { return house; }, count: (n) => house.count(n),
+    get house() { return house; }, get lost() { return lost; }, count: (n) => house.count(n),
     headOf(out) { return cur ? out.set(cur.x + Math.sin(cur.yaw) * .72, cur.y + .2, cur.z - Math.cos(cur.yaw) * .72) : null; },
-    async init() { house = makeHouse(ctx, api); makeJobs(ctx, api, house); if (ctx.renderer) { view = makeView(ctx, api, house); await view.init(); } api.reset(); },
-    reset() { for (const b of S.bodies) view?.drop(b); S.bodies.length = 0; cur = null; toll = 0; house?.reset(); if (!run().hidden.length) api.hide(); if (run().night === 4) api.fillBunks(); if (P.carry === 'body' || P.carry === 'survivor') setCarry(ctx, null); },
+    async init() { house = makeHouse(ctx, api); lost = makeLost(ctx, api); makeJobs(ctx, api, house); if (ctx.renderer) { view = makeView(ctx, api, house); await view.init(); } api.reset(); },
+    reset() { for (const b of S.bodies) view?.drop(b); S.bodies.length = 0; cur = null; toll = 0; house?.reset(); lost?.reset(); if (!run().hidden.length) api.hide(); if (run().night === 4) api.fillBunks(); if (P.carry === 'body' || P.carry === 'survivor') setCarry(ctx, null); },
 
     // ---- who is not so dead. Decided once, at the start of a run.
     hide() {
@@ -87,7 +90,10 @@ export default function create(ctx) {
     },
     letGo() { const b = api.dragged; if (!b) return; b.phase = 'open'; b.left = 0; setCarry(ctx, null); view?.pose(b); bus.emit('body:drop', { body: b }); },
     carry(b) { if (b.kind !== 'survivor' || P.carry) return; b.phase = 'carried'; b.air = TIMES.air; setCarry(ctx, 'survivor'); say('survivor.carry', b); view?.pose(b); bus.emit('body:carry', { body: b }); },
-    toStove() { const b = S.bodies.find(q => q.phase === 'carried'); if (!b) return; b.phase = 'saved'; setCarry(ctx, null); run().flags.survivor = true; earn(PAY.survivor, 'survivor'); say('survivor.stove', b); view?.pose(b); bus.emit('body:saved', { body: b }); bus.emit('achievement', { id: 'still_warm' }); },
+    toStove() { const b = S.bodies.find(q => q.phase === 'carried'); if (!b) return; b.phase = 'saved'; setCarry(ctx, null); run().flags.survivor = true; earn(PAY.survivor, 'survivor'); b.x = -1.28; b.y = TOP; b.z = -2.2; b.yaw = Math.atan2(-2.4 - b.x, 1.6 + b.z); say('survivor.stove', b); view?.pose(b); bus.emit('body:saved', { body: b }); bus.emit('achievement', { id: 'still_warm' });
+      const n = ctx.rng.int(1, 3), night = run().night, still = () => b.phase === 'saved' && run().night === night; ctx.after(14, () => { if (still()) say('survivor.thanks', b); });   // and one true thing about the fifth night, when he has got warm
+      ctx.after(32, () => { if (!still()) return; say('survivor.truth.' + n, b); run().flags.truth = n; (run().log ||= []).push(['“She isn’t lost. She knows exactly where you are.”', '“The ones you’ve laid out don’t climb.”', '“He’ll not break your door if you open it. He always asks first.”'][n - 1]); bus.emit('survivor:truth', { n }); }); },
+    unwear(id, e) { const b = api.byId(id); if (!b || b.phase !== 'worn') return null; b.phase = 'open'; b.x = e.x; b.z = e.z; b.y = ground(b.x, b.z); b.left = 0; b.face = 'up'; b.rolled = true; snd('body_drop', b); view?.pose(b); bus.emit('body:dropped', { body: b }); return b; },
     strike(b) { // a blow to the wrist. Right for a Grabber, useless on the dead, and a shame on the living.
       snd('hit_wet', b); bus.emit('body:struck', { body: b });
       if (b.kind === 'grabber') quiet(b); else if (b.kind === 'hermit') hermit(b, true); else if (b.kind === 'survivor' && b.phase !== 'died') { b.phase = 'died'; run().flags.struck = true; run().cash = Math.max(0, run().cash - 100); bus.emit('body:died', { body: b }); }
@@ -105,7 +111,7 @@ export default function create(ctx) {
 
     fixed(dt) {
       const B = S.bodies, clock = S.clock.running; cur = null; let best = TIMES.reach * TIMES.reach, waiting = Infinity;
-      for (let i = 0; i < B.length; i++) {
+      lost.fixed(dt); for (let i = 0; i < B.length; i++) {
         const b = B[i];
         if (b.phase === 'washing') wash(b, dt); else if (b.phase === 'ashore') { if (!b.calm && clock && !(S.input.use && dist(b) < TIMES.reach)) { b.bell -= dt; if (b.bell < waiting) waiting = b.bell; if (b.bell <= 0) lose(b, 'sea'); } }
         else if (b.phase === 'open') open(b, dt); else if (b.phase === 'drag') pull(b, dt);
@@ -117,7 +123,7 @@ export default function create(ctx) {
       if (S.input.firePressed && cur && cur.phase === 'open' && Math.sin(P.yaw) * (cur.x - P.x) - Math.cos(P.yaw) * (cur.z - P.z) > 0 && P.pitch < -.3) api.strike(cur);
       house.fixed(dt);
     },
-    update(dt) { view?.update(dt); },
+    update(dt) { view?.update(dt); lost?.update(dt); },
     snapshot: () => ({ nextId, bodies: structuredClone(S.bodies), morgue: { ...S.morgue } }),
     restore(o) { if (!o) return; for (const b of S.bodies) view?.drop(b); S.bodies.length = 0; for (const b of structuredClone(o.bodies)) { S.bodies.push(b); if (b.phase !== 'slab' && b.phase !== 'logged' && b.phase !== 'lost') view?.add(b); } nextId = o.nextId; Object.assign(S.morgue, o.morgue); },
   };
@@ -125,7 +131,9 @@ export default function create(ctx) {
   function sign(b) { b.sign = true; const s = KINDS[b.kind].sign; note(ctx, WORDS.sign[s]); view?.sign(b, s); bus.emit('body:sign', { body: b, sign: s }); }
   function grab(b) { if (b.held || b.quiet) return; b.held = 8; snd('sting_grab', b, { bus: 'scare' }); ctx.sys.enemies?.spawn?.('grabber', { x: b.x, y: b.y, z: b.z, body: b.id }); bus.emit('body:grab', { body: b }); }
   function quiet(b) { if (b.quiet) return; b.quiet = true; b.held = 0; bus.emit('body:quiet', { body: b }); }        // he lets go and lies still: now he can be laid to rest
-  function hermit(b, angry) { b.kind = 'dead'; b.quiet = true; snd('body_drop', b); ctx.sys.enemies?.spawn?.('hermit', { x: b.x, y: b.y, z: b.z, flee: !angry, body: b.id }); view?.pose(b); bus.emit('body:hermit', { body: b, angry }); }
+  function hermit(b, angry) { // touched, it gets up with him on. In the light it lets him go and runs
+    if (b.phase === 'drag') api.letGo(); b.kind = 'dead'; b.quiet = true; snd('body_drop', b); const e = ctx.sys.enemies?.spawn?.('hermit', { x: b.x, y: b.y, z: b.z, yaw: b.yaw, flee: !angry, bare: !angry, body: b.id }); if (angry && e) b.phase = 'worn'; else view?.pose(b); bus.emit('body:hermit', { body: b, angry });
+  }
   // The sea brings them in over a few seconds, sliding up with the wash.
   function wash(b, dt) {
     b.t += dt; const k = Math.min(1, b.t / TIMES.wash), e = k * k * (3 - 2 * k), s = Math.sin(k * 9) * .5 * (1 - k); b.x = b.x1 + 7 * (1 - e) + s; b.y = Math.max(ground(b.x, b.z), (ctx.sys.ocean?.height?.(b.x, b.z) ?? 0) - .15);
@@ -150,8 +158,13 @@ export default function create(ctx) {
     const g = Math.hypot(b.x - grooveX, b.z - grooveZ); if (g > .3) { ctx.sys.sand?.groove?.(grooveX, grooveZ, b.x, b.z, .42, .05); grooveX = b.x; grooveZ = b.z; }
     if (S.morgue.locked && house.inHouse(P.x, P.z, 1.2)) house.unlock();                     // your shoulder opens the door, the key is on your belt
   }
-  function lose(b, why) { const was = b.phase; if (was === 'drag') api.letGo(); b.phase = 'lost'; if (b.who && !run().lost.includes(b.who)) run().lost.push(b.who); let hide = ctx.rng.pick(HIDES); if (run().flags.photoPlace) { hide = run().flags.photoPlace; run().flags.photoPlace = null; } b.hide = hide; view?.lose(b); bus.emit('body:lost', { body: b, why, hide }); }
+  function lose(b, why) { const was = b.phase; if (was === 'drag') api.letGo(); b.phase = 'lost'; if (b.who && !run().lost.includes(b.who)) run().lost.push(b.who); let hide = ctx.rng.pick(lost.free(HIDES).length ? lost.free(HIDES) : HIDES); if (run().flags.photoPlace) { hide = run().flags.photoPlace; run().flags.photoPlace = null; } if (why === 'storm') hide = null; b.hide = null; if (hide) lost.place(b, hide); view?.lose(b); bus.emit('body:lost', { body: b, why, hide }); }
 
+  bus.on('enemy:gone', ({ e }) => { if (e.type === 'hermit' && e.o.body) api.unwear(e.o.body, e); });
+  // one of yours walked out of the boathouse: he has not gone far
+  bus.on('body:lost', ({ body, from, hide }) => { if (from === 'boathouse' && body?.phase === 'logged') { body.phase = 'lost'; body.tagged = false; lost.place(body, hide); } });
+  // a Late One nobody tied down spends the next night indoors, in a bed
+  bus.on('night:start', ({ n }) => { const who = run().flags.lateOut; if (!who) return; ctx.after(3, () => { if (run().night !== n || S.mode !== 'night' || S.clock.h > 3 || !run().flags.lateOut) return; run().flags.lateOut = null; ctx.sys.enemies?.spawn?.('climber', { late: who, model: person(who)?.model ?? 'sailor4', skin: 'dead' }); bus.emit('late:in', { who }); }); });
   // a wrecked ship gives the sea one more
   bus.on('ship:wrecked', () => { ctx.after(70, () => api.spawn(null, ctx.state.run.night > 1 && ctx.rng.chance(.35) ? ctx.rng.pick(MIX) : 'dead', { extra: true })); });
   bus.on('dawn:start', () => { let h = 0; for (const b of S.bodies) if (b.kind === 'hermit' && b.phase === 'lost') h++; for (const b of S.bodies) if (b.phase === 'named') earn(PAY.body, 'bodies'); let six = 0; for (const b of S.bodies) if (b.until && b.phase === 'logged') six++; if (six >= 6) bus.emit('achievement', { id: 'six_of_ten' }); house.dawn(h); });

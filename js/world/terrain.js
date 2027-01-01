@@ -15,7 +15,7 @@ export default function create(ctx) {
   const spills = Array.from({ length: 4 }, () => ({ x: 0, z: 0, r: 1, t: -1e9 })); let spillI = 0;
   const height = (x, z) => { const s = ctx.sys.sand; return s?.inSand?.(x, z) ? s.height(x, z) : groundHeight(x, z); };
 
-  function addChunk(geos, box) { const c = { m: geos, box, lod: -1 }; for (const m of geos) { m.visible = false; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.updateMatrixWorld(); group.add(m); } chunks.push(c); }
+  function addChunk(geos, box) { const c = { m: geos, box, lod: -1 }; for (const m of geos) { m.visible = false; m.castShadow = m.receiveShadow = true; m.userData.castThin = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.updateMatrixWorld(); group.add(m); } chunks.push(c); }
   async function buildMesh(mat) {
     const g = await ctx.assets.model('ground'), by = new Map(); if (g) { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (!o.isMesh) return; const [, x, z, l] = (o.parent?.name?.startsWith('c_') ? o.parent.name : o.name).split('_'), k = x + '_' + z; if (!by.has(k)) by.set(k, []); by.get(k)[+l] = o; }); }
     if (by.size) { baked = true; for (const L of by.values()) { const ms = L.map(o => { const geo = o.geometry; if (geo.attributes.color) { geo.setAttribute('gc', geo.attributes.color); geo.deleteAttribute('color'); } const m = new THREE.Mesh(geo, mat); o.matrixWorld.decompose(m.position, m.quaternion, m.scale); return m; }); ms[0].updateMatrix(); ms[0].geometry.computeBoundingBox(); addChunk(ms, ms[0].geometry.boundingBox.clone().applyMatrix4(ms[0].matrix)); } check(g); }

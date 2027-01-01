@@ -13,12 +13,12 @@
 //   heel {x,z,tilt}: how far waves have dug under the heels of someone standing at the water's edge (tilt in radians)
 import * as THREE from 'three';
 import { SandField, CELL, X0, Z0, NX, NZ, TZ, TILE, sinkDepth } from './sand-field.js';
-import { SHAPES } from './sand-shapes.js'; import { loadSwash } from './sand-swash.js'; import { makeRng } from '../core/rng.js'; import { surfaceAt } from '../world/ground.js';
+import { SHAPES } from './sand-shapes.js'; import { loadSwash } from './sand-swash.js'; import { makeRng } from '../core/rng.js'; import { surfaceAt } from '../world/ground.js'; import { viewArc, showArc } from '../render/view-arc.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const KNEE = .5, FAR = 22;
 
 export default function create(ctx) {
-  const { state, bus } = ctx, P = state.player; let F = null, sw = null, acc = 0, ready = false, fine = null, U = null, src = null, near = null, far = null, debris = null, mats = [], side = 1, ringI = 0, rip = .35, rill = 0, lastStepT = -9, lastX = 0, lastZ = 0, still = 0, wasWet = false, dig = 0;
+  const { state, bus } = ctx, P = state.player; let F = null, sw = null, acc = 0, ready = false, fine = null, U = null, src = null, near = null, near2 = null, far = null, debris = null, mats = [], side = 1, ringI = 0, rip = .35, rill = 0, lastStepT = -9, lastX = 0, lastZ = 0, still = 0, wasWet = false, dig = 0;
   const env = { t: 0, rest: -.6, rain: 0, px: 0, pz: 0 }, effects = [], rings = Array.from({ length: 6 }, () => ({ x: 0, z: 0, t: -99, k: 0 })), heel = { x: 0, z: 0, tilt: 0 }, breath = { x: 0, z: 0, r: 1, a: 0 }, v3 = new THREE.Vector3(), box = new THREE.Box2(), at = new THREE.Vector2();
 
   const wet = (x, z) => F ? F.wetness(x, z) : .5, inSand = (x, z) => F ? F.inside(x, z) : false;
@@ -65,10 +65,11 @@ export default function create(ctx) {
   }
 
   function buildPicture() {
-    const q = ctx.quality, low = (q.sand ?? 2) < 2; if (near) { ctx.scene.remove(near, far); near.geometry.dispose(); } fine?.dispose(); fine = null; U.uFineOn.value = 0;
+    const q = ctx.quality, low = (q.sand ?? 2) < 2; if (near) { ctx.scene.remove(near, near2, far); near.geometry.dispose(); near2.geometry.dispose(); } fine?.dispose(); fine = null; U.uFineOn.value = 0;
     if (!low) { const hi = q.name === 'high'; fine = createFineRef(ctx, F, U, sw, hi ? 1024 : 640, 5.12); U.uFineOn.value = 1; U.uFine.value = fine.texture; }
-    if (!mats.length) mats.push(makeMat(ctx, U, sw, low)); near = new THREE.Mesh(makeRings(low ? .06 : q.name === 'high' ? .022 : .03, low ? 44 : q.name === 'high' ? 96 : 72, low ? 5 : 6), mats[0]); far ||= new THREE.Mesh(makeRings(.44, 44, 2), mats[0]);
-    for (const m of [near, far]) { m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.name = 'sand'; m.matrixAutoUpdate = false; ctx.scene.add(m); }
+    if (!mats.length) mats.push(makeMat(ctx, U, sw, low)); const cell = low ? .06 : q.name === 'high' ? .022 : .03, N = low ? 44 : q.name === 'high' ? 96 : 72, lv = low ? 5 : 6; near = new THREE.Mesh(makeRings(cell, N, lv, 0, 2), mats[0]); near2 = new THREE.Mesh(makeRings(cell, N, lv, 2), mats[0]); far ||= new THREE.Mesh(makeRings(.44, 44, 2), mats[0]);
+    for (const m of [near, near2, far]) { m.frustumCulled = m === near2; m.receiveShadow = true; m.castShadow = false; m.name = 'sand'; m.matrixAutoUpdate = false; ctx.scene.add(m); }
+    near2.intersectsFrustum = () => showArc(near2.geometry, viewArc(ctx.camera), .36);      // the ring's middle is up to .7 m from the eye
   }
   let createFineRef, makeMat, makeRings;
   function flush() { // send changed rows of the 4 cm map
@@ -97,7 +98,7 @@ export default function create(ctx) {
     },
     update() {
       if (!ready || !U) return; const c = ctx.camera; v3.setFromMatrixPosition(c.matrixWorld); const room = ctx.sys.tower?.roomAt?.(v3) ?? 'outside', d = Math.hypot(Math.max(X0 - v3.x, 0, v3.x - 56), Math.max(Z0 - v3.z, 0, v3.z - 28.3), Math.max(0, v3.y - 3)), show = room !== 'cellar', isNear = show && d < FAR && room === 'outside';
-      near.visible = isNear; far.visible = show && !isNear; sw.updateSwash(ctx.time.now); flush(); const W = state.weather; U.uT.value = ctx.time.now % 1000; U.uRest.value = env.rest; U.uRainW.value = env.rain; U.uRip.value = rip; U.uRill.value = rill; U.uBreath.value.set(breath.x, breath.z, breath.r, breath.a); U.uWind.value.set(Math.sin(W.windDir), -Math.cos(W.windDir), W.wind, sm(7, 14, W.wind) * (1 - env.rain) * ((ctx.quality.sand ?? 2) > 1 ? 1 : 0));
+      near.visible = near2.visible = isNear; far.visible = show && !isNear; sw.updateSwash(ctx.time.now); flush(); const W = state.weather; U.uT.value = ctx.time.now % 1000; U.uRest.value = env.rest; U.uRainW.value = env.rain; U.uRip.value = rip; U.uRill.value = rill; U.uBreath.value.set(breath.x, breath.z, breath.r, breath.a); U.uWind.value.set(Math.sin(W.windDir), -Math.cos(W.windDir), W.wind, sm(7, 14, W.wind) * (1 - env.rain) * ((ctx.quality.sand ?? 2) > 1 ? 1 : 0));
       for (let i = 0; i < 6; i++) { const r = rings[i], a = ctx.time.now - r.t; U.uRing.value[i].set(r.x, r.z, .13 + .12 * sm(0, .25, a), a < 1.5 ? r.k * sm(0, .06, a) * (1 - sm(.35, 1.5, a)) : 0); } for (let i = 0; i < 3; i++) { const s = F.soft[i]; U.uSoft.value[i].set(s.x, s.z, s.r || 1, s.k); }
       if (isNear) { const st = near.geometry.userData.step; U.uC.value.set(Math.round(v3.x / st) * st, Math.round(v3.z / st) * st); if (fine) { const pd = Math.hypot(P.x - v3.x, P.z - v3.z) < 6; let fx = pd ? P.x : v3.x, fz = pd ? P.z : v3.z; c.getWorldDirection(v3); const l = Math.hypot(v3.x, v3.z) || 1; fx += v3.x / l * .9; fz += v3.z / l * .9; fine.update(ctx.time.now, clamp(fx, X0 - 1, 55), clamp(fz, Z0 - 1, 28)); v3.setFromMatrixPosition(c.matrixWorld); } debris?.update(v3.x, v3.z, ctx.quality.name === 'low' ? 6 : 10); }
       else { U.uC.value.set(41.5, 11.3); debris?.hide(); if (fine) U.uF.value.x = 1e6; }

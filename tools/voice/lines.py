@@ -111,6 +111,7 @@ L('june.n3.marigold', "[q0.35]Black Rock, this is Marigold. [0.6] We can't see y
 L('june.n3.truth', "[w0.35]...Oh. [1.6][w0.1][q0.3] Then who have I been talking to all these years?", 3, '9:20, answer to reply.n3.a')
 L('june.n3.coming', "[q0.3]Thank you. [0.5] I'll tell them. [0.4] I'll tell them you said.", 3, 'answer to reply.n3.b')
 L('june.n3.silence', "Keeper? [1.2] No. Never mind. [0.3] I expect you're busy.", 3, 'no reply given')
+L('june.n3.signoff', "That's your morning, Black Rock. [0.6] The sea is flat. [0.8] I'm still here.", 3, '9:50')
 L('june.n3.stay', "I'll stay on, if it's all the same to you. [0.6] I don't know how to get off.", 3, '9:45, after the truth')
 
 # ------------------------------------------------------------------ June, night 4
@@ -197,7 +198,7 @@ SHIPS = [  # slug, name, captain's voice, what she is, night, game hour, spoken 
     ('provider', 'Provider', 'a', 'trawler', 0, None, 'Provider'),
     ('ardent', 'Ardent Star', 'b', 'coaster', 1, 1.0, 'Ardent Star'),
     ('kittiwake', 'Kittiwake', 'c', 'fishing boat', 1, 6.25, 'Kittiwake'),
-    ('margaret', 'Margaret Ross', 'a', 'freighter', 2, 1.25, 'Margaret Ross'),
+    ('margaret', 'Margaret Ross', 'a', 'freighter', 2, 1.0, 'Margaret Ross'),
     ('solan', 'Solan', 'b', 'trawler', 2, 7.0, 'Sohlan'),
     ('corran', 'Corran', 'c', 'ferry', 3, 1.25, 'Corran'),
     ('dunlin', 'Dunlin', 'a', 'coaster', 6, None, 'Dunlin'),
@@ -344,6 +345,7 @@ L('dead.breath', '(hundreds of voices breathe in together)', 2, '8:20', speaker=
 L('tangle.1', '(five voices) Left. No, up. Who has the rope?', 3, '7:15, coming up the stairs', pack='dead', special='tangle')
 L('tangle.2', '(five voices) Mind my arm. That\'s my arm.', 3, 'wedged in the stairwell', pack='dead', special='tangle')
 L('tangle.3', '(five voices) Is it lit? Is it still lit?', 3, 'near the lamp', pack='dead', special='tangle')
+L('tangle.hum', '(five men humming, a note each)', 3, 'on the stairs, when they are not arguing: the accordion tune', pack='dead', special='tanglehum')
 L('tangle.free', "That's me. [0.5] That's only me.", 3, 'one man is cut free', speaker='dead_c', pack='dead')
 L('newkeeper.end1', "I'm told the cellar's vacant.", 5, 'Ending 1, heard through the floor', pack='dead')
 
@@ -449,7 +451,7 @@ export const ON_LIST = {{ 0: ['provider'], 1: ['ardent', 'kittiwake'], 2: ['marg
 // The Night 3 fake uses a name that IS on the list. Only a subtle check gives it away.
 export const FAKES = [{{ id: 'isobel', name: 'Fair Isobel', night: 2 }}, {{ id: 'dunlin', name: 'Dunlin', night: 3, listed: true }}, {{ id: 'return', name: 'Good Return', night: 6 }}, {{ id: 'marygold', name: 'Mary Gold', night: 6 }}];
 // The five-note tune: [semitones above the first note, seconds]. June hums it in this key (first note 196 Hz). Everyone who plays it uses this.
-export const TUNE = [[0, 1], [3, .8], [5, .8], [2, 1], [0, 1.9]], TUNE_HZ = 196;
+export const TUNE = [[0, 1.2], [3, .9], [7, 1.2], [5, .9], [2, 2.3]], TUNE_HZ = 196;
 '''
 
 if __name__ == '__main__':

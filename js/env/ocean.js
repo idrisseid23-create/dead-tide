@@ -14,7 +14,7 @@ import { waves, seaAt, heightAt, uploadWaves, WAVE_UNIFORMS } from './ocean-wave
 import { createSim, SIM_UNIFORMS } from './ocean-sim.js';
 import { createSeaMaterial, LOOK_UNIFORMS } from './ocean-material.js';
 import { coast, groundHeight } from '../world/ground.js';
-import { makeRng } from '../core/rng.js';
+import { makeRng } from '../core/rng.js'; import { arcIndex, viewArc, showArc } from '../render/view-arc.js';
 export { swash, swashSpeed, swashFilm, SWASH_GLSL, SWASH_UNIFORMS } from './ocean-swash.js';
 const R_MAX = 2900, NSITE = 44;
 
@@ -29,7 +29,7 @@ export default function create(ctx) {
   function grid(M) { // rings round the camera; the vertex shader places them
     const K = Math.round(M * 1.25), pos = new Float32Array((K + 1) * M * 3), idx = []; for (let i = 0; i <= K; i++) for (let j = 0; j < M; j++) { const q = (i * M + j) * 3; pos[q] = i / K; pos[q + 1] = j; pos[q + 2] = 1 / K; }
     for (let i = 0; i < K; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M, c = a + M, d = b + M; if (i) idx.push(a, b, c); idx.push(b, d, c); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+    const g = new THREE.BufferGeometry(); const s = arcIndex(pos.length / 3 > 65535 ? Uint32Array.from(idx) : Uint16Array.from(idx), (v) => (v % M) / M * Math.PI * 2, 32); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(s.index, 1)); g.userData.arc = s; return g; // only the slices in view are drawn
   }
   function stripGeo(step) { // the sand, from well below low water up to the back of the beach
     const zs = [], ds = []; for (let z = -5; z <= 27.01; z += step * 1.1) zs.push(z); for (let d = -19; d <= 13; d += step * (d < -9 ? 1.35 : 1)) ds.push(d);
@@ -40,8 +40,8 @@ export default function create(ctx) {
   function build() {
     const q = ctx.quality, M = q.sea; mesh?.geometry.dispose(); strip?.geometry.dispose(); mat?.dispose(); matS?.dispose(); mat = createSeaMaterial(ctx, false); matS = createSeaMaterial(ctx, true); LOOK_UNIFORMS.uSectors.value = M;
     const gs = stripGeo(q.name === 'low' ? .46 : q.name === 'high' ? .24 : .31);
-    if (!mesh) { mesh = new THREE.Mesh(grid(M), mat); strip = new THREE.Mesh(gs, matS); mesh.name = 'sea'; strip.name = 'sea_strip'; for (const o of [mesh, strip]) { o.frustumCulled = false; o.receiveShadow = true; o.matrixAutoUpdate = false; ctx.scene.add(o); } mesh.renderOrder = 5; strip.renderOrder = -5; }
-    else { mesh.geometry = grid(M); mesh.material = mat; strip.geometry = gs; strip.material = matS; }
+    if (!mesh) { mesh = new THREE.Mesh(grid(M), mat); strip = new THREE.Mesh(gs, matS); mesh.name = 'sea'; strip.name = 'sea_strip'; for (const o of [mesh, strip]) { o.frustumCulled = false; o.receiveShadow = true; o.matrixAutoUpdate = false; ctx.scene.add(o); } mesh.renderOrder = 5; strip.renderOrder = -5; mesh.frustumCulled = true; mesh.intersectsFrustum = () => showArc(mesh.geometry, viewArc(ctx.camera), .1 + Math.min(.25, waves.hs * .05)); strip.frustumCulled = true; strip.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(46, 0, 11), 34); }
+    else { mesh.geometry = grid(M); mesh.material = mat; strip.geometry = gs; strip.material = matS; strip.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(46, 0, 11), 34); }
   }
   const api = {
     height: heightAt, runup: (z = 12) => swash(z), swash, waves, get hs() { return waves.hs; },

@@ -5,7 +5,7 @@ export const SHIPS = [
   {"id": "provider", "name": "Provider", "captain": "a", "kind": "trawler", "night": 0, "h": null},
   {"id": "ardent", "name": "Ardent Star", "captain": "b", "kind": "coaster", "night": 1, "h": 1.0},
   {"id": "kittiwake", "name": "Kittiwake", "captain": "c", "kind": "fishing boat", "night": 1, "h": 6.25},
-  {"id": "margaret", "name": "Margaret Ross", "captain": "a", "kind": "freighter", "night": 2, "h": 1.25},
+  {"id": "margaret", "name": "Margaret Ross", "captain": "a", "kind": "freighter", "night": 2, "h": 1.0},
   {"id": "solan", "name": "Solan", "captain": "b", "kind": "trawler", "night": 2, "h": 7.0},
   {"id": "corran", "name": "Corran", "captain": "c", "kind": "ferry", "night": 3, "h": 1.25},
   {"id": "dunlin", "name": "Dunlin", "captain": "a", "kind": "coaster", "night": 6, "h": null},
@@ -20,4 +20,4 @@ export const ON_LIST = { 0: ['provider'], 1: ['ardent', 'kittiwake'], 2: ['marga
 // The Night 3 fake uses a name that IS on the list. Only a subtle check gives it away.
 export const FAKES = [{ id: 'isobel', name: 'Fair Isobel', night: 2 }, { id: 'dunlin', name: 'Dunlin', night: 3, listed: true }, { id: 'return', name: 'Good Return', night: 6 }, { id: 'marygold', name: 'Mary Gold', night: 6 }];
 // The five-note tune: [semitones above the first note, seconds]. June hums it in this key (first note 196 Hz). Everyone who plays it uses this.
-export const TUNE = [[0, 1], [3, .8], [5, .8], [2, 1], [0, 1.9]], TUNE_HZ = 196;
+export const TUNE = [[0, 1.2], [3, .9], [7, 1.2], [5, .9], [2, 2.3]], TUNE_HZ = 196;

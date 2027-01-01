@@ -3,21 +3,21 @@ import { PLACES, TOP } from '../core/map.js';
 export const say2 = function* (api, ids, gap = .8) { for (const id of ids) { yield api.say(id); yield gap; } };
 // June speaks, you pick an answer, she answers that.
 export function* talk(api, line, options, replies) { yield api.say(line); const i = yield api.choice(options.map(o => o[1]), { timeout: 10 }); if (i >= 0) { (api.state.run.flags.said ||= []).push(options[i][0]); yield .4; yield api.say(replies[i]); } return i; }
-// the cellar: three knocks, slow and polite
-export function* knocks(api, n = 3) {
-  const p = new api.ctx.THREE.Vector3(1.6, TOP - .4, 1.4); api.ctx.sys.tower?.anchor?.('trapdoor', p); api.ctx.sys.audio?.duck?.(8); yield 1.5; api.bus = api.ctx.bus;
-  for (let i = 0; i < n; i++) { api.sound('knock_cellar', { pos: p, gain: 1.1, ref: 6 }); api.ctx.bus.emit('knock', { n: i + 1, of: n }); if (!i) api.caption(n === 4 ? 'four knocks, below' : 'three knocks, below'); yield 1.7; }
-  api.state.run.flags.knocking = api.ctx.time.now + 75;
+// the cellar: three knocks, slow and polite. One run in fifty it is four (scare 36), once. under: the water is over the trapdoor
+export function* knocks(api, n = 3, { under = false, quiet = false } = {}) {
+  const { ctx, state } = api, p = new ctx.THREE.Vector3(1.6, TOP - .4, 1.4); ctx.sys.tower?.anchor?.('trapdoor', p); if (under) p.y -= 1.2; ctx.sys.audio?.duck?.(quiet ? 5 : 8); yield 1.5; const four = n === 3 && state.run.seedRoll?.four && !state.run.scares.includes(36); if (four) { n = 4; state.run.scares.push(36); ctx.bus.emit('scare', { n: 36 }); }
+  for (let i = 0; i < n; i++) { api.sound('knock_cellar', { pos: p, gain: under ? .9 : 1.1, ref: 6, rate: under ? .68 : 1 }); if (under) { api.sound('bubbles', { pos: p, gain: .5, ref: 4, delay: .15 }); ctx.sys.particles?.burst?.('bubbles', p, { n: 10, spread: .6 }); } ctx.bus.emit('knock', { n: i + 1, of: n, under }); if (!i) api.caption(under ? 'three knocks, from under the water' : n === 4 ? 'four knocks, below' : 'three knocks, below'); yield 1.7; }
+  state.run.flags.knocking = ctx.time.now + 75;
 }
 // Annie, sitting at the end of the dock with her back to you.
 function* annieOnDock(api) {
-  const { ctx, state } = api, V = ctx.THREE.Vector3, at = new V(-6, 1.65, 47.4); ctx.sys.places?.anchor?.('dock.end', at); const a = ctx.sys.humans?.spawn?.('annie', { pos: at, yaw: Math.PI, lod: 0 }); a?.pose?.('sit_edge'); let drip = 0, t = 0, near = 0, gone = false; const head = new V(at.x, at.y + .75, at.z), P = state.player; api.onEnd(() => a?.dispose?.());
+  const { ctx, state } = api; ctx.bus.emit('annie', { x: -6, y: 1.65, z: 47.4, night: 1 }); const V = ctx.THREE.Vector3, at = new V(-6, 1.65, 47.4); ctx.sys.places?.anchor?.('dock.end', at); const a = ctx.sys.humans?.spawn?.('annie', { pos: at, yaw: Math.PI, lod: 0 }); a?.pose?.('sit_edge'); let drip = 0, t = 0, near = 0, gone = false; const head = new V(at.x, at.y + .75, at.z), P = state.player; api.onEnd(() => a?.dispose?.());
   const dist = () => Math.hypot(P.x - at.x, P.z - at.z), facing = () => { const dx = at.x - P.x, dz = at.z - P.z, d = Math.hypot(dx, dz) || 1; return (Math.sin(P.yaw) * dx - Math.cos(P.yaw) * dz) / d; };
   const water = api.run((function* () { for (;;) { ctx.sys.particles?.burst?.('drip', head, { n: 2, spread: .25, y: -.3 }); if (dist() < 14) api.sound('drip', { pos: head, gain: .5 }); yield .35 + ctx.rng() * .3; } })(), 'annie water');
   const hum = api.run((function* () { for (;;) { if (dist() > 9) { api.sound('tune', { pos: head, gain: .22, rate: 1.5, ref: 8 }); if (t++ === 0) api.caption('a child humming, outside'); } yield 16; } })(), 'annie hum');
   const limit = ctx.time.now + 95; yield () => dist() < 5 || ctx.time.now > limit; hum.stop();
   if (dist() < 5) {
-    state.run.flags.metAnnie = true; if (!P.coat) { api.caption('she does not turn round'); yield 6; } else {
+    state.run.flags.metAnnie = true; if (!P.coat) { api.caption('she does not turn round'); state.run.flags.annieSilent = 1; yield 6; } else {
       yield 1.2; yield api.say('annie.n1.dad', { pos: head }); const i = yield api.choice(['What does he look like?', 'You shouldn’t be out here.'], { timeout: 9 }); yield .6; yield api.say(i === 1 ? 'annie.n1.re.b' : 'annie.n1.re.a', { pos: head }); api.log('A girl on the dock. She wanted her dad. The water never stops running out of her sleeves.');
     }
     yield () => facing() < -.1 || dist() > 16;
@@ -36,11 +36,11 @@ export default {
     { h: .03, id: 'greeting', *run(api) { yield 3; yield* talk(api, 'june.n1.greeting', [['a', 'Good evening, June.'], ['b', 'Who is this?'], ['c', 'Where’s Elias?']], ['june.n1.re.a', 'june.n1.re.b', 'june.n1.re.c']); yield 2; yield api.say('june.n1.list'); api.log('June’s list: Ardent Star about eleven. Kittiwake after four.'); yield 6; yield api.say('june.n1.forecast'); } },
     { h: 1, id: 'ship1', *run(api) { api.ctx.sys.ships?.spawn?.({ id: 'ardent' }); yield 2; yield api.say('june.n1.ship1'); yield 1; yield api.say('june.n1.checks'); } },
     { h: 2, id: 'bell1', *run(api) { const b = api.ctx.sys.bodies?.spawn?.('maud', 'dead'); yield () => !b || b.phase !== 'washing'; yield 3; yield api.say('june.n1.bell1'); if (!b) return; yield () => b.touched || b.phase === 'lost'; if (b.touched) { yield .8; yield api.say('june.n1.body'); } yield () => b.phase === 'logged' || b.phase === 'lost'; if (b.phase === 'logged') api.log('Maud Ellery, stewardess. Six life jackets over one arm. None on her.'); } },
-    { h: 3.17, id: 'knocks', *run(api) { yield* knocks(api); yield 6; yield api.say('june.n1.cellar'); api.log('Three knocks from the cellar at ten past one. June says it is vacant.'); } },
+    { h: 3.17, id: 'knocks', *run(api) { if (!api.state.run.flags.knockedBack) yield* knocks(api); yield 6; yield api.say('june.n1.cellar'); api.log('Three knocks from the cellar at ten past one. June says it is vacant.'); } },
     { h: 3.75, id: 'lull', *run(api) { yield api.say('june.n1.lull'); } },
     { h: 4, id: 'annie', *run(api) { yield* annieOnDock(api); } },
     { h: 4.75, id: 'bell2', *run(api) { const b = api.ctx.sys.bodies?.spawn?.(null, 'dead'); yield () => !b || b.phase !== 'washing'; yield 2; yield api.say('june.sys.bell2'); } },
-    { h: 5.5, id: 'push', *run(api) { api.ctx.sys.enemies?.push?.(2); yield 9; yield api.say('june.n1.push'); } },
+    { h: 5.5, id: 'push', *run(api) { yield* api.push(2); yield 9; yield api.say('june.n1.push'); } },
     { h: 6.25, id: 'ship2', *run(api) { api.ctx.sys.ships?.spawn?.({ id: 'kittiwake' }); yield 4; yield api.say('june.n1.ship2'); } },
     { h: 6.8, id: 'island', *run(api) { yield () => { const P = api.state.player; return P.room === 'lamp' || P.room === 'outside' || api.state.clock.h > 7.2; }; yield api.say('june.n1.island'); } },
     { h: 7.25, id: 'joss', *run(api) { const b = api.ctx.sys.bodies?.spawn?.('joss', 'dead'); yield () => !b || b.phase !== 'washing'; yield 2; yield api.say('june.sys.bell3'); if (!b) return; yield () => b.phase === 'logged' || b.phase === 'lost'; if (b.phase === 'logged') api.log('Joss Tarrant, deckhand. He was pointing at the lamp.'); } },

@@ -10,11 +10,12 @@
 //   snapExposure()             the eye adapts at once on the next frame (after a cut or a teleport)
 //   fogColor                   THREE.Color, linear: what far things fade into. Skies should use it at the horizon
 //   size {w,h,sw,sh}           canvas and scene size in pixels
+//   thin                       cheap far versions and shadow rules, see thin.js
 //   read() -> {exposure,want,meter}   slow, stalls: tests and debug only
 // Optional inputs from other systems: state.env.horizon [r,g,b] linear (replaces my own fog colour), state.env.exposure
 // (multiplier, 1 = normal), state.weather {fog, fogTop, rain, wind, windDir, fogX, fogZ}.
 import * as THREE from 'three';
-import { FOG, patchChunks, adoptMaterials } from './render-fog.js';
+import { FOG, patchChunks, adoptMaterials } from './render-fog.js'; import { makeThin } from './thin.js';
 import { camUniforms, makeVolume, makeBloom, makeEye, makeFinal, makeNoise3D, makeSkyHaze } from './render-shaders.js';
 
 const OPEN = 1.5, CLOSE = .4; // seconds for the eye to get 95 % used to dark and to light
@@ -43,6 +44,7 @@ export default function create(ctx) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.info.autoReset = false; renderer.setPixelRatio(1);
   scene.fog = new THREE.FogExp2(0x000000, .002); scene.fog.color = fogColor;
 
+  const thin = api.thin = makeThin(ctx);
   const cam = camUniforms(), noise = makeNoise3D(), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const quad = new THREE.Mesh(tri, undefined); quad.frustumCulled = false; const qScene = new THREE.Scene(); qScene.add(quad); qScene.matrixWorldAutoUpdate = false; const qCam = new THREE.Camera();
   const haze = new THREE.Mesh(tri, makeSkyHaze(fogColor)); haze.name = 'sky haze'; haze.frustumCulled = false; haze.renderOrder = -1; scene.add(haze); // see-through sky parts (stars, clouds) need renderOrder -2 or lower
@@ -75,7 +77,7 @@ export default function create(ctx) {
     if (L?.beam) { tmpC.copy(L.beam.color).multiplyScalar(L.beamNear(camera.position) * f * .05); fogColor.add(tmpC); tmpC.copy(L.moon.color).multiplyScalar(L.flash01 * .22 * (.25 + .75 * Math.max(f, rain, W.cloud || 0))); fogColor.add(tmpC); }
     const gl = L?.moonGlow ?? 0; if (L) moon.copy(L.moonDir); FOG[8] = moon.x; FOG[9] = moon.y; FOG[10] = moon.z;
     FOG[12] = .55 * gl; FOG[13] = .8 * gl; FOG[14] = .95 * gl;
-    if (W.fogX !== undefined) { wind.x = .13 - W.fogX * .035; wind.z = .77 - W.fogZ * .035; } else { const wd = W.windDir || 0, sp = (W.wind || 0) * .5 + .25; wind.x -= Math.sin(wd) * sp * dt * .035; wind.z += Math.cos(wd) * sp * dt * .035; } wind.y += dt * .004; // windDir is where the wind blows to fall = (fall + dt * .47) % 32;
+    if (W.fogX !== undefined) { wind.x = .13 - W.fogX * .035; wind.z = .77 - W.fogZ * .035; } else { const wd = W.windDir || 0, sp = (W.wind || 0) * .5 + .25; wind.x -= Math.sin(wd) * sp * dt * .035; wind.z += Math.cos(wd) * sp * dt * .035; } wind.y += dt * .004; /* windDir is where the wind blows to */ fall = (fall + dt * .47) % 32;
     renderer.setClearColor(tmpC.copy(fogColor).multiplyScalar(.4), 1);
   }
 
@@ -90,7 +92,7 @@ export default function create(ctx) {
     r.info.reset(); frameN++;
     const sc = Math.min(1, q.scale / allocScale); size.sw = Math.max(2, Math.round(rtScene.width * sc)); size.sh = Math.max(2, Math.round(rtScene.height * sc)); rtScene.viewport.set(0, 0, size.sw, size.sh);
     camera.updateMatrixWorld(); L?.sync?.(dt); updateFog(dt);
-    r.setRenderTarget(rtScene); r.clear(true, true, false); r.render(scene, camera);
+    r.setRenderTarget(rtScene); r.clear(true, true, false); thin.begin(camera); r.render(scene, camera); thin.end();
     setCamera(); if (snap || lastPos.distanceToSquared(cam.camPos.value) > 4 || lastF.dot(cam.camF.value) < .8) fresh = true; lastPos.copy(cam.camPos.value); lastF.copy(cam.camF.value); // a cut or a teleport: the old frames belong to another place
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (fresh) prevVP.copy(VP);
     // 1 volumetrics
@@ -112,8 +114,8 @@ export default function create(ctx) {
   const px = new Uint16Array(4), h2f = THREE.DataUtils.fromHalfFloat;
   api.read = () => { renderer.readRenderTargetPixels(rtEye[eyeI], 0, 0, 1, 1, px); return { exposure: h2f(px[0]), want: h2f(px[1]), meter: h2f(px[2]) }; };
   api.targets = () => [rtScene, ...rtVol, rtBloom, ...rtEye].filter(Boolean);
-  api.init = () => { build(); adoptMaterials(scene); for (const m of [vol, bloomM, eyeM, finalM]) { quad.material = m; renderer.compile(qScene, qCam); } };
-  bus.on('ready', () => { adoptMaterials(scene); scene.traverse(o => { const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) for (const k in x) { const t = x[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) try { renderer.initTexture(t); } catch {} } }); });
+  api.init = () => { const L = ctx.sys.lights; if (L) { thin.wrap(L.beam, 'beam'); thin.wrap(L.flash, 'flash'); thin.wrap(L.moon, 'moon'); } build(); adoptMaterials(scene); for (const m of [vol, bloomM, eyeM, finalM]) { quad.material = m; renderer.compile(qScene, qCam); } };
+  bus.on('ready', () => { adoptMaterials(scene); thin.scan(); scene.traverse(o => { const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) for (const k in x) { const t = x[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) try { renderer.initTexture(t); } catch {} } }); });
   bus.on('night:start', () => { snap = true; }); bus.on('quality', () => { dirty = true; }); bus.on('player:rescued', () => { snap = true; });
   bus.on('settings', ({ key: k, value }) => { if (k === 'fov') { camera.fov = value; camera.updateProjectionMatrix(); } });
   return api;

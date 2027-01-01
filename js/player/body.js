@@ -22,7 +22,7 @@ export default function create(ctx) {
     async init() {
       P.torch = { on: P.flash }; await items.load(); ctx.scene.add(items.root); anchor.name = 'flashlight lens'; items.get('flashlight').add(anchor); anchor.position.set(0, .15, 0); await dress();
       bus.on('player:swing', ({ weapon, time }) => { api.draw(weapon); blowT = 0; blowLen = time || 1; punch = -punch; }); bus.on('player:shot', ({ weapon }) => { api.draw(weapon); kickT = 0; }); bus.on('player:empty', ({ weapon }) => { api.draw(weapon); kickT = .6; });
-      bus.on('interact:start', ({ id }) => { work = /glass|pane|wipe|clean|salt/.test(id) ? 'rag' : /bulb/.test(id) ? 'bulb' : /mirror/.test(id) ? 'mirror' : /pen|logbook|sign|write/.test(id) ? 'pen' : null; }); bus.on('interact:stop', () => { work = null; reachTo.on = false; }); bus.on('interact:done', () => { work = null; });
+      bus.on('interact:start', ({ id }) => { work = /glass|pane|wipe|clean|salt/.test(id) ? 'rag' : /bulb/.test(id) ? 'bulb' : /mirror/.test(id) ? 'mirror' : /morgue\.log|\.tag$|logbook|sign|write|tally/.test(id) ? 'pen' : null; }); bus.on('interact:stop', () => { work = null; reachTo.on = false; }); bus.on('interact:done', () => { work = null; });
       if (ctx.sys.lights) ctx.sys.lights.flashAnchor = anchor;
     },
     reach(pos, hand = 'L', sec = .4) { if (!pos) { reachTo.on = false; return; } reachTo.p.copy(pos); reachTo.hand = hand; reachTo.t = 0; reachTo.len = sec + .15; reachTo.on = true; reachTo.working = sec > .6; },
@@ -47,7 +47,7 @@ export default function create(ctx) {
   }
 
   // ---- a grip: where the wrist must be, and how the hand is turned, so that it closes on a thing at p0 turned by q0
-  function grip(s, G, p0, q0, out) { if (G.f) { arr(f, G.f).normalize(); arr(p, G.palm).normalize(); } else { arr(a, G.rod).normalize(); arr(p, G.palm).normalize(); s === 'R' ? b.crossVectors(a, p) : b.crossVectors(p, a); f.copy(a).multiplyScalar(Math.cos(G.beta)).addScaledVector(b, -Math.sin(G.beta)); } f.applyQuaternion(q0); p.applyQuaternion(q0); handTurn(s, f, p, out.q); arr(d, G.at).applyQuaternion(q0).add(p0); out.p.copy(d).addScaledVector(f, -(G.depth ?? rig.palm)).addScaledVector(p, -.026); }
+  function grip(s, G, p0, q0, out) { if (G.f) { arr(f, G.f).normalize(); arr(p, G.palm).normalize(); } else { arr(a, G.rod).normalize(); arr(p, G.palm).normalize(); s === 'R' ? b.crossVectors(a, p) : b.crossVectors(p, a); f.copy(a).multiplyScalar(Math.cos(G.beta)).addScaledVector(b, -Math.sin(G.beta)); } f.applyQuaternion(q0); p.applyQuaternion(q0); handTurn(s, f, p, out.q); arr(d, G.at).applyQuaternion(q0).add(p0); out.p.copy(d).addScaledVector(f, -(G.depth ?? rig.palm)).addScaledVector(p, -(G.off ?? .026)); }
   function arm(s, tp, tq, curl, k, spread = 0, out = .5) { // ease the hand there, then bend the arm to it. Returns how far the wrist fell short
     const h = Hn[s]; if (!h.on) { h.p.copy(tp); h.q.copy(tq); h.on = 1; } else { h.p.lerp(tp, k); h.q.slerp(tq, k); } pole.set(side[s] * out, -1, .55).applyQuaternion(frame.by); miss.copy(h.p); rig.limb(s, true, h.p, pole, h.q); miss.subVectors(rig.hand[s].pos, h.p); rig.fingers(s, curl, spread); return miss;
   }

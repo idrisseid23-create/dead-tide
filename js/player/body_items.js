@@ -18,9 +18,11 @@ export const ITEMS = {
   bulb: { left: true, main: { at: [0, .0, 0], f: [.25, .9, -.35], palm: [1, .0, 0], curl: [.42, .44, .46, .48, .5] }, rest: { g: [-.13, -.24, -.42], r: [.08, 1, -.12], e: [0, 0, -1] } },
   rag: { left: true, main: { at: [0, .015, 0], f: [0, .35, -.94], palm: [0, -1, 0], curl: [.2, .25, .26, .28, .3] }, rest: { g: [-.15, -.27, -.42], r: [0, 1, .2], e: [0, .2, -1] } },
   mirror: { left: true, main: { at: [-.113, .10, 0], rod: [0, 1, 0], palm: [1, 0, 0], beta: 1.5, curl: [.35, .6, .62, .64, .66] }, rest: { g: [-.05, -.30, -.42], r: [.05, .98, -.2], e: [0, .2, .98] } },
-  pen: { left: false, main: { at: [0, -.018, 0], f: [-.2, .8, -.5], palm: [-.8, -.1, .5], depth: .12, curl: [.75, .62, .68, .85, .9] }, rest: { g: [.09, -.24, -.42], r: [-.45, -.62, -.62], e: [0, -.7, .6] } },
+  pen: penGrip([-.34, -.72, -.60], [.1, -.62, .78], [-.52, -.36, -.77], [-.50, -.80, .32], { at: [0, -.008, 0], depth: .152, off: .052, curl: [.72, .36, .5, .75, .85] }, [.10, -.25, -.42]),
   gloves: { two: true, fists: true },
 };
+// A pen is easier to think of the other way round: where its point goes, and how the hand lies, both as he sees them (x right, y up, z back). r point, e underside, f fingers, p palm
+export function penGrip(r, e, f, p, main, g) { const V = (x) => new THREE.Vector3(...x).normalize(), y = V(r), x = y.clone().cross(V(e).negate()).normalize(), z = x.clone().cross(y), to = (q) => { const v = V(q); return [v.dot(x), v.dot(y), v.dot(z)]; }; return { left: false, main: { ...main, f: to(f), palm: to(p) }, rest: { g, r, e } }; }
 export const SLOTS = ['club', 'bat', 'gloves', 'axe', 'flare', 'harpoon', 'shotgun'];
 // Loads the models. get(name) gives one shared Group (hidden until shown). Without the file a plain rod stands in and the log says so.
 export function createItems(ctx) {

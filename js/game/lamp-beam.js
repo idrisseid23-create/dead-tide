@@ -98,15 +98,20 @@ export function makeBeam(ctx) {
       const px = x - t * B.dx, py = dy - t * B.dy, pz = z - t * B.dz, w = B.half + t * B.spread;
       return L.level * (1 - sm(w * .9, w * 1.1 + r, Math.sqrt(px * px + py * py + pz * pz)));
     },
+    // In the lamp room itself: the lens burns whoever it faces, whatever the height of the beam. Full within 25 degrees, nothing past 40.
+    lens(x, z) { if (B.shaft || L.level <= 0) return 0; return L.level * (1 - sm(25 * D, 40 * D, Math.abs(wrap(Math.atan2(x, -z) - B.yaw)))); },
     // ---- the weight shaft (Night 5)
     shaftReady() { const m = S.run.mirrors; return m.workshop || m.bunk || m.service; },
     shaft(on) { if (on && !this.shaftReady()) return false; B.shaft = on ? 'down' : null; B.shaftT = 0; if (on) { B.locked = false; cmd.on = false; } ctx.bus.emit('beam:shaft', { on, floor: null }); return true; },
     // Throw it at him. Works only while he stands on a floor with a mended, unused mirror. Each mirror works once, for 4 s.
     fire(floor) {
       if (B.shaft !== 'down' || L.level <= 0) return false;
-      if (!floor) for (const e of S.enemies) if (e.type === 'crowe' && !e.gone) { const y = e.y ?? e.pos?.y ?? e.root?.position.y; for (const q of ROOMS) if (y > q.y - .6 && y < q.y + q.h) floor = q.id; }
+      let he = null; for (const e of S.enemies) if (e.type === 'crowe' && !e.gone) he = e;
+      if (!floor && he) floor = he.state === 'climb' ? ROOMS[(he.floor ?? 0) + 1]?.id : null;       // the floor he last reached: on the stairs above it the mirror still finds his back
       if (!MIRROR_FLOORS.includes(floor) || !S.run.mirrors[floor] || L.mirrorUsed[floor]) { ctx.bus.emit('beam:shaft', { on: true, floor: null, miss: true }); return false; }
-      L.mirrorUsed[floor] = true; B.shaft = floor; B.shaftT = 4; ctx.bus.emit('beam:shaft', { on: true, floor }); return true;
+      L.mirrorUsed[floor] = true; B.shaft = floor; B.shaftT = 4; ctx.bus.emit('beam:shaft', { on: true, floor });
+      const en = ctx.sys.enemies; if (he) en?.TYPES?.crowe?.mirror?.(he, floor, 4, en, ctx);      // 4 s of light, and he stands still for 8
+      return true;
     },
   };
 }

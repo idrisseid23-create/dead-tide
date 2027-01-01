@@ -49,7 +49,7 @@ def do_speak(rows, budget):
     todo = []
     for l in rows:
         s = l['settings']
-        if s.get('special') in ('hum', 'crowdbreath', 'cough'): continue
+        if s.get('special') in ('hum', 'tanglehum', 'crowdbreath', 'cough'): continue
         if s.get('special') == 'tangle':
             for who, _, t in treat.ARGUE[l['id']]: todo.append((t, treat.CREW[who], .82 / 2 ** ((-3, 0, 1, -4, -1)[who] / 12)))
             continue
