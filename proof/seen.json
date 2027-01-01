@@ -98,5 +98,30 @@
  "scare.35": {
   "ok": true,
   "text": "s-35b: a body in the yellow coat, the tag reads KEEPER"
+ },
+ "loop.winnable": {
+  "ok": true,
+  "text": "tools/test/winnable.sh, 1 January 2027: ten careful and ten careless runs of every night in the real game without drawing. Careful won 10, 9, 10, 6 and 7 of 10 on Nights 1 to 5. Careless (barred in the kitchen, looks after nothing) won 0 of 50",
+  "measured": true
+ },
+ "loop.night2time": {
+  "ok": true,
+  "text": "the test keeper on Night 2, seed 1: busy 580 of 720 s, the table says 555",
+  "measured": true
+ },
+ "loop.five": {
+  "ok": true,
+  "text": "title to ending without an error on seeds 5, 9 and 12 with the real controls (tools/test/play.mjs 0 --to=5)",
+  "measured": true
+ },
+ "dread.mist": {
+  "ok": true,
+  "text": "out/scares/dread.json: on every night the fog top stands one floor higher (10.8, 14.4, 18, 21.6, 25.2 m) and the beam still cuts through",
+  "measured": true
+ },
+ "dread.director": {
+  "ok": true,
+  "text": "out/scares/big.json: 100 pretend nights, 1,600 picks, exactly one big scare a night, none twice",
+  "measured": true
  }
 }
