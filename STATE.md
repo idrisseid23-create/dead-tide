@@ -1,5 +1,5 @@
 status: BUILDING
-last checkpoint (UTC): 2027-01-01T15:22:24Z
+last checkpoint (UTC): 2027-01-01T16:48:43Z
 session id: dt-session-A
 current phase: 5 to 7 (all nights play through with the bot; wave 2 fills in the remaining features)
 next three jobs: finish wave 2 (wf_882ea587-bfd) | merge Night 5 door fix, rerun campaigns and endings | judges, then update the private copy
@@ -21,3 +21,5 @@ save files: this repo, branch main
 - node --check on a .js file here can miss errors: check a copy named .mjs.
 
 - 14:55 UTC: browser queue was jammed (about 120 waiting runs for 2 slots). `tools/test/lock.sh` now gives up after 30 min (exit 75, prints NOT RUN). My Night 5 test copy with the door fix is `scratchpad/snap2`; run `SEED=5|9 MAX=200 node tools/test/play.mjs 5` there when the slots are free.
+
+- 16:40 UTC: wave 2 builders were cut off by the usage limit at about 15:22 (no reports; their work and out/proof/*.json are saved). Do NOT resume that workflow. Main session: merge, boot check, campaigns, then a smaller wave 3 for what their proof files list as open.
