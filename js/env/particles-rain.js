@@ -60,9 +60,9 @@ uniform sampler2D tF; uniform float uT; varying vec3 vC; varying vec4 vQ; void m
       U.uAmt.value.set(amt > .01 ? .12 + .88 * amt : 0, W.hail, wet ? 1 : 0, 0); U.uT.value = t; const h = ctx.sys.render?.size?.sh || ctx.renderer.domElement.height || 720; U.uPx.value = 2 * Math.tan(ctx.camera.fov * Math.PI / 360) / h;
       rain.visible = wet || amt > .01 || W.hail > .02; rain.geometry.instanceCount = wet ? Math.min(n, 170) : W.hail > .02 ? n : Math.max(1, Math.ceil(n * U.uAmt.value.x)); splash.visible = !wet && (amt > .02 || W.hail > .05);
       const low = Math.max(0, W.fog * (W.fogTop < 14 ? 1.6 : .5)); U.uFog.value.set(W.fogX, W.fogZ, Math.min(.75, low), Math.max(.1, groundHeight(cam.x, cam.z))); sheets.visible = !wet && low > .03 && cam.y < 14;
-      if (!splash.visible) return; owed = Math.min(12, owed + dt * nSplash / .34 * Math.min(1, amt * 1.3 + W.hail)); const P = splash.geometry.attributes.aP, ph = ctx.sys.physics; let did = false;
+      if (!splash.visible) return; owed = Math.min(12, owed + dt * nSplash / .34 * Math.min(1, amt * 1.3 + W.hail)); const P = splash.geometry.attributes.aP, ph = ctx.sys.physics; let did = false, rays = cam.y - groundHeight(cam.x, cam.z) > 3.5 ? 5 : 2; /* looking for a roof or a grating costs time: a few drops a frame are enough */
       while (owed >= 1) { owed--; const a = rng() * 6.283, r = .6 + 6.5 * Math.pow(rng(), .7), x = cam.x + Math.sin(a) * r, z = cam.z + Math.cos(a) * r; if (inside(x, cam.y, z)) continue; let y = groundHeight(x, z); const sea = ctx.sys.ocean?.height?.(x, z) ?? -9; if (sea > y) { y = sea; if (rng() < .5) continue; }
-        if (ph?.ray && rng() < .6) { o.set(x, Math.max(cam.y + 5, y + 1), z); hit.hit = false; ph.ray(o, down, 14, hit); if (hit.hit && hit.point.y > y) y = hit.point.y; else if (cam.y - y > 6) continue; } P.setXYZW(at, x, y + .012, z, t); at = (at + 1) % nSplash; did = true; }
+        if (ph?.ray && rays > 0) { rays--; o.set(x, Math.max(cam.y + 5, y + 1), z); hit.hit = false; ph.ray(o, down, 14, hit); if (hit.hit && hit.point.y > y) y = hit.point.y; else if (cam.y - y > 6) continue; } P.setXYZW(at, x, y + .012, z, t); at = (at + 1) % nSplash; did = true; }
       if (did) P.needsUpdate = true;
     },
   };

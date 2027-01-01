@@ -8,10 +8,10 @@ export function makeJobs(ctx, api, house) {
   // a point along the body (f: + to the head) and to its side
   const on = (f, s, h) => (out) => { const b = api.current; if (!b) return out.set(0, -99, 0); const a = Math.sin(b.yaw), k = -Math.cos(b.yaw); return out.set(b.x + a * f - k * s, b.y + h, b.z + k * f + a * s); };
   const seen = (n, f) => (out) => { const b = api.current; return b && b.rolled && api.look?.spot(b, n, out) ? out : f(out); };   // where the drawn head and hand really are
-  const chest = on(.3, 0, .2), head = seen('head', on(.72, 0, .18)), wrist = seen('wrist', on(-.05, .42, .1)), foot = on(-.85, 0, .12), R = 2.2;
+  const chest = on(.3, 0, .2), head = seen('head', on(.72, 0, .18)), mouth = seen('mouth', on(.62, 0, .22)), wrist = seen('wrist', on(-.05, .42, .1)), foot = on(-.85, 0, .12), R = 2.2;
   add({ id: 'body.roll', pos: chest, radius: R, label: 'Roll the body over', hold: 3, when: () => { const b = c(); return !!b && !b.rolled && !P.carry; }, use: () => api.roll(c()) });
   add({ id: 'body.eyes', pos: head, radius: R, label: 'Look at the eyes', hold: 3, hand: null, when: () => { const b = open(); return !!b && !b.eyes; }, use: () => api.check(c(), 'eyes') });
-  add({ id: 'body.mirror', pos: head, radius: R, label: 'Hold the mirror to the mouth', hold: 3, when: () => { const b = open(); return !!b && !!b.eyes && !b.mirror; }, use: () => api.check(c(), 'mirror') });
+  add({ id: 'body.mirror', pos: mouth, radius: R, label: 'Hold the mirror to the mouth', hold: 3, when: () => { const b = open(); return !!b && !!b.eyes && !b.mirror; }, use: () => api.check(c(), 'mirror') });
   add({ id: 'body.pulse', pos: wrist, radius: R, label: 'Feel for a pulse', hold: 3, when: () => { const b = open(); return !!b && !b.pulse; }, use: () => api.check(c(), 'pulse') });
   const alive = (b) => b.kind === 'survivor' && (b.mirror || b.pulse || b.sign);
   add({ id: 'body.tag', pos: foot, radius: R, label: 'Tie a tag on', hold: .6, when: () => { const b = open(); return !!b && !b.tagged && b.who > 0 && !alive(b); }, use: () => api.tag(c()) });

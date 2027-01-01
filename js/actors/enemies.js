@@ -5,7 +5,7 @@
 //      knock(e, metres) a shove away from you, taken over a third of a second    pin(e, seconds) nailed where he is    fx = enemies-fx.js (lamps, drops, bubbles)
 // Events: enemy:spawn/down/gone/glass{e}  enemy:warn{x,y,z,e}  enemy:letgo{e}  enemy:wind{e} he is about to take hold (always with a sound)  enemy:bite{e, n}
 // What is drawn never jumps: a place that changes at once in the rules is caught up with over a quarter of a second (see show()).
-import climber from './enemies-climber.js'; import { grabber, hermit, bloated, tangle, passenger } from './enemies-more.js'; import { diver, crowe } from './enemies-deep.js'; import castaway, { juneQuiet } from './enemies-castaway.js'; import { makeFx } from './enemies-fx.js';
+import climber from './enemies-climber.js'; import { grabber, hermit, bloated, tangle, passenger } from './enemies-more.js'; import { diver, crowe } from './enemies-deep.js'; import castaway, { juneQuiet } from './enemies-castaway.js'; import { makeFx } from './enemies-fx.js'; import { makeTorch } from './enemies-torch.js';
 import { TOP, STAIR0, FLOOR_H } from '../core/map.js'; import { groundHeight } from '../world/ground.js';
 export const TYPES = { climber, grabber, hermit, bloated, tangle, passenger, castaway, diver, crowe };
 const MAX_CLIMB = 5, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -50,7 +50,7 @@ export default function create(ctx) {
       let best = null, bd = 1e9; for (const e of S.enemies) { if (e.gone || !TYPES[e.type].hit || e.state === 'door' && !e.inside && P.room === 'kitchen' && S.door.open < .3) continue; /* the front door is shut between you */ const dx = e.x - ray.origin.x, dy = e.y + 1 - ray.origin.y, dz = e.z - ray.origin.z, d = Math.hypot(dx, dy, dz); if (d > reach + .5) continue; const c = (dx * ray.dir.x + dy * ray.dir.y + dz * ray.dir.z) / (d || 1); if (c < 1 - arc * (reach > 4 ? .05 : 1)) continue; if (d < bd) { bd = d; best = e; } }
       if (best) { best.hitN++; api.sound(best, 'hit_wet', { gain: 1 }); TYPES[best.type].hit(best, dmg, api, ctx, weapon); } return best;
     },
-    init() { fx = makeFx(ctx, api); },
+    init() { fx = makeFx(ctx, api); makeTorch(ctx); },
     reset() { api.clear(true); fx?.reset(); nextId = 1; free = 8; queue = []; lure.t = 0; quiet = 0; holding = 0; },
     fixed(dt) {
       if (lure.t > 0) lure.t -= dt; const live = S.mode === 'night' || S.mode === 'opening' || S.mode === 'dawn';
