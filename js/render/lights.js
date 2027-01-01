@@ -111,6 +111,7 @@ export default function create(ctx) {
     if (!move) return; // Low level: the light waits for its turn to redraw its shadow, so light and shadow never disagree
     const sh = .0025 + .006 * clamp((P.fear || 0) * .01 + (P.cold || 0) * .005); if (api.flashAnchor) v.setFromMatrixPosition(api.flashAnchor.matrixWorld); else v.setFromMatrixPosition(cam.matrixWorld).addScaledVector(right, .21).addScaledVector(up, -.25).addScaledVector(f, .1);
     flash.position.copy(v); flash.target.position.copy(v).addScaledVector(fdir, 10).addScaledVector(right, sh * 10 * wob(t * .35, 5) - .12).addScaledVector(up, sh * 10 * wob(t * .31, 9) + .12); // crosses the line of sight about 15 m out
+    const at = ctx.camHold?.flashAt; if (at) flash.target.position.copy(at).addScaledVector(right, .02 * wob(t * .35, 5)).addScaledVector(up, .02 * wob(t * .31, 9));      // a held shot says what the light is on
   }
   function placeMoon(cam) {
     const W = S.weather, E = S.env, m = E.moonDir, b = boltNow(); api.flash01 = b; if (m) moonDir.set(m[0] ?? m.x, m[1] ?? m.y, m[2] ?? m.z).normalize();
