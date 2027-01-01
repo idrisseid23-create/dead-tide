@@ -1,12 +1,12 @@
 // Dawn: 90 seconds. Count the bodies, buy from Pell, go to bed. The clock stops while you count, search the boathouse or stand at the crate.
-import { PLACES } from '../core/map.js'; import { addSpot } from './beats.js'; import { hatOff, hold } from './hat.js';
+import { PLACES } from '../core/map.js'; import { pellSeat } from './shots.js'; import { addSpot } from './beats.js'; import { hatOff, hold } from './hat.js';
 export const DAWN_S = 90; const LINES = { 1: ['pell.dawn.face'], 2: ['pell.dawn2.fog'], 3: ['pell.dawn3.june', 'pell.dawn4.can'], 4: ['pell.dawn.still'] }, WRECK = Math.atan2(PLACES.wreck[0] + 6, -(PLACES.wreck[1] - 50.6));      // which way he points for more fuel
 const WORDS = ['no one', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 export function* dawn(api) {
   const { ctx, state, bus } = { ctx: api.ctx, state: api.state, bus: api.ctx.bus }, n = state.run.night, P = state.player, V = ctx.THREE.Vector3, S = ctx.sys, f = state.run.flags; let t = 0, over = false, counted = false, pellSaid = false, tried = 0; const off = [];
   bus.emit('dawn:start', { n }); const hermits = state.enemies.filter(e => e.type === 'hermit' && !e.gone).length; S.enemies?.clear?.(true); S.weather?.set?.('clear', 30); const M = S.bodies?.house?.dawn?.(hermits); S.money?.earn?.(50, 'wage'); S.ui?.card?.('8 am', 'You kept the light.', 4); api.sound('gull', { gain: .4, pos: new V(20, 30, 20), ref: 20 });
   // Pell, standing off the end of the dock. He will not get off the boat.
-  const boat = new V(-6, .7, 50.6); S.places?.show?.('patience', true); S.places?.place?.('patience', -6, 0, 50.4, 0, 0); S.places?.anchor?.('patience.seat', boat); const pell = S.humans?.spawn?.('pell', { pos: boat, yaw: 0, lod: 0 }); pell?.pose?.('sit'); const head = new V(boat.x, boat.y + 1.15, boat.z); api.onEnd(() => { pell?.dispose?.(); S.places?.show?.('patience', false); for (const o of off) o?.(); });
+  const boat = new V(-6, .7, 50.6); S.places?.show?.('patience', true); S.places?.place?.('patience', -6, 0, 50.4, 0, 0); pellSeat(api, boat); const pell = S.humans?.spawn?.('pell', { pos: boat, yaw: 0, lod: 0 }); pell?.pose?.('sit'); const head = new V(boat.x, boat.y + .75, boat.z); api.onEnd(() => { pell?.dispose?.(); S.places?.show?.('patience', false); for (const o of off) o?.(); });
   const near = (x, z, r) => Math.hypot(P.x - x, P.z - z) < r, add = (d) => off.push(addSpot(api, d)), crate = new V(boat.x, boat.y + .6, boat.z - 1.2); S.places?.anchor?.('patience.crate', crate);
   add({ id: 'dawn.shop', pos: crate, radius: 4, label: 'See what Pell has', needLook: true, when: () => !over, use() { if (!f.coinSaid) { f.coinSaid = true; api.say('pell.dawn.coin', { pos: head }); } S.ui?.open?.('shop', {}); } });
   const logAt = new V(PLACES.boathouse[0] - 4.2, PLACES.boathouse[2] + 1.2, PLACES.boathouse[1] + 2.7); S.places?.anchor?.('morgue.log', logAt);

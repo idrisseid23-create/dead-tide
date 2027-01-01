@@ -45,6 +45,6 @@ export default {
     { h: 6.8, id: 'island', *run(api) { yield () => { const P = api.state.player; return P.room === 'lamp' || P.room === 'outside' || api.state.clock.h > 7.2; }; yield api.say('june.n1.island'); } },
     { h: 7.25, id: 'joss', *run(api) { const b = api.ctx.sys.bodies?.spawn?.('joss', 'dead'); yield () => !b || b.phase !== 'washing'; yield 2; yield api.say('june.sys.bell3'); if (!b) return; yield () => b.phase === 'logged' || b.phase === 'lost'; if (b.phase === 'logged') api.log('Joss Tarrant, deckhand. He was pointing at the lamp.'); } },
     { h: 7.5, id: 'finger', *run(api) { yield* jossFinger(api); } },
-    { h: 9.55, id: 'handprint', *run(api) { api.ctx.sys.tower?.handprint?.(true); api.state.run.flags.handprint = true; } },
+    { h: 9.55, id: 'handprint', *run(api) { api.ctx.sys.tower?.handprint?.(true); const m = api.ctx.scene?.getObjectByName?.('handprint')?.material; if (m) { m.color.set(0xb9c4bf); m.opacity = .85; } /* dried salt: a dark one cannot be seen against the sea */ api.state.run.flags.handprint = true; } },
   ],
 };

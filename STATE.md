@@ -1,5 +1,5 @@
 status: BUILDING
-last checkpoint (UTC): 2027-01-01T14:37:17Z
+last checkpoint (UTC): 2027-01-01T14:52:06Z
 session id: dt-session-A
 current phase: 5 to 7 (all nights play through with the bot; wave 2 fills in the remaining features)
 next three jobs: finish wave 2 (wf_882ea587-bfd) | merge Night 5 door fix, rerun campaigns and endings | judges, then update the private copy
@@ -19,3 +19,5 @@ save files: this repo, branch main
 - Full campaign title to ending: seeds 5 and 12 done without an error (ending 3 both times, before the Crowe fixes).
 - After the wave: apply my Night 5 door fix (only the player's own hand lets Crowe in; spot door.let when the door is broken), rerun `SEED=5 MAX=700 node tools/test/play.mjs 0 --to=5` for three seeds, endings.mjs for all five kinds, merge out/proof/*.json into features.json, judges, update the private copy.
 - node --check on a .js file here can miss errors: check a copy named .mjs.
+
+- 14:55 UTC: browser queue was jammed (about 120 waiting runs for 2 slots). `tools/test/lock.sh` now gives up after 30 min (exit 75, prints NOT RUN). My Night 5 test copy with the door fix is `scratchpad/snap2`; run `SEED=5|9 MAX=200 node tools/test/play.mjs 5` there when the slots are free.

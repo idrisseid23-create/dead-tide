@@ -1,7 +1,7 @@
 // Two small things about weapons. The old axe on its peg in the workshop, free from Night 3 (spot 'work.axe'), and the name Pell scratches into a weapon at care level 3.
 // makeMarks(ctx) -> { init(), update(dt), axe (the thing on the wall), cut (the scratched name on the held weapon), brand (M. PELL 1959, burned into the bat) }   Event: weapon:found{id}
 import { ROOMS, TOP } from '../core/map.js'; import { makeSpots, anchorPos } from './lamp-spots.js';
-const Y = ROOMS.find(r => r.id === 'workshop').y, AT = { club: [.3, .12], bat: [.36, .16], gloves: [-.03, .1], axe: [.36, .11], flare: [.08, .1], harpoon: [.12, .17], shotgun: [.1, .16] };      // how far up the weapon, and how long the writing is
+const Y = ROOMS.find(r => r.id === 'workshop').y, AT = { club: [.3, .12], bat: [.36, .16], gloves: [-.03, .1], axe: [.36, .11], flare: [.118, .07], harpoon: [.12, .17], shotgun: [.1, .16] };      // how far up the weapon, and how long the writing is
 export function makeMarks(ctx) {
   const S = ctx.state, T = ctx.THREE, peg = anchorPos(ctx, 'tower', ['axe_peg'], .5, Y + 1.8, 3.35), here = () => S.run.night >= 3 && !S.run.endless && !S.run.weapons.axe; let axe = null, cut = null, brand = null, slow = 0, key = '', was = '', rest = 0, busy = false;
   const api = {

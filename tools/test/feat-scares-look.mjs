@@ -45,7 +45,7 @@ const S = {
   '33b': [4, 2.35, `H.go('watch'); H.near(H.at('photo_20'), .7); await H.adv(.5);`],
   34: [2, 2.35, `await H.scenes[34].set(); D.event(34).armed = true; const hd = DT.sys.bodies.headOf(new V()); H.look(hd); DT.sys.interact.tryUse('body.mirror'); await H.stare(hd, 1.2, () => DT.sys.input.drive?.({ use: true }));`],
   '35a': [2, 2.35, `await H.scenes[35].set(); await H.f(35); await H.adv(8); const b = D.lastBody; H.tp(b.x - 2.1, b.y + .1, b.z + .8); H.look(new V(b.x, b.y + .2, b.z)); await H.adv(1);`],
-  '35b': [2, 2.35, `await H.scenes[35].set(); await H.f(35); await H.adv(8); const b = D.lastBody; H.tp(b.x - 1.5, b.y + .1, b.z + .6); H.look(new V(b.x, b.y + .2, b.z)); await H.adv(.5); await H.frames(4); DT.sys.bodies.roll(b); await H.adv(1); await H.frames(20); const h = DT.sys.bodies.humanOf(b); const c = h?.bonePos('chest', new V()); if (c) { H.tp(c.x - .8, b.y + .1, c.z + .5); H.look(c); }`],
+  '35b': [2, 2.35, `await H.scenes[35].set(); await H.f(35); await H.adv(8); const b = D.lastBody; H.tp(b.x - 1.5, b.y + .1, b.z + .6); H.look(new V(b.x, b.y + .2, b.z)); await H.adv(.5); await H.frames(4); DT.sys.bodies.roll(b); await H.adv(3); await H.frames(6); H.tp(b.x - 1.3, b.y + .1, b.z + .9); H.look(new V(b.x, b.y + .15, b.z)); await H.adv(1); H.look(new V(b.x, b.y + .15, b.z)); H.zoom(52);`],
   40: [1, 3.35, `D.dread.tidy('blanket'); H.go('bunk'); H.near(D.dread.things.blanket.pos(), 1.1);`, 'clear'],
   '40b': [1, 3.35, `H.go('bunk'); H.near(D.dread.things.blanket.pos(), 1.4);`],
   41: [2, 3.35, `D.dread.tidy('chair'); H.go('kitchen'); H.near(D.dread.things.chair.pos(), 1.9);`],
