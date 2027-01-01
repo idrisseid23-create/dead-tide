@@ -1,0 +1,1 @@
+{"name":"dead-tide-tools","private":true,"type":"module","dependencies":{"three":"0.188.0","@dimforge/rapier3d-compat":"*","three-mesh-bvh":"*","@gltf-transform/cli":"*","meshoptimizer":"*","cannon-es":"*"}}
