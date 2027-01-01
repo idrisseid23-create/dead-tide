@@ -46,6 +46,7 @@ float dtSpot(const in vec3 lightPos, const in vec3 p, const in vec3 toLight, con
   float beam = step(100., range), start = beam * dtFog[4].x; // only the lighthouse beam reaches further than 100 m
   float k = exp(-.55 * dtFogDepth(dtWorldY(lightPos), dtWorldY(p), max(d - start, 0.)));
   k *= mix(1., step(start, d), beam);
+  k *= mix(d * d / (d * d + .9), 1., beam); // a torch is a dish, not a point: close to it the light stops growing
   if (beam * dtFog[4].y > 0.) k *= 1. - smoothstep(dtFog[4].y - dtFog[4].z, dtFog[4].y, abs(dot(toLight, mat3(viewMatrix) * dtFog[5].xyz)));
   return k;
 }

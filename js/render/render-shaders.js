@@ -124,7 +124,8 @@ void main() {
     float I = haloPos[i].w; if (I <= 0.) continue;
     vec3 q = haloPos[i].xyz - camPos; float tc = dot(q, v), h = sqrt(max(dot(q, q) - tc * tc, .0036));
     float g = (atan((far - tc) / h) + atan(tc / h)) / h, m = clamp(tc, 0., far);
-    sum += haloCol[i] * (I * g * .0796 * dtFogAt(haloPos[i].y) * dtFogT(camPos.y, haloPos[i].y, m));
+    float air = length(q) < clearAir ? min(dtFogAt(haloPos[i].y), .007) : dtFogAt(haloPos[i].y); // a lamp in the same room hangs in room air, not in the fog outside
+    sum += haloCol[i] * (I * g * .0796 * air * dtFogT(camPos.y, haloPos[i].y, max(m - clearAir, 0.)));
   }
 #if WISPS > 0
   // Uneven fog: adds and removes a little of the fog's own colour, so a bank looks like drifting banks.
@@ -260,6 +261,7 @@ void main() {
   if (wetEdge > 0.) { float g = dot(col, vec3(.3, .5, .2)); col = mix(col, vec3(.78, .93, .94) * (g * .6 + .02 + .05 * m + .025 * run), wetEdge * .85); }
   col *= 1. - .34 * smoothstep(.25, 1.25, r2); // vignette
   col += vec3(.0014, .0023, .0024);           // never pure black
+  float hot = dot(col, vec3(.2126, .7152, .0722)); if (hot > 1.) col *= (1. + (hot - 1.) / (1. + (hot - 1.) / 4.5)) / hot; // the eye shields itself from a near bright spot: what is lit there keeps its grain
   col = agx(col);
   col = pow(col, vec3(1. / look.x));           // the player's brightness setting
   col = mix(col, fade.rgb, fade.a); col = mix(col, vec3(.93, .97, 1.), flash);

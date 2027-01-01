@@ -18,6 +18,6 @@ for (let k = 0; k < 90; k++) {
     return { mode: S.mode, h: S.clock.h, t: DT.time.now, ev: ev.splice(0), cam: !!DT.camHold, ui: DT.sys.ui?.openName, err: DT.errors.slice(0, 4), ms: performance.now() - t }; }, SHOTS);
   for (const l of r.ev) console.log('  ' + l); console.log(`[${secs()}s] ${which} ${r.mode} h${r.h.toFixed(2)} t${r.t.toFixed(0)} cam ${r.cam} ui ${r.ui || ''} ${r.ms.toFixed(0)}ms ${r.err.join(' | ').slice(0, 300)}`);
   if (SHOTS && (r.cam || k % 3 === 0)) await g.page.screenshot({ path: `out/end-${which}-${String(k).padStart(2, '0')}.png` });
-  if (r.ui === 'ending' || Date.now() - t0 > (+process.env.MAX || 90) * 1000) { const c = await g.page.evaluate(() => document.querySelector('#ui, .screen')?.innerText?.slice(0, 400) || document.body.innerText.slice(0, 400)); console.log('CARD:', c.replace(/\n+/g, ' / ')); break; }
+  if (r.ui === 'ending' || r.ev.some(l => /s ending /.test(l)) && !SHOTS || Date.now() - t0 > (+process.env.MAX || 90) * 1000) { const c = await g.page.evaluate(() => document.querySelector('#ui, .screen')?.innerText?.slice(0, 400) || document.body.innerText.slice(0, 400)); console.log('CARD:', c.replace(/\n+/g, ' / ')); break; }
 }
 console.log(g.log.filter(l => !/404|no model/.test(l)).slice(0, 8).join('\n').slice(0, 2000)); await g.close();

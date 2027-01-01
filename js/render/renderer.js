@@ -15,7 +15,7 @@
 // Optional inputs from other systems: state.env.horizon [r,g,b] linear (replaces my own fog colour), state.env.exposure
 // (multiplier, 1 = normal), state.weather {fog, fogTop, rain, wind, windDir, fogX, fogZ}.
 import * as THREE from 'three';
-import { FOG, patchChunks, adoptMaterials } from './render-fog.js'; import { makeThin } from './thin.js'; import { createTexFit } from './tex-fit.js';
+import { FOG, patchChunks, adoptMaterials } from './render-fog.js'; import { makeThin } from './thin.js'; import { createTexFit } from './tex-fit.js'; import { ROOMS } from '../core/map.js';
 import { camUniforms, makeVolume, makeBloom, makeEye, makeFinal, makeNoise3D, makeSkyHaze } from './render-shaders.js';
 
 const OPEN = 1.5, CLOSE = .4; // seconds for the eye to get 95 % used to dark and to light
@@ -66,11 +66,11 @@ export default function create(ctx) {
     camera.aspect = w / h; camera.updateProjectionMatrix(); fresh = true; snap = true;
   }
 
-  const wind = new THREE.Vector3(.13, .41, .77), prevVP = new THREE.Matrix4(), VP = new THREE.Matrix4(), v = new THREE.Vector3(), moon = new THREE.Vector3(), lastPos = new THREE.Vector3(1e6, 0, 0), lastF = new THREE.Vector3(0, 0, -1); let fall = 0, clearAir = 0;
+  const wind = new THREE.Vector3(.13, .41, .77), prevVP = new THREE.Matrix4(), VP = new THREE.Matrix4(), v = new THREE.Vector3(), moon = new THREE.Vector3(), lastPos = new THREE.Vector3(1e6, 0, 0), lastF = new THREE.Vector3(0, 0, -1); let fall = 0, clearAir = 0; const TOWER = new Set(ROOMS.map(r => r.id)); // a tower room is clear from wall to wall: the fog is outside its windows
   function updateFog(dt) {
     const W = state.weather, E = state.env, L = ctx.sys.lights, f = Math.min(1, Math.max(0, W.fog || 0)), rain = Math.min(1, W.rain || 0);
     FOG[0] = .2 * Math.pow(f, 1.7); FOG[1] = .0006 + rain * .007 + f * .0012; FOG[2] = W.fogTop ?? 30; FOG[3] = Math.max(2.5, FOG[2] * .35);
-    const inside = (state.player.room && state.player.room !== 'outside') || state.player.sheltered; clearAir += ((inside ? 4 : 0) - clearAir) * (dt > 0 ? 1 - Math.exp(-dt * 4) : 1); if (!inside && clearAir < .01) clearAir = 0;
+    const inside = (state.player.room && state.player.room !== 'outside') || state.player.sheltered; clearAir += ((inside ? (TOWER.has(state.player.room) ? 7.6 : 4) : 0) - clearAir) * (dt > 0 && v.setFromMatrixPosition(camera.matrixWorld).distanceToSquared(lastPos) < 4 ? 1 - Math.exp(-dt * 4) : 1); if (!inside && clearAir < .01) clearAir = 0;
     FOG[4] = 2 / size.sw; FOG[5] = 2 / size.sh; FOG[6] = 1 / camera.projectionMatrix.elements[0]; FOG[7] = 1 / camera.projectionMatrix.elements[5]; FOG[11] = clearAir; FOG[15] = 1;
     // Colour of unlit fog: what the night sky throws into it, plus lightning, plus the beam when it passes close by.
     if (E.horizon) fogColor.setRGB(E.horizon[0], E.horizon[1], E.horizon[2]); else if (L?.hemi) { fogColor.copy(L.hemi.color).multiplyScalar(.36).add(tmpC.copy(L.hemi.groundColor).multiplyScalar(.2)).multiplyScalar(L.hemi.intensity / Math.PI * (.8 + .25 * f)); }
