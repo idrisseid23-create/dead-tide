@@ -27,7 +27,7 @@ export function penGrip(r, e, f, p, main, g) { const V = (x) => new THREE.Vector
 export const SLOTS = ['club', 'bat', 'gloves', 'axe', 'flare', 'harpoon', 'shotgun'];
 // Loads the models. get(name) gives one shared Group (hidden until shown). Without the file a plain rod stands in and the log says so.
 export function createItems(ctx) {
-  const out = new Map(), root = new THREE.Group(); root.name = 'held'; let src = null, lens = null;
+  const out = new Map(), spans = new Map(), root = new THREE.Group(); root.name = 'held'; let src = null, lens = null;
   return {
     root, get lens() { return lens; }, found: false,
     async load() {
@@ -38,6 +38,8 @@ export function createItems(ctx) {
       if (out.has(name)) return out.get(name); if (name === 'bell') { const g = makeBell(); g.name = name; g.visible = false; root.add(g); out.set(name, g); return g; } let o = null; src?.traverse(n => { if (!o && n.name === name.replace('.R', '')) o = n; }); const g = new THREE.Group(); g.name = name; if (o) { const c = o.clone(true); c.position.set(0, 0, 0); g.add(c); } else if (!/glove/.test(name)) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.016, .018, .4, 10).translate(0, .1, 0), new THREE.MeshStandardMaterial({ color: 0x17191a, roughness: .7 })); m.castShadow = true; g.add(m); }
       g.visible = false; root.add(g); out.set(name, g); return g;
     },
+    // how far a thing goes past the grip, in its own axes: hi and lo along Y, and its edges. Measured once
+    span(name) { let b = spans.get(name); if (b) return b; const g = this.get(name), p = g.position.clone(), q = g.quaternion.clone(), up = g.parent; up?.remove(g); g.position.set(0, 0, 0); g.quaternion.identity(); g.updateMatrixWorld(true); b = new THREE.Box3().setFromObject(g); up?.add(g); g.position.copy(p); g.quaternion.copy(q); spans.set(name, b); return b; },
     hideAll() { for (const g of out.values()) g.visible = false; },
   };
 }

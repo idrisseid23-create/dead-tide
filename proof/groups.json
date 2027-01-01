@@ -51,7 +51,7 @@
 "wx.strike": [["out/proof/looks-rules.json", "wx.strike"]],
 "wx.breath": [["out/proof/looks-rules.json", "cold-rule"]],
 "wx.windstop": [["out/proof/looks-rules.json", "windstop-rule"]],
-"wx.stormorder": [["out/proof/looks-rules.json", "wrack-rule"]],
+"wx.stormorder": [["out/w3/m-sealogic.log", "wind shift, gust front, rain, lightning in that order"], ["out/w3/m-sealogic.log", "rain stops first, the swell last"], ["out/proof/looks-rules.json", "wrack-rule"]],
 "surf.wetness": [["out/proof/looks-rules.json", "wet-rule"]],
 "surf.puddles": [["out/proof/looks-rules.json", "prints-rule"]],
 "surf.glass": [["out/proof/looks-rules.json", "glass-rule"]],
@@ -64,5 +64,11 @@
 "award.people": [["out/w3/shopui.log", "awards"]],
 "award.names": [["out/w3/shopui.log", "awards"]],
 "award.door": [["out/w3/shopui.log", "awards"]],
-"award.odd": [["out/w3/shopui.log", "awards"]]
+"award.odd": [["out/w3/shopui.log", "awards"]],
+"sand.dry": [["out/w3/m-sand.log", "sink dry:"], ["out/w3/m-sand.log", "sink damp:"], ["out/w3/m-sand.log", "sink soaked:"], ["out/w3/m-sand.log", "map depth dry"], ["out/w3/m-sand.log", "water in a boot hole"]],
+"sand.slope": [["out/w3/m-sand.log", "dry pile comes to rest"], ["out/w3/m-sand.log", "dry pit comes to rest"], ["out/w3/m-sand.log", "damp lump still stands steep"]],
+"sand.heal": [["out/w3/m-sand.log", "left after one wash"], ["out/w3/m-sand.log", "left after three washes"], ["out/w3/m-sand.log", "print above the tide line"]],
+"sea.calm": [["out/w3/m-sealogic.log", "builds over minutes to 4-6 m"]],
+"sea.shared": [["out/w3/m-seamatch.log", "sea"]],
+"fast.governor": [["out/w3/m-gov.log", "governor"]]
 }

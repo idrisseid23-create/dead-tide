@@ -15,7 +15,7 @@ export function makeRig(human) {
   for (const [p, c] of [['arm', 'fore'], ['fore', 'hand'], ['thigh', 'shin'], ['shin', 'foot']]) for (const s of ['L', 'R']) { const d = B[c + s].position.clone().negate().normalize(); fix[p + s] = basis(X, d, Q()).invert(); }   // each limb bone's own "straight down" turn
   const y = (n) => { let t = 0, b = B[n]; while (b && b.isBone) { t += b.position.y; b = b.parent; } return t; }, hipY = B.hips.position.y, eye = B.eyeL ? y('eyeL') : y('head') + .05;
   const R = {
-    B, root, hipY, palm: B.f3L_1 ? -B.f3L_1.position.y * .8 : .08, ankle: y('footL'), eyeUp: eye - hipY, len: { arm: B.foreL.position.length() + B.handL.position.length(), leg: B.shinL.position.length() + B.footL.position.length() }, wq: { chest: Q(), hips: Q() }, side: { L: -1, R: 1 }, shoulder: { L: V(), R: V() }, hip: { L: V(), R: V() }, hand: { L: { pos: V(), quat: Q() }, R: { pos: V(), quat: Q() } },
+    B, root, hipY, la: B.foreL.position.length(), lb: B.handL.position.length(), palm: B.f3L_1 ? -B.f3L_1.position.y * .8 : .08, ankle: y('footL'), eyeUp: eye - hipY, len: { arm: B.foreL.position.length() + B.handL.position.length(), leg: B.shinL.position.length() + B.footL.position.length() }, wq: { chest: Q(), hips: Q() }, side: { L: -1, R: 1 }, shoulder: { L: V(), R: V() }, hip: { L: V(), R: V() }, hand: { L: { pos: V(), quat: Q() }, R: { pos: V(), quat: Q() } },
     // degrees, like humans-pose.js
     turn(n, x, y, z) { B[n].quaternion.setFromEuler(e1.set(x * .017453, y * .017453, z * .017453, 'XZY')); },
     // root and spine are set: note where the limbs hang
