@@ -1,5 +1,5 @@
 status: BUILDING
-last checkpoint (UTC): 2027-01-01T17:21:52Z
+last checkpoint (UTC): 2027-01-01T17:22:36Z
 session id: dt-session-A
 current phase: 5 to 7 (all nights play through with the bot; wave 2 fills in the remaining features)
 next three jobs: finish wave 2 (wf_882ea587-bfd) | merge Night 5 door fix, rerun campaigns and endings | judges, then update the private copy
@@ -15,11 +15,11 @@ save files: this repo, branch main
 - To update: `publish_files` with slug + base_version and ONLY the files that changed since that commit (`git diff --name-only ecea5a4`), paths kept the same. Max 256 files / 64 MiB a call. Leave out `tools/`, `*.md`, `features.json`, `setup.sh`.
 - .glb files are served as downloads that the page loads with fetch: fine for the owner, but visitors on a public link would not get them (LIMITS.md).
 
-## Where we are (wave 2 running, workflow wf_882ea587-bfd)
-- Full campaign title to ending: seeds 5 and 12 done without an error (ending 3 both times, before the Crowe fixes).
-- After the wave: apply my Night 5 door fix (only the player's own hand lets Crowe in; spot door.let when the door is broken), rerun `SEED=5 MAX=700 node tools/test/play.mjs 0 --to=5` for three seeds, endings.mjs for all five kinds, merge out/proof/*.json into features.json, judges, update the private copy.
-- node --check on a .js file here can miss errors: check a copy named .mjs.
-
-- 14:55 UTC: browser queue was jammed (about 120 waiting runs for 2 slots). `tools/test/lock.sh` now gives up after 30 min (exit 75, prints NOT RUN). My Night 5 test copy with the door fix is `scratchpad/snap2`; run `SEED=5|9 MAX=200 node tools/test/play.mjs 5` there when the slots are free.
-
-- 16:40 UTC: wave 2 builders were cut off by the usage limit at about 15:22 (no reports; their work and out/proof/*.json are saved). Do NOT resume that workflow. Main session: merge, boot check, campaigns, then a smaller wave 3 for what their proof files list as open.
+## Where we are (1 January 2027, 17:45 UTC)
+- All five nights can be won by the test player with the real controls. Title to ending ran without an error on seeds 5, 9 and 12. All five endings run (`endings.mjs`).
+- Fixed today: fog inside the tower on Night 2, torch burning out close up, castaway as a real enemy, Bloated joins its push, Crowe's door rule.
+- Running: three fixers (graphics memory over budget, hands in walls, left/right sound and hum) and two picture inspectors working in a frozen copy (`scratchpad/snap`). Their reports decide the next fixes.
+- `node tools/test/prove.mjs` gathers every result into `proof/checklist.json`; `--mark` writes it into features.json. Pictures looked at go in `proof/seen.json`.
+- `tools/test/winnable.sh` plays ten careful and ten careless runs of every night without a browser -> out/winnable.txt.
+- Next: fix what the inspectors report, full judge panel (A6), update the private copy, final report, STATUS DONE, turn the schedule off.
+- `node --check` on a .js file here can miss errors: check a copy named .mjs. Do NOT resume workflow wf_882ea587-bfd.
