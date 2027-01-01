@@ -10,6 +10,10 @@ export function createExtras(ctx, api) {
   }
   const taken = (d) => { for (const o of S.interact?.list || ctx.workSpots?.values?.() || []) { if (o.id === d.id) return true; if (!/nell|scratch|tally|frame|logbook/.test(o.id)) continue; const q = typeof o.pos === 'function' ? o.pos(tmp) || tmp : o.pos; if (q && Math.hypot(q.x - d.pos.x, q.y - d.pos.y, q.z - d.pos.z) < .7) return true; } return false; };      // another file already tells this one
   const hint = (id, text) => { state.run.hints ||= []; if (!state.run.hints.includes(id)) state.run.hints.push(id); api.caption(text); bus.emit('hint', { id }); };
+  // What the lamp is doing wrong, said once as it happens. Without this the light only gets weaker and nobody can tell why
+  const lampSays = (k, text) => { const t = ctx.time.now; if (state.mode !== 'night' || t < (told[k] ?? -1)) return; told[k] = t + 20; ctx.after(.9, () => { if (state.mode === 'night') { api.caption(text); bus.emit('lamp:said', { k }); } }); }, told = {};
+  bus.on('gen:fault', () => lampSays('fault', 'the engine is missing beats, down in the shed')); bus.on('gen:stop', () => lampSays('stop', 'the engine has stopped')); bus.on('fuel:low', () => lampSays('fuel', 'the engine is running thin')); bus.on('bulb:out', () => lampSays('bulb', 'one of the bulbs has gone'));
+  let fuses = 4; bus.on('lamp:fuse', ({ left }) => { if (left < fuses) lampSays('fuse', left ? 'a fuse goes, in the room under the lamp' : 'the last fuse goes'); fuses = left; });
   function finds() {
     const f = state.run.flags, list = [
       { id: 'nell', pos: at('places', 'nell', PLACES.cottage[0] + .9, PLACES.cottage[2] + .85, PLACES.cottage[1] + .3), radius: 2.4, label: 'Read the letter', hold: .6, use() { page('page.nell', 'A letter'); } },
