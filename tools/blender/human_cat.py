@@ -10,7 +10,7 @@ from human_person import CACHE, Part, tri_normals
 from human_hair import Strips
 from human_props import tube
 # joints, standing, facing -Z, metres
-J = {'hips': (0, .232, .135, None), 'spine': (0, .240, .050, 'hips'), 'chest': (0, .232, -.055, 'spine'), 'neck': (0, .262, -.120, 'chest'), 'head': (0, .303, -.158, 'neck'), 'jaw': (0, .292, -.170, 'head'), 'earL': (-.022, .335, -.150, 'head'), 'earR': (.022, .335, -.150, 'head'), 'eyeL': (-.0155, .313, -.196, 'head'), 'eyeR': (.0155, .313, -.196, 'head')}
+J = {'hips': (0, .232, .135, None), 'spine': (0, .240, .050, 'hips'), 'chest': (0, .232, -.055, 'spine'), 'neck': (0, .262, -.120, 'chest'), 'head': (0, .303, -.158, 'neck'), 'jaw': (0, .292, -.170, 'head'), 'earL': (-.022, .335, -.150, 'head'), 'earR': (.022, .335, -.150, 'head'), 'eyeL': (-.0168, .3125, -.2030, 'head'), 'eyeR': (.0168, .3125, -.2030, 'head')}
 for s, x in (('L', -1), ('R', 1)):
     J[f'sh{s}'] = (x * .034, .215, -.092, 'chest'); J[f'el{s}'] = (x * .038, .128, -.062, f'sh{s}'); J[f'wr{s}'] = (x * .034, .046, -.082, f'el{s}'); J[f'pa{s}'] = (x * .034, .014, -.096, f'wr{s}')
     J[f'hi{s}'] = (x * .036, .205, .138, 'hips'); J[f'kn{s}'] = (x * .046, .130, .096, f'hi{s}'); J[f'ho{s}'] = (x * .038, .062, .168, f'kn{s}'); J[f'fo{s}'] = (x * .036, .014, .140, f'ho{s}')
@@ -62,7 +62,7 @@ def weights(v, pw=6):
 
 
 def wick():
-    v, t = build(); n = tri_normals(v, t); rng = np.random.default_rng(7); W = weights(v); col = np.ones((len(v), 4)); fur = np.array([.0105, .0100, .0105]); col[:, :3] = fur * (.7 + .7 * fbm3(v, 60, 3, 3))[:, None]; h = P0['head']; nose = np.linalg.norm(v - (h + [0, -.0005, -.0605]), axis=1) < .0062; col[nose, :3] = (.030, .022, .022); uv = np.stack([(v[:, 2] * 8 + v[:, 0] * 3), v[:, 1] * 9], 1); parts = [Part('cat', 'hair', v, t, uv, W, col, n, budget=7000)]
+    v, t = build(); n = tri_normals(v, t); rng = np.random.default_rng(7); W = weights(v); col = np.ones((len(v), 4)); fur = np.array([.0105, .0100, .0105]); col[:, :3] = fur * (.7 + .7 * fbm3(v, 60, 3, 3))[:, None]; h = P0['head']; nose = np.linalg.norm(v - (h + [0, -.0005, -.0605]), axis=1) < .0062; col[nose, :3] = (.030, .022, .022); limb = np.isin(np.argmax(W, 1), [NAMES.index(a + s) for a in ('el', 'wr', 'kn', 'ho', 'sh', 'hi') for s in 'LR']); uv = np.where(limb[:, None], np.stack([(v[:, 0] + v[:, 2]) * 26, v[:, 1] * 9], 1), np.stack([(v[:, 0] * .7 + v[:, 1]) * 24, v[:, 2] * 8], 1)); parts = [Part('cat', 'fur', v, t, uv, W, col, n, budget=7000)]
     one = lambda m, b: np.eye(len(NAMES))[np.full(m, NAMES.index(b))]; tree = BVHTree.FromPolygons(v.tolist(), t.tolist())
     for s, x in (('L', -1), ('R', 1)): # ears: cupped triangles. The left one is torn
         b0 = P0['ear' + s]; V, T, U = [], [], []; rows, cols = 7, 9
@@ -71,15 +71,15 @@ def wick():
             for j in range(cols): g = j / (cols - 1) * 2 - 1; w = .0165 * (1 - f) ** .8 + .0008; cut = .010 * max(0, 1 - abs(g - .45) / .42) if s == 'L' else 0; cut += .005 * max(0, 1 - abs(g + .5) / .25) if s == 'L' else 0; y = min(f * .036, .036 - cut * 1.5 * smooth(.3, .9, f)); V.append(b0 + [x * (.004 + .008 * f) + g * w, y - .006, -.004 + .012 * (1 - g * g) * (1 - f * .6) - .006]); U.append([g * .2, f * .3])
         for i in range(rows - 1):
             for j in range(cols - 1): a = i * cols + j; T += [[a, a + 1, a + cols + 1], [a, a + cols + 1, a + cols]]
-        V = np.array(V); c = np.ones((len(V), 4)); c[:, :3] = fur * 1.3; parts.append(Part('ear' + s, 'hair', V, np.array(T), np.array(U), one(len(V), 'ear' + s), c))
+        V = np.array(V); c = np.ones((len(V), 4)); c[:, :3] = fur * 1.3; parts.append(Part('ear' + s, 'fur', V, np.array(T), np.array(U), one(len(V), 'ear' + s), c))
         e = P0['eye' + s]; E, ET = ball(e + [-x * .0004, 0, .0042], (.0088, .0088, .0088), 14, 18); d = norm(E - (e + [-x * .0004, 0, .0042])); ax = norm(np.array([x * .30, .04, -1.])); u_ = norm(np.cross([0, 1, 0], ax)); w_ = np.cross(ax, u_); an = np.arccos(np.clip(d @ ax, -1, 1)) / 1.6; ph = np.arctan2(d @ w_, d @ u_); ce = 2; cx, cy = (ce % 4 + .5) / 4, 1 - (ce // 4 + .5) / 2; ru = np.clip(an, 0, 1) * .62; eu = np.stack([cx + np.cos(ph) * ru * .125 * .92, cy + np.sin(ph) * ru * .25 * .92], 1); c = np.ones((len(E), 4)); c[:, :3] = (.55, .80, .42); parts.append(Part('eye' + s, 'eye', E, ET, eu, one(len(E), 'eye' + s), c))
-    st = Strips(); ids = rng.choice(len(v), 1500, p=(lambda a: a / a.sum())(np.where(v[:, 1] > .05, 1., .2))) # fur lying back, in wet points
+    st = Strips(); ids = rng.choice(len(v), 2400, p=(lambda a: a / a.sum())(np.where(v[:, 1] > .05, 1., .2))) # fur lying back, in wet points
     for i in ids:
-        b = NAMES[int(np.argmax(W[i]))]; p, nn = v[i], n[i]; fl = np.array([0, -.35, 1.]) if b not in ('head', 'jaw') else np.array([0, .25, 1.]); fl = np.array([0, -1., .25]) if b[:2] in ('sh', 'el', 'wr', 'hi', 'kn', 'ho') else fl; d = norm(fl - nn * (fl @ nn) + rng.normal(0, .22, 3)); L = rng.uniform(.009, .017) * (.5 if b in ('head', 'jaw', 'paL', 'paR', 'foL', 'foR') else 1); st.add(np.array([p - nn * .001, p + d * L * .5 + nn * .0016, p + d * L + nn * .0006]), np.repeat(nn[None], 3, 0), np.array([.0010, .0013, .0002]), fur * rng.uniform(.6, 2.6), u0=rng.uniform(0, 1))
+        b = NAMES[int(np.argmax(W[i]))]; p, nn = v[i], n[i]; fl = np.array([0, -.35, 1.]) if b not in ('head', 'jaw') else np.array([0, .25, 1.]); fl = np.array([0, -1., .25]) if b[:2] in ('sh', 'el', 'wr', 'hi', 'kn', 'ho') else fl; d = norm(fl - nn * (fl @ nn) + rng.normal(0, .22, 3)); L = rng.uniform(.009, .017) * (.5 if b in ('head', 'jaw', 'paL', 'paR', 'foL', 'foR') else 1); st.add(np.array([p - nn * .001, p + d * L * .55 + nn * .0010, p + d * L + nn * .0009]), np.repeat(nn[None], 3, 0), np.array([.0007, .0008, .0001]), fur * rng.uniform(.7, 2.0), u0=rng.uniform(0, 1))
     class Fake: pass
     F = Fake(); F.parts = parts; F.nearest = lambda V, **k: (W[np.array([tree.find_nearest(a)[2] for a in V])][:, :] if False else near(V), None)
     from mathutils.kdtree import KDTree
-    kd = KDTree(len(v)); [kd.insert(a, i) for i, a in enumerate(v)]; kd.balance(); near = lambda V: W[[kd.find(a)[1] for a in V]]; st.part(F, 'fur', (0,))
+    kd = KDTree(len(v)); [kd.insert(a, i) for i, a in enumerate(v)]; kd.balance(); near = lambda V: W[[kd.find(a)[1] for a in V]]; st.part(F, 'furtips', (0,), mat='fur')
     ws = Strips()
     for x in (-1, 1):
         for k in range(7): p = h + np.array([x * .011, -.006 - .0025 * (k % 3), -.056 + .002 * (k // 3)]); d = norm(np.array([x, rng.uniform(-.15, .25), rng.uniform(-.15, .35)])); ws.add(np.array([p, p + d * .018, p + d * .034 + [0, -.003, .004]]), np.repeat(np.array([[0, 1., 0]]), 3, 0), np.array([.0003, .00025, .00005]), (.30, .30, .29))

@@ -32,12 +32,15 @@ def eels(P, n=10, color=(.030, .032, .022), length=(.20, .34)):
 
 def chain_arm(P, turns=6.5, tail=.80, color=(.060, .040, .028), link=.050):
     """Anchor chain sunk into the right arm, the loose end hanging from the fist on five bones."""
-    r, k = P.rig, P.scale; lk = link * k; a, e, h = r.p['armR'], r.p['foreR'], r.p['handR']; path = []; cum = [np.linalg.norm(e - a), np.linalg.norm(h - e)]; tot = sum(cum); m = int(turns * 26)
+    r, k = P.rig, P.scale; lk = link * k; a, e, h = r.p['armR'], r.p['foreR'], r.p['handR']; path, rad = [], []; cum = [np.linalg.norm(e - a), np.linalg.norm(h - e)]; tot = sum(cum); m = int(turns * 26)
     for i in range(m):
-        t = .10 + .93 * i / m; d = t * tot; c, ax = (a + (e - a) * d / cum[0], norm(e - a)) if d < cum[0] else (e + (h - e) * (d - cum[0]) / cum[1], norm(h - e)); u = norm(np.cross(ax, [0, 0, 1.])); w = np.cross(ax, u); an = i / 26 * 2 * np.pi; dr = u * np.cos(an) + w * np.sin(an); q = P.tree.ray_cast(c + dr * .3 * k, -dr, .3 * k); rr = .3 * k - q[3] if q[0] is not None else .05 * k; rr = min(rr, .085 * k); path.append(c + dr * (rr + lk * .10))
-    path = np.array(path)
+        t = .10 + .93 * i / m; d = t * tot; c, ax = (a + (e - a) * d / cum[0], norm(e - a)) if d < cum[0] else (e + (h - e) * (d - cum[0]) / cum[1], norm(h - e)); u = norm(np.cross(ax, [0, 0, 1.])); w = np.cross(ax, u); an = i / 26 * 2 * np.pi; dr = u * np.cos(an) + w * np.sin(an); q = P.tree.ray_cast(c + dr * .3 * k, -dr, .3 * k); rr = .3 * k - q[3] if q[0] is not None else .05 * k; rr = min(rr, .085 * k); path.append(c + dr * (rr - lk * .02)); rad.append(dr)
+    path, rad = np.array(path), np.array(rad)
     for _ in range(3): path[1:-1] = path[1:-1] * .5 + (path[2:] + path[:-2]) * .25
-    v, t, uv = chain(path, lk, lk * .165, 10, 6); nl = len(v) // (11 * 7); cen = v.reshape(nl, -1, 3).mean(1); W, _ = P.nearest(cen); W = np.repeat(W, 11 * 7, 0); n = fbm3(v, 30, 3, 7)[:, None]; pt = part(P, 'chain', 'metal', v, t, uv, (1, 1, 1), W=W); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(path)); [kd.insert(q, i) for i, q in enumerate(path)]; kd.balance(); arm = np.nonzero(P.BW[:, [IDX['armR'], IDX['foreR'], IDX['twistR']]].sum(1) > .4)[0]; ds = np.array([kd.find(q)[2] for q in P.B[arm]]) / k; swell = np.exp(-((ds - .030) / .012) ** 2); P.B[arm] += P.N[arm] * (swell * .011 * k)[:, None]; near = np.exp(-(ds / .026) ** 2)[:, None] # the flesh has closed over the chain: a ridge on both sides, rust and bruise between
+    P.refresh(); P.tint[arm] = P.tint[arm] * (1 - near * .62) + near * .62 * np.array([.62, .44, .40])
+    v, t, uv = chain(path, lk, lk * .165, 10, 6, radial=rad); nl = len(v) // (11 * 7); cen = v.reshape(nl, -1, 3).mean(1); W, _ = P.nearest(cen); W = np.repeat(W, 11 * 7, 0); n = fbm3(v, 30, 3, 7)[:, None]; pt = part(P, 'chain', 'metal', v, t, uv, (1, 1, 1), W=W); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
     d = norm(r.p['f3R_1'] - h); p0 = h + d * .05 * k; n2 = 14; pts = np.array([p0 + d * tail * k * i / (n2 - 1) for i in range(n2)]); v, t, uv = chain(pts, lk, lk * .165, 10, 6); nl = len(v) // (11 * 7); cols = [P.bone(f'ch_{i + 1}', 'handR' if i == 0 else f'ch_{i}', p0 + d * tail * k * i / 5) for i in range(5)]; W = np.zeros((len(v), len(BONES) + len(P.extra)))
     for i in range(nl): s = (i + .5) / nl * 5; j = min(4, int(s)); W[i * 77:(i + 1) * 77, cols[j]] = 1
     n = fbm3(v, 30, 3, 8)[:, None]; pt = part(P, 'chaintail', 'metal', v, t, uv, (1, 1, 1), W=W); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
@@ -126,11 +129,11 @@ def lose_fingers(P, s='L', which=(4, 5), at=2):
         j = P.rig.p[f'f{f}{s}_{at}']; tip = P.rig.tip[f'f{f}{s}']; d = norm(tip - j); W = sum(P.BW[:, IDX[f'f{f}{s}_{q}']] for q in range(at, 4)) + P.BW[:, IDX[f'f{f}{s}_{at - 1}']] * .5; m = np.nonzero(W > .45)[0]; x = P.B[m] - j; a = x @ d; pp = x - a[:, None] * d; L = a.max(); q = np.maximum(a, 0); P.B[m] = j + d * np.where(a > 0, .0075 * (1 - np.exp(-q / .0075)), a)[:, None] + pp * np.where(a > 0, np.sqrt(np.clip(1 - (q / L) ** .8, .004, 1)), 1)[:, None]
 
 
-def crab(P, color=(.085, .036, .022), size=1.):
+def crab(P, color=(.058, .047, .034), size=1.):
     """The thing that wears him. Built standing (its bones sit on the root): body c0_1, legs c1..c8, claws kL, kR."""
     R = P.rng; ctr = np.array([0, .36, .02]) * size; c0 = P.bone('c0_1', None, ctr); nb = lambda W, *c: W
     def shell(v, t, uv, W, name, col=1., lods=(0, 1, 2)):
-        p = part(P, name, 'oilskin', v, t, uv, (1, 1, 1), W=W, lods=lods); n = fbm3(v, 9, 4, 41)[:, None]; n2 = fbm3(v, 40, 2, 42)[:, None]; p.col[:, :3] = np.array(color) * (.45 + n * 1.1) * (.8 + n2 * .5) * col; p.ao = False; return p
+        p = part(P, name, 'shell', v, t, uv, (1, 1, 1), W=W, lods=lods); n = fbm3(v, 9, 4, 41)[:, None]; n2 = fbm3(v, 40, 2, 42)[:, None]; silt = smooth(.50, .68, fbm3(v, 22, 4, 43))[:, None]; p.col[:, :3] = np.array(color) * (.45 + n * 1.1) * (.8 + n2 * .5) * (.3 + .7 * np.array(col)) * (1 - silt) + np.array([.095, .092, .080]) * silt; p.ao = False; return p
     a, b, h = .27 * size, .20 * size, .095 * size; rows, cols = 15, 32; V, U = [], []
     for i in range(rows):
         f = i / (rows - 1) * np.pi; 
@@ -149,3 +152,25 @@ def crab(P, color=(.085, .036, .022), size=1.):
         v, t, uv = tube(np.array([p0, p0 + (el - p0) * .5, el, el + (wr - el) * .4, wr]), np.array([.022, .030, .027, .030, .018]) * size, 9, .2); shell(v, t, uv, P.one(len(v), b1), 'arm' + s)
         z = np.array([-sd * .10, 0, -1.]); z = norm(z); hp = wr + z * np.array([0, .02, .05, .09, .13, .17, .20])[:, None] * size * g; hp[:, 0] += -sd * np.array([0, .004, .010, .014, .018, .012, .0]) * size; v, t, uv = tube(hp, np.array([.018, .036, .048, .044, .024, .014, .002]) * size * g, 10, .2, .62); shell(v, t, uv, P.one(len(v), b1), 'claw' + s)
         q0 = wr + np.array([sd * .018, 0, -.070 * g]) * size; fp = q0 + z * np.array([0, .03, .065, .10, .125])[:, None] * size * g; fp[:, 0] += sd * np.array([.0, .012, .016, .008, -.008]) * size; v, t, uv = tube(fp, np.array([.015, .020, .015, .010, .0015]) * size * g, 8, .2, .7); shell(v, t, uv, P.one(len(v), b2), 'pinch' + s)
+
+
+def fist_button(P, s='L', color=(.767, .462, .0116), r_=.0115):
+    """The coat button he tore off somebody. Lies in the palm; the closed fingers show its edge."""
+    r, k = P.rig, P.scale; h = r.p['hand' + s]; kn = (r.p[f'f2{s}_1'] + r.p[f'f3{s}_1']) / 2; d = norm(kn - h); ac = norm(r.p[f'f2{s}_1'] - r.p[f'f5{s}_1']); pn = np.cross(d, ac); c0 = h + (kn - h) * .80; q = P.tree.ray_cast(c0 + pn * .08, -pn, .12); q2 = P.tree.ray_cast(c0 - pn * .08, pn, .12); thumb = r.tip[f'f1{s}'] - c0; pn = pn if thumb @ pn > 0 else -pn; q = P.tree.ray_cast(c0 + pn * .08, -pn, .12); c = np.array(q[0]) + pn * .0035 if q[0] is not None else c0 + pn * .012; V, T = [], []
+    for rr, z in ((.0, -.002), (1, -.002), (1.06, .0), (1, .002), (.80, .0024), (.68, .0014), (0, .0014)): V += [c + (d * np.cos(a) + ac * np.sin(a)) * r_ * k * rr + pn * z * k for a in np.arange(14) / 14 * 2 * np.pi]
+    V = np.array(V); T = grid_tris(7, 14, True); part(P, 'button', 'oilskin', V, out_from(V, T, c), V[:, :2] / .5, color, bone='hand' + s, lods=(0,))
+
+
+def jackets(P, n=6, color=(.235, .205, .155)):
+    """Six canvas and cork life jackets in a heap beside her, their straps still looped over the arm. One bone on the ground: the code lays it at her elbow."""
+    b = P.bone('lj1', None, [0, 0, 0]); rng = P.rng
+    for i in range(n):
+        nu, nv = 17, 21; y0 = .026 + i * .040; yaw = rng.uniform(-.55, .55) + (np.pi if i % 2 else 0); off = np.array([rng.uniform(-.045, .045), 0, rng.uniform(-.06, .06)]); tilt = rng.uniform(-.12, .12, 2); V = []
+        for sgn in (1, -1):
+            for a in range(nu):
+                for c in range(nv):
+                    u, v = a / (nu - 1) * 2 - 1, c / (nv - 1) * 2 - 1; x, z = u * .165 * (1 - .10 * max(0, v)), v * .225; cell = abs(np.sin((u + 1) * np.pi)) ** .5 * abs(np.sin((v + 1) * np.pi * 1.5)) ** .5; rim = (1 - abs(u) ** 8) * (1 - abs(v) ** 8); notch = smooth(.30, .10, abs(u)) * smooth(.45, .75, v); th = (.006 + .017 * cell) * rim * (1 - notch * .95) + .0015; z -= notch * .05; V.append([x, sgn * th + .010 * np.sin(u * 2 + i) * v, z])
+        V = np.array(V); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]]); V[:, 1] += V[:, 0] * tilt[0] + V[:, 2] * tilt[1]; V = V @ R.T + off + [0, y0, 0]; V[:, 1] = np.maximum(V[:, 1], .003); m = nu * nv; g = grid_tris(nu, nv); T = np.concatenate([g, g[:, ::-1] + m]); T = out_from(V, T, V.mean(0)); uv = np.tile(np.stack(np.meshgrid(np.arange(nu) * .04, np.arange(nv) * .045, indexing='ij'), -1).reshape(-1, 2), (2, 1)); p = part(P, f'jacket{i}', 'cloth', V, T, uv, np.array(color) * rng.uniform(.7, 1.25), W=P.one(len(V), b), lods=(0, 1), budget=700); p.ao = False; p.col[:, 3] = np.clip(.35 + .65 * (V[:, 1] - y0 + .02) / .035, .25, 1) if i < n - 1 else 1; p.col[:, :3] *= (.7 + .6 * fbm3(V + i, 16, 3, 5))[:, None]
+        t = np.linspace(0, 2 * np.pi, 22); loop = np.stack([.07 * np.cos(t) + off[0] - .08, y0 + .022 + .012 * np.sin(t * 2 + i), .15 * np.sin(t) * (1 - .3 * np.cos(t)) + off[2]], 1); v, tt, uu = tube(loop, .0055, 5, .1, .35); p = part(P, f'jstrap{i}', 'cloth', v, tt, uu, (.10, .095, .08), W=P.one(len(v), b), lods=(0,)); p.ao = False
+    a0, a1 = P.rig.p['foreL'], P.rig.p['handL']; ax = norm(a1 - a0); u = norm(np.cross(ax, [0, 0, 1.])); w = np.cross(ax, u); tree = P.solid()
+    for i in range(n): c = a0 + (a1 - a0) * (.22 + .09 * i); ring = [];  [ring.append(c + d * ((.2 - h[3]) + .004 if (h := tree.ray_cast(c + d * .2, -d, .2))[0] is not None else .05) + ax * .006 * np.sin(t * 2 + i)) for t in np.linspace(0, 2 * np.pi, 19) for d in [u * np.cos(t) + w * np.sin(t)]]; v, tt, uu = tube(np.array(ring), .0055, 5, .1, .6); part(P, f'loop{i}', 'cloth', v, tt, uu, (.10, .095, .08), lods=(0, 1))

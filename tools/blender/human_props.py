@@ -137,9 +137,11 @@ def hood_down(P, color, mat='oilskin', size=1.):
     V = np.array(V); T = grid_tris(nA, nC + 1); cen = V.reshape(nA, nC + 1, 3).mean(1); f = (np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]) * (V[T].mean(1) - np.repeat(cen[:-1], nC * 2, 0))).sum(); T = T if f > 0 else T[:, ::-1]; W = np.zeros((len(V), len(BONES))); W[:, IDX['chest']] = .9; W[:, IDX['neck']] = .1; part(P, 'hood', mat, V, T, np.array(U), color, W=W)
 
 
-def chain(path, link=.052, wire=.0085, seg=10, sides=6):
+def chain(path, link=.052, wire=.0085, seg=10, sides=6, radial=None):
     """Anchor chain: stud links turned a quarter each time along a path."""
     path = np.asarray(path, float); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); pitch = link * 1.42; n = int(L[-1] / pitch); out = []; ref = np.array([.2, .3, .9])
     for i in range(n):
-        s = (i + .5) * pitch; c = np.array([np.interp(s, L, path[:, k]) for k in range(3)]); c2 = np.array([np.interp(min(s + .01, L[-1]), L, path[:, k]) for k in range(3)]); c1 = np.array([np.interp(max(s - .01, 0), L, path[:, k]) for k in range(3)]); t = norm(c2 - c1); u = norm(np.cross(t, ref)); w = np.cross(t, u); ref = u * .2 + w * .98; a = np.arange(seg + 1) / seg * 2 * np.pi; side = u if i % 2 else w; P_ = c + np.outer(np.cos(a) * link, t) + np.outer(np.sin(a) * link * .62, side); v, tt, uu = tube(P_, wire, sides, .1); out.append((v, tt, uu))
+        s = (i + .5) * pitch; c = np.array([np.interp(s, L, path[:, k]) for k in range(3)]); c2 = np.array([np.interp(min(s + .01, L[-1]), L, path[:, k]) for k in range(3)]); c1 = np.array([np.interp(max(s - .01, 0), L, path[:, k]) for k in range(3)]); t = norm(c2 - c1); u = norm(np.cross(t, ref)); w = np.cross(t, u); ref = u * .2 + w * .98; a = np.arange(seg + 1) / seg * 2 * np.pi; side = u if i % 2 else w
+        if radial is not None: r0 = norm(np.array([np.interp(s, L, radial[:, k]) for k in range(3)])); side = norm(np.cross(t, r0) + (.55 if i % 2 else -.55) * r0) # lies against something round: every link half sunk
+        P_ = c + np.outer(np.cos(a) * link, t) + np.outer(np.sin(a) * link * .62, side); v, tt, uu = tube(P_, wire, sides, .1); out.append((v, tt, uu))
     return merge(out)

@@ -35,11 +35,11 @@ export function makeVis(groups, doorOpen) {
       if (i > 0 && near < 2.4 && inView(0, fy, 0, .55) && e.y - fy > near * .55) { on('room_' + UP[i - 1], 1); if (i > 1 && near < .95) on('room_' + UP[i - 2], 1); }
       if (i < 6 && near < 2.4 && inView(0, fy + 3.45, 0, .55)) { on('room_' + UP[i + 1], 1); if (i < 5 && near < 1.0) on('room_' + UP[i + 2], 1); }
       if (i < 6) { // the flight up: past half way the next landing shows
-        const k = climb(i), a = theta(i) + 2.9, r = R[UP[i]] - .55; if (k > .3 || inView(Math.sin(a) * r, fy + 4.2, -Math.cos(a) * r, 1)) { if (i === 5 || doorOpen(UP[i + 1]) > .02) on('room_' + UP[i + 1]); if (i < 5) on('stair_' + UP[i + 1]); }
+        const k = climb(i), a = theta(i) + 2.9, r = R[UP[i]] - .55; if (k > .3 || inView(Math.sin(a) * r, fy + 4.2, -Math.cos(a) * r, 1)) { if (i === 5 || doorOpen(UP[i + 1]) > .02) on('room_' + UP[i + 1], k < .5); if (i < 5) on('stair_' + UP[i + 1]); }
       }
       if (i > 0 && climb(i - 1) > 0) on('room_' + UP[i - 1]);   // still on the flight that comes up here: the room below lies open under you
-      if (i > 0 && (i === 6 || doorOpen(at) > .02)) { const a = theta(i) - .19, r = R[at] - .55; if (inView(Math.sin(a) * r, fy + 1, -Math.cos(a) * r, 1.3)) on('room_' + UP[i - 1]); } // back down through the landing door
-      if (at === 'lamp') { sees = true; on('gallery'); on('roof'); on('exterior'); }
+      if (i > 0 && (i === 6 || doorOpen(at) > .02)) { const a = theta(i) - .19, r = R[at] - .55; const X = Math.sin(a) * r, Z = -Math.cos(a) * r; if (inView(X, fy + 1, Z, 1.3)) on('room_' + UP[i - 1], Math.hypot(e.x - X, e.z - Z) > 1.5); } // back down through the landing door
+      if (at === 'lamp') { sees = true; on('gallery'); on('roof'); if (near > 2.1) on('exterior'); }
       else for (let w = 0; w < 2; w++) { const a = theta(i) + (w ? .349 : 3.403), r = R[at] + .2; if (inView(Math.sin(a) * r, fy + 1.7, -Math.cos(a) * r, .85)) sees = true; }
       if (at === 'kitchen' && doorOpen('front') > .02) { sees = true; on('exterior'); }
       if (opts?.ext) on('exterior');

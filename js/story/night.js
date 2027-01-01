@@ -25,6 +25,7 @@ export default function create(ctx) {
       for (const e of def.events) if (e.h < at) { done.add(e.id); e.skip?.(api); }
       if (def.weather) { const w = def.weather.filter(x => x[0] <= at).pop(); ctx.sys.weather?.set?.(w ? w[1] : 'calm', 0); } // normally env/weather.js runs each night's own plan
       const s = def.spawn?.(at) || [0, ctx.map.TOP, 5.9, 0]; ctx.sys.player?.teleport?.(s[0], s[1], s[2], s[3]); ctx.sys.player?.freeze?.(false); if (!ctx.sys.player) Object.assign(state.player, { x: s[0], y: s[1], z: s[2] });
+      if (at > 0) { const P = state.player; P.hp = Math.max(P.hp, 70); P.cold = Math.min(P.cold, 30); P.stamina = 1; P.battery = Math.max(P.battery ?? 1, .5); }      // a save you can play from
       def.setup?.(api, at); C.running = true; api.fade(1, 0); api.fade(0, 2.5); ctx.sys.ui?.card?.(at ? ctx.sys.ui.screens.clock(at) : 'Night ' + WORD[n], at ? '' : def.title, 4); bus.emit('night:start', { n, at });
     },
     skipTo(h) { C.h = h; },                              // debug: everything before h still plays, close together
@@ -34,7 +35,7 @@ export default function create(ctx) {
       for (const w of def.weather || []) if (w[0] > a && w[0] <= C.h) ctx.sys.weather?.set?.(w[1], w[2] ?? 60);
       for (const e of def.events) if (e.h <= C.h && !done.has(e.id)) { done.add(e.id); bus.emit('big', { id: `n${state.run.night}.${e.id}` }); R.run(e.run(api), e.id); }
       const cp = def.checkpoint ?? 5; if (!C.checkpoint && C.h >= cp) { C.checkpoint = true; api.checkpoint(); }
-      if (C.h >= 10) { C.h = 10; C.running = false; bus.emit('night:end', { n: state.run.night }); state.mode = 'dawn'; R.run(def.dawn ? def.dawn(api) : dawn(api), 'dawn'); }
+      if (C.h >= 10) { C.h = 10; C.running = false; if (state.player.caught > 0) revive(); bus.emit('night:end', { n: state.run.night }); state.mode = 'dawn'; R.run(def.dawn ? def.dawn(api) : dawn(api), 'dawn'); }
     },
     checkpoint() { const cp = {}; for (const k of KEEP) { const v = ctx.sys[k]?.snapshot?.(); if (v !== undefined) cp[k] = v; } state.run.cp = structuredClone(cp); save.saveRun({ night: state.run.night, h: C.h }); bus.emit('saved', {}); },
     finishNight() { const n = state.run.night + 1; delete state.run.cp; state.run.night = n; save.saveRun({ night: n, h: 0 }); api.start(n); },   // dawn is over
@@ -45,7 +46,8 @@ export default function create(ctx) {
     end(id, o) { over = true; C.running = false; state.run.ending = id; state.mode = 'ending'; state.perm.endings[id] = (state.perm.endings[id] || 0) + 1; state.perm.runs++; state.perm.service++; for (const n of state.run.named) if (!state.perm.book.includes(n)) state.perm.book.push(n); save.savePerm(); save.clearRun(); bus.emit('ending', { id }); ctx.sys.ui?.open?.('ending', o); },
     update(dt) { title?.update(dt); const h = ctx.camHold; if (h) { ctx.camera.position.copy(h.pos); ctx.camera.up.set(0, 1, 0); ctx.camera.lookAt(h.look); if (h.roll) ctx.camera.rotateZ(h.roll); } },   // a scene can hold the camera
   };
-  bus.on('player:dead', () => api.lost('The sea kept you.'));
+  bus.on('player:dead', () => { if (state.mode === 'night') return api.lost('The sea kept you.'); revive(); });     // nobody dies in the first five minutes, or after 8 am
+  function revive() { const P = state.player; ctx.sys.player?.reset?.(); P.hp = Math.max(P.hp, 45); ctx.sys.player?.teleport?.(0, ctx.map.TOP + .05, 6.4, 0); ctx.sys.player?.freeze?.(false); ctx.sys.render?.fade?.(0, 2); }
   bus.on('stir:wake', (d) => { if (d.ending) { api.endingThree?.() ?? api.lost('The light went out.'); } else api.lost('The light went out. Something moved underneath you.'); });
   return api;
 }

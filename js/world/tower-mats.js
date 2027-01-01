@@ -63,6 +63,31 @@ function pointLoop(src) {
     }`);
   return src.slice(0, a) + p + src.slice(b);
 }
+// Outside, a room's own lamp stays behind its walls. Only the great lens (tile 7) reaches the balcony.
+function outLoop(src) {
+  const a = src.indexOf('#if ( NUM_POINT_LIGHTS > 0 )'), b = src.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'); if (a < 0 || b < 0) return src;
+  return src.slice(0, a) + src.slice(a, b).replace(/RE_Direct\( directLight[^;]*;/, (call) => `{
+    #if UNROLLED_LOOP_INDEX < 4
+      if (uRest[ i ].w < .5 || uRest[ i ].w > 7.5)
+    #endif
+    { ${call} }
+    }`) + src.slice(b);
+}
+// A lit window from outside: the sight line is followed into a plain room with a lamp, past the sash bars and dirty glass. No room is drawn.
+const WINDOW_GLOW = /* glsl */`
+float roomBehind(float id) {
+  vec3 rd = normalize(vWq - cameraPosition), n = normalize(vec3(vWq.x, 0., vWq.z)), t = vec3(n.z, 0., -n.x); float d = max(.06, -dot(rd, n)); vec2 k = vec2(dot(rd, t), rd.y) / d, p = (vWu - .5) * vec2(.9, 1.3), q = p + k * .5; float I;
+  vec2 e = min(vWu, 1. - vWu) * vec2(.9, 1.3); float bar = smoothstep(.024, .032, min(min(e.x, e.y), min(abs(p.x), abs(p.y)) + .010));
+  if (abs(q.x) > .56 || abs(q.y + .01) > .74) I = .30 * smoothstep(.9, .0, abs(abs(p.x) - .45) / max(abs(k.x), .2));   // the side of the deep niche
+  else {
+    float far = 5.6, up = k.y > .001 ? (1.58 - p.y) / k.y : 99.; vec3 h; 
+    if (up < far) { h = vec3(p.x + k.x * up, 1.58, up); float b = abs(fract(h.z * 1.55 + id * .3) - .5); I = mix(.30, .85, smoothstep(.13, .19, b)); }
+    else { h = vec3(p.x + k.x * far, p.y + k.y * far, far); I = h.y < -.3 ? .55 : .9; I *= .75 + .25 * sin(h.x * 2.3 + id * 4.); if (h.y < -1.7) I = .35; }
+    vec3 l = h - vec3(.25 * sin(id * 5.), .62, 2.9); I *= .12 + 1.5 / (1. + dot(l, l) * .8); vec2 b = p + k * 2.9 - vec2(.25 * sin(id * 5.), .55); I += 7. * exp(-dot(b, b) / .0035) + .25 * exp(-dot(b, b) / .06);
+  }
+  vec4 g = texture2D(tGlass, vWu * vec2(1., 1.4) + id * .37); float dirt = clamp(g.r * .5 + g.g * .45 + g.b * .25 + .25 * smoothstep(.2, .0, min(e.x, e.y)), 0., 1.);
+  return (I * (1. - .62 * dirt) + .20 * dirt) * bar * 1.25;
+}`;
 const IN_MAPS = /* glsl */`
 #if defined( RE_IndirectDiffuse )
   float dtRel = dtDen > 0. ? clamp((dtNum + .0001) / (dtDen + .0001), .25, 2.4) : 1.;
@@ -97,7 +122,7 @@ export function makeMats(ctx) {
       if (kind !== 'out') {
         f = f.replace('#include <lights_fragment_begin>', 'dtRoom();\n' + pointLoop(THREE.ShaderChunk.lights_fragment_begin).replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= dtT == 7 ? 1. : 0.;'));
         f = f.replace('#include <lights_fragment_maps>', IN_MAPS);
-      } else f = f.replace('#include <lights_fragment_maps>', '#if defined( RE_IndirectDiffuse )\n irradiance *= dtAo; radiance += irradiance * .5 * RECIPROCAL_PI;\n#endif');
+      } else f = f.replace('#include <lights_fragment_begin>', outLoop(THREE.ShaderChunk.lights_fragment_begin)).replace('#include <lights_fragment_maps>', '#if defined( RE_IndirectDiffuse )\n irradiance *= dtAo; radiance += irradiance * .5 * RECIPROCAL_PI;\n#endif');
       if (extra.end) f = f.replace('#include <opaque_fragment>', extra.end + '\n#include <opaque_fragment>');
       s.fragmentShader = f;
     };
@@ -141,7 +166,9 @@ export function makeMats(ctx) {
     if (name === 'winglass' || name === 'paneglass') return withUv(glass(kind, name));
     if (name.startsWith('glow_')) {
       const m = new THREE.MeshBasicMaterial({ ...c, color: glow[name] || new THREE.Color(1, .7, .4) }); if (name === 'glow_radio') m.map = atlas; m.color = glow[name] || m.color;
-      if (name === 'glow_window') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.defines = { DT_FOG_ADD: 1 }; m.onBeforeCompile = (s) => { s.uniforms.uWin = U.uWin; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin[8];').replace('#include <color_fragment>', 'diffuseColor.rgb *= uWin[int(vColor.r * 8. + .5)];'); }; } return m;
+      if (name === 'glow_window') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.defines = { DT_FOG_ADD: 1 }; m.onBeforeCompile = (s) => { s.uniforms.uWin = U.uWin; s.uniforms.tGlass = U.tGlass;
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWu; varying vec3 vWq;').replace('#include <project_vertex>', '#include <project_vertex>\nvWu = uv; vWq = (modelMatrix * vec4(transformed, 1.)).xyz;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin[8]; uniform sampler2D tGlass; varying vec2 vWu; varying vec3 vWq;\n' + WINDOW_GLOW).replace('#include <color_fragment>', 'diffuseColor.rgb *= uWin[int(vColor.r * 8. + .5)] * roomBehind(vColor.r * 8.);'); }; } return m;
     }
     console.warn('[tower] no material for', name); return patch(std({ ...c, color: 0x555555, roughness: .8, metalness: 0 }), kind);
   }

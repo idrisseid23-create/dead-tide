@@ -17,8 +17,8 @@ def macro():
     c = lay(flat(n, '#e6e2d6'), '#b9b5a4', sstep(.35, .8, low)); c = lay(c, '#8f9284', sstep(.55, .9, big) * .5)
     wob = (fbm(n, 30, 4, 305) - .5) * .05
     for y0, y1 in ((4.9, 8.5), (12.7, 16.3)):                                     # two bands, hand painted, worn thin
-        b = sstep(y0 - .02, y0 + .02, y + wob) * (1 - sstep(y1 - .02, y1 + .02, y + wob)); thin = sstep(.5, .74, mid * .5 + low * .35 + st * .2); red = lay(flat(n, '#7b4032'), '#5f3a2f', sstep(.3, .8, low)); red = lay(red, '#a07a6a', sstep(.42, .8, st) * .6)
-        c = lay(c, red, b * (1 - .78 * thin))
+        b = sstep(y0 - .02, y0 + .02, y + wob) * (1 - sstep(y1 - .02, y1 + .02, y + wob)); thin = sstep(.5, .74, mid * .5 + low * .35 + st * .2); red = lay(flat(n, '#8c3c26'), '#6a3324', sstep(.3, .8, low)); red = lay(red, '#b0755c', sstep(.42, .8, st) * .6)
+        c = lay(c, red, b * (1 - .66 * thin))
     gone = sstep(.64, .66, mid * .42 + low * .42 + .16 * sstep(3.5, -.3, y) + .05 * st); stain = np.zeros((n, n), np.float32); rust = np.zeros_like(stain); r = np.random.default_rng(306)
     def streak(a, top, L, w, amt, layer):                                         # one run of dirty water
         x0 = a / 360 * n; yy = (H1 - top) / (H1 - H0) * n; ln = L / (H1 - H0) * n; i0, i1 = int(max(0, yy)), int(min(n, yy + ln)); ww = w / 28. * n

@@ -37,7 +37,7 @@ export function createHumanClass(ctx, mats) {
       this.bones = {}; this.list = []; this.index = {}; this.skinned = []; this.levels = [[], [], []]; const kind = o.skin || this.meta.skin || 'dead';
       root.traverse(n => {
         if (n.isBone) { this.bones[n.name] = n; this.index[n.name] = this.list.length; this.list.push(n); }
-        if (n.isSkinnedMesh) { const g = n.parent !== root && n.parent.userData.lod !== undefined ? n.parent : n, l = g.userData.lod ?? n.userData.lod ?? 0, mn = n.material.name; n.material = mn === 'skin' ? mats.get(kind) : mats.get(mn === 'cloth' && n.geometry.attributes.uv1 ? 'cloth_s' : mn); this.levels[l].push(n); this.skinned.push(n); n.receiveShadow = true; n.castShadow = mn !== 'hair' && mn !== 'eye'; n.boundingSphere = new THREE.Sphere(V(), 1.35 * (this.meta.height || 1.75) / 1.75); n.boundingBox = new THREE.Box3(v1.set(-1.4, -.2, -1.4), v2.set(1.4, 2.4, 1.4)); }
+        if (n.isSkinnedMesh) { const g = n.parent !== root && n.parent.userData.lod !== undefined ? n.parent : n, l = g.userData.lod ?? n.userData.lod ?? 0, mn = n.material.name; n.material = mn === 'skin' ? mats.get(kind) : mats.get(mn === 'cloth' && n.geometry.attributes.uv1 ? 'cloth_s' : o.dry && (mn === 'cloth' || mn === 'hair') ? mn + '_dry' : mn); this.levels[l].push(n); this.skinned.push(n); n.receiveShadow = true; n.castShadow = mn !== 'hair' && mn !== 'eye'; n.boundingSphere = new THREE.Sphere(V(), 1.35 * (this.meta.height || 1.75) / 1.75); n.boundingBox = new THREE.Box3(v1.set(-1.4, -.2, -1.4), v2.set(1.4, 2.4, 1.4)); }
       });
       this.rest = this.list.map(b => b.position.clone()); this.size = (this.meta.height || 1.75) / 1.75; this.hipY = this.bones.hips.position.y; this.lidBase = o.lids ?? .12; const d = (a, b) => this.bones[a] && this.bones[b] ? this.bones[b].position.length() : .4; this.len = { arm: d('armL', 'foreL'), fore: d('foreL', 'handL'), thigh: d('thighL', 'shinL'), shin: d('shinL', 'footL'), drop: -this.bones.thighL.position.y, ankle: this.hipY + this.bones.thighL.position.y + this.bones.shinL.position.y + this.bones.footL.position.y };
       this.cache = new Map(); this.A = new Poser(this); this.B = new Poser(this); this.now = new Poser(this); this.old = new Poser(this); this.clip = null; this.t = 0; this.speed = 1; this.fade = 1; this.fadeT = 0; this.static = true; this.dirty = true; this.still = false; this.was = V(); this.rate = 0; this.extra = findExtras(this, V, Q); this.morphs = this.skinned.filter(m => m.morphTargetInfluences?.length);
@@ -52,7 +52,7 @@ export function createHumanClass(ctx, mats) {
     // ---- public ----
     // stride clips (walks, crawls, climbs) move on by the distance the root really travels. rate: metres a second, to run one on the spot.
     play(clip, { fade = .35, loop = true, speed = 1, then = null, at = 0, rate = 0 } = {}) { const c = CLIPS[clip]; if (!c) { if (POSES[clip]) return this.pose(clip, fade); return this; } this.rate = rate; if (c === this.clip && loop && c.loop !== false && fade > 0) { this.speed = speed; return this; } this.was.copy(this.root.position); this.old.copy(this.now); this.clip = c; this.clipName = clip; this.loop = loop && c.loop !== false; this.speed = speed; this.t = at; this.fade = fade; this.fadeT = 0; this.static = false; this.then = then; this.ended = false; this.dirty = true; return this; }
-    pose(name, fade = 0) { this.old.copy(this.now); this.A.pose(name); this.poseName = name; this.clip = null; this.clipName = null; this.static = true; this.fade = fade; this.fadeT = 0; this.dirty = true; if (!fade) { this.now.copy(this.A); this.apply(); } return this; }
+    pose(name, fade = 0) { if (!POSES[name]) return CLIPS[name] ? this.play(name, { fade, loop: CLIPS[name].loop }) : this; this.old.copy(this.now); this.A.pose(name); this.poseName = name; this.clip = null; this.clipName = null; this.static = true; this.fade = fade; this.fadeT = 0; this.dirty = true; if (!fade) { this.now.copy(this.A); this.apply(); } return this; }
     look(p) { this.lookAt = p ? (this._look ??= V()).copy(p) : null; this.dirty = true; return this; }
     eyes(p) { this.eyeAt = p ? (this._eye ??= V()).copy(p) : null; this.dirty = true; return this; }
     jaw(v) { this.jawT = v; this.dirty = true; return this; }
@@ -71,7 +71,7 @@ export function createHumanClass(ctx, mats) {
       const N = this.now;
       if (this.clip) { if (this.clip.stride) { let d = this.was.distanceTo(this.root.position); this.was.copy(this.root.position); if (d > 1.5) d = 0; this.t += (d + this.rate * dt) * this.speed / (this.clip.stride * this.size); } else this.t += dt * this.speed; const L = this.clip.len || 1; if (!this.loop && this.t >= L) { this.t = L; if (!this.ended) { this.ended = true; const f = this.then || this.clip.then; this.then = null; if (typeof f === 'string') { this.clip.fn(this, L, this.A); this.now.copy(this.A); this.play(f); } else f?.(); } } this.A.clear(); this.clip.fn(this, this.loop ? this.t : Math.min(this.t, L), this.A); }
       if (this.fadeT < this.fade) { this.fadeT += dt; const k = clamp(this.fadeT / this.fade, 0, 1); N.copy(this.old).mix(this.A, k * k * (3 - 2 * k)); } else N.copy(this.A);
-      this.layers(dt, now, N); this.apply(); if (this.extra?.chain) this.hang(dt); this.dirty = false;
+      this.layers(dt, now, N); this.apply(); if (this.extra?.chain) this.hang(dt); if (this.extra?.heap) this.heap(); this.dirty = false;
     }
     hasIK() { const k = this.ik; return k.footL || k.footR || k.handL || k.handR; }
     life(dt, now) { // blinking and speech
@@ -93,6 +93,10 @@ export function createHumanClass(ctx, mats) {
     hang(dt) { // the loose chain hangs straight down and lags behind the fist
       const C = this.extra.chain, b = C.b[0]; b.parent.updateWorldMatrix(true, false); v1.copy(b.position).applyMatrix4(b.parent.matrixWorld); if (!C.on) { C.last.copy(v1); C.on = true; } v2.copy(v1).sub(C.last); C.last.copy(v1); if (dt > 1e-5) { v2.multiplyScalar(1 / dt); if (v2.lengthSq() > 400) v2.set(0, 0, 0); C.acc.copy(v2).sub(C.v).multiplyScalar(Math.min(1, dt * 6)); C.v.add(C.acc); const k = 46, c = 3.2; v3.copy(C.v).multiplyScalar(-.16).sub(C.tilt).multiplyScalar(k * dt); C.rate.add(v3).multiplyScalar(Math.max(0, 1 - c * dt)); C.tilt.addScaledVector(C.rate, dt); if (C.tilt.lengthSq() > 9) C.tilt.setLength(3); }
       v4.set(C.tilt.x, -1, C.tilt.z).normalize(); v4.y = Math.min(v4.y, .6); q1.setFromUnitVectors(v5.set(0, -1, 0), v4); this.root.getWorldQuaternion(q2); q1.multiply(q2); b.parent.getWorldQuaternion(q3).invert(); b.quaternion.copy(q3.multiply(q1)); for (let i = 1; i < C.b.length; i++) { e1.set(C.rate.z * 1.6 * D * i, 0, -C.rate.x * 1.6 * D * i); C.b[i].quaternion.setFromEuler(e1); }
+    }
+    heap() { // Maud's life jackets: a pile on the ground just past her left hand
+      const B = this.bones, b = this.extra.heap; if (this.heapP === this.poseName && this.heapC === this.clipName) return; this.heapP = this.poseName; this.heapC = this.clipName; const sd = this.opts.seed; if (this.opts.jackets === false || this.opts.jackets == null && sd != null && (sd - 12) % 97) { b.scale.setScalar(1e-4); return; } // bodies-view seeds with id*97+who: only number 12 carries them, not number 28 who shares her shape
+      this.root.updateWorldMatrix(true, true); v1.setFromMatrixPosition(B.foreL.matrixWorld); v2.setFromMatrixPosition(B.handL.matrixWorld); this.root.worldToLocal(v1); this.root.worldToLocal(v2); v3.copy(v2).sub(v1).setY(0); if (v3.length() < .06) v3.set(-1, 0, -.3); v3.normalize(); v1.setFromMatrixPosition(B.hips.matrixWorld); this.root.worldToLocal(v1); v4.copy(v2).sub(v1).setY(0).normalize(); v3.add(v4).normalize(); b.position.set(v2.x + v3.x * .34, 0, v2.z + v3.z * .34); b.rotation.set(0, Math.atan2(-v3.x, -v3.z), 0);
     }
     turnHead(p, k, dt, N) { // neck and head share the turn, within what a neck can do
       this.writeChain(N, 'chest'); const b = this.bones.neck; b.parent.updateWorldMatrix(true, false); v1.copy(b.position).applyMatrix4(b.parent.matrixWorld); v2.copy(p).sub(v1); b.parent.getWorldQuaternion(q1).invert(); v2.applyQuaternion(q1); const yaw = clamp(Math.atan2(-v2.x, -v2.z) / D, -78, 78), pit = clamp(Math.atan2(v2.y, Math.hypot(v2.x, v2.z)) / D, -45, 50), r = Math.min(1, dt * 5) || 1; this.lookYaw += (yaw - this.lookYaw) * r; this.lookPitch += (pit - this.lookPitch) * r; const a = this.lookYaw * k, c = this.lookPitch * k; N.add('neck', c * .4, a * .45, 0); N.add('head', c * .6, a * .55, 0);
@@ -132,10 +136,10 @@ export function createHumanClass(ctx, mats) {
     }
   };
 }
-// bones beyond the usual ones, by name: e0_1.. eels, hr0_1.. floating hair, fish_1.., ch_1.. loose chain
+// bones beyond the usual ones, by name: e0_1.. eels, hr0_1.. floating hair, fish_1.., ch_1.. loose chain, lj1 pile of life jackets
 function findExtras(h, V, Q) {
   const x = { eels: [], hair: [], fish: [], chain: null }, B = h.bones; let any = false; const chainOf = (p, out) => { for (let i = 0; i < 20; i++) { const c = []; for (let j = 1; j < 6 && B[`${p}${i}_${j}`]; j++) c.push(h.index[`${p}${i}_${j}`]); if (!c.length) break; out.push(c); any = true; } };
-  chainOf('e', x.eels); chainOf('hr', x.hair); for (let i = 1; B['fish_' + i]; i++) { x.fish.push(h.index['fish_' + i]); any = true; } if (B.ch_1) { const b = []; for (let i = 1; B['ch_' + i]; i++) b.push(B['ch_' + i]); x.chain = { b, last: V(), v: V(), acc: V(), tilt: V(), rate: V(), on: false }; any = true; } return any ? x : null;
+  chainOf('e', x.eels); chainOf('hr', x.hair); for (let i = 1; B['fish_' + i]; i++) { x.fish.push(h.index['fish_' + i]); any = true; } if (B.ch_1) { const b = []; for (let i = 1; B['ch_' + i]; i++) b.push(B['ch_' + i]); x.chain = { b, last: V(), v: V(), acc: V(), tilt: V(), rate: V(), on: false }; any = true; } if (B.lj1) { x.heap = B.lj1; any = true; } return any ? x : null;
 }
 const CORE = ['hips', 'spine', 'chest'];
 const fing = (s) => [1, 2, 3, 4, 5].flatMap(f => [`f${f}${s}_1`, `f${f}${s}_2`, `f${f}${s}_3`]);

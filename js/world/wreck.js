@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { buildWreck, half, END } from './wreck-build.js'; import { PLACES, TOP } from '../core/map.js'; import { setCarry, note } from '../game/lamp-spots.js';
 export default function create(ctx) {
   const S = ctx.state, P = S.player, anchors = new Map(), objects = new Map(), v = new THREE.Vector3(), q = new THREE.Vector3(); let root = null, W = null, lamp = null, glow = null, knock = 20; const D = { taken: [false, false], boat: 0, loose: [] };
-  const boat = () => ctx.sys.player?.boat?.B || ctx.sys.player?.boatState || null, local = (x, y, z) => W ? q.set(x, y, z).applyMatrix4(W.inv) : q.set(0, 0, 99);
+  const boat = () => ctx.sys.player?.rowing || ctx.sys.player?.boat?.B || ctx.sys.player?.boatState || null, local = (x, y, z) => W ? q.set(x, y, z).applyMatrix4(W.inv) : q.set(0, 0, 99);
   const api = {
     drums: D, anchor(n, out) { const a = anchors.get(n); return a ? out.copy(a) : null; }, object: (n) => objects.get(n) || null,
     blocks(x, z) { if (S.run.night === 5) return false; const l = local(x, 0, z); return l.z < END + .9 && l.z > -14 && Math.abs(l.x) < Math.max(.6, half(3, l.z)) + 1.1; }, landing(x, z) { if (S.run.night === 5) return false; const l = local(x, 0, z); return l.z > END - 1 && l.z < END + 5.5 && Math.abs(l.x) < 5.5; },

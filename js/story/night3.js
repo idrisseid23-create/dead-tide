@@ -20,7 +20,7 @@ export default {
   setup(api, at) { const f = api.state.run.flags; f.soup = false; f.asked = false; if (!at) { f.castaway = false; } },
   events: [
     { h: .03, id: 'greeting', *run(api) { yield 3; yield api.say('june.n3.greeting'); yield 1.5; yield api.say('june.n3.list'); api.log('June’s list: Corran at quarter past eleven. Dunlin at six, if she is still coming.'); yield 3; yield api.say('june.n3.forecast'); } },
-    { h: .6, id: 'nearer', *run(api) { const { ctx, state } = api; yield () => state.player.y > TOP + 14 || state.player.room === 'outside' || state.clock.h > 1; ctx.sys.sky?.strike?.({ bearing: .05, dist: 2600 }); ctx.sys.weather?.strike?.(.05, 2600); api.state.run.flags.nearer = true; } },
+    { h: .6, id: 'nearer', *run(api) { const { ctx, state } = api; yield () => state.player.y > TOP + 14 || state.player.room === 'outside' || state.clock.h > 1; ctx.sys.weather?.strike?.(2600, .05); api.state.run.flags.nearer = true; } },
     { h: 1, id: 'flood', *run(api) { const S = api.ctx.sys; S.player?.shake?.(.4); api.sound('tower_groan', {}); api.caption('water, coming up the well'); yield 2; S.flood?.start?.(); yield 5; yield api.say('june.n3.flood'); } },
     { h: 1.25, id: 'ship1', *run(api) { api.ctx.sys.ships?.spawn?.({ id: 'corran' }); } },
     { h: 1.67, id: 'push1', *run(api) { api.ctx.sys.enemies?.push?.(2); } },

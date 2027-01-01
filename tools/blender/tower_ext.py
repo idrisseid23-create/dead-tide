@@ -48,7 +48,7 @@ def door_case(g):
     P = []; z0 = 4.44
     for s in (-1, 1):
         for k in range(6): h = 2.97 / 6; w = .3 if k % 2 else .22; P.append(rbox(w, h - .012, .46, 'stone', .02, (2, 3, 2), 2).warp(.008, 4, k).move(s * (.74 + w / 2 - .02), h * (k + .5), z0 - .08).tint(.9 + .2 * (k % 2)))
-        P.append(patch([s * .74, 0, 3.66], [s * .74, 0, z0 - .2], [s * .74, 2.97, z0 - .2], [s * .74, 2.97, 3.66], 'stone', 5, 12)) ; P[-1] = P[-1] if s < 0 else P[-1].flip()
+        P.append(patch([s * .74, 0, 3.66], [s * .74, 0, z0 - .2], [s * .74, 2.97, z0 - .2], [s * .74, 2.97, 3.66], 'stone', 5, 12)) ; P[-1] = P[-1] if s > 0 else P[-1].flip()
     P.append(rbox(2.15, .34, .52, 'stone', .025, (8, 2, 2), 2).warp(.008, 3).move(0, 3.14, z0 - .06)); P.append(patch([-.74, 2.97, 3.66], [.74, 2.97, 3.66], [.74, 2.97, z0], [-.74, 2.97, z0], 'stone', 5, 4)); P.append(rbox(2.3, .07, .62, 'stone', .02, (8, 1, 2), 2).move(0, 3.345, z0 - .02).rx(1.0))
     for z, w, d, h in ((3.98, 1.5, .78, .06), (4.95, 2.1, 1.1, .05)): P.append(rbox(w, .22, d, 'stone', .02, (10, 1, 6), 2).bend(lambda v, w=w: v - np.c_[v[:, 0] * 0, .016 * np.exp(-(v[:, 0] / .33) ** 2) * (v[:, 1] > 0), v[:, 0] * 0]).warp(.004, 4).move(0, -.11 + (0 if z < 4.5 else -.02), z))
     for p in P: p.dirty(.5, 1.7, 3, low=0)

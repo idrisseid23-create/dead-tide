@@ -42,7 +42,7 @@ export default function create(ctx) {
       document.addEventListener('pointerlockchange', () => { const was = locked; locked = document.pointerLockElement === el; if (locked) { everLocked = true; refused = 0; wantLock = false; expecting = false; } else if (was) { btn = 0; clear(); if (!expecting && playing() && !S.paused) api.pause(true); expecting = false; } });
       document.addEventListener('pointerlockerror', () => fail()); document.addEventListener('visibilitychange', () => { if (document.hidden && playing() && !S.paused && !ctx.flags.debug) api.pause(true); });
       W.addEventListener('gamepadconnected', e => { pad = e.gamepad.index; }); W.addEventListener('gamepaddisconnected', e => { if (pad === e.gamepad.index) { pad = null; padOn = false; if (playing() && !S.paused) api.pause(true); } });
-      const startTouch = () => { if (!touch) touch = createTouch(ctx, once, held); touch.active = true; drag = false; }; if (ctx.flags.touch) startTouch(); W.addEventListener('touchstart', startTouch, { passive: true });
+      const startTouch = () => { if (!touch) touch = createTouch(ctx, once, held); touch.active = true; drag = false; padOn = false; }; if (ctx.flags.touch) startTouch(); W.addEventListener('touchstart', startTouch, { passive: true });
     },
     paused() { if (pad !== null) pollPad(0); if (once.pause || once.start) { once.pause = once.start = false; if (!S.menu || S.menu === 'pause') api.pause(false); } },   // main.js calls this every frame while paused
     fixed(dt) {

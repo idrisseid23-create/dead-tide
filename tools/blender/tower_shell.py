@@ -139,7 +139,7 @@ def partition(rm, i):
     p = cyl_wall(Rc, y, top, 'planks', a0=a0, a1=a1, inward=True, lump=.002, da=4, dy=.3).uvrot().tint(*tint).dirty(.45, 1.5, 7, low=y); rm.add(p)
     e0, e1 = W(a0, Rc), W(a0, R + .03); up = lambda v, h: v + [0, h, 0]
     rm.add(patch(up(e1, y), up(e0, y), up(e0, top), up(e1, top), 'planks', 5, 12).uvrot().tint(*tint).dirty(.45, 1.5, 7, low=y))
-    rm.add(put([rbox(.09, CEIL + .26, .09, 'wood', .008, (1, 8, 1)).tint(.55)], a0, Rc + .01, y + (CEIL + .26) / 2)); rm.add(lathe([(Rc - .02, y), (Rc - .02, y + .12), (Rc, y + .135)], 'wood', 24, a0=a0, a1=a1).flip().tint(.5) if False else tube(arc(Rc - .012, a0, a1, y + .065, 24), .065, 'wood', 4, flat=.25).tint(.5).dirty(.4))
+    rm.add(put([rbox(.09, CEIL + .26, .09, 'wood', .008, (1, 8, 1), grain='y').tint(.55)], a0, Rc + .01, y + (CEIL + .26) / 2)); rm.add(lathe([(Rc - .02, y), (Rc - .02, y + .12), (Rc, y + .135)], 'wood', 24, a0=a0, a1=a1).flip().tint(.5) if False else tube(arc(Rc - .012, a0, a1, y + .065, 24), .065, 'wood', 4, flat=.25).tint(.5).dirty(.4))
     doorway(rm, i, tint)
     rm.col('wood', col_ring(Rc, y - .3, y + CEIL, a0, a1, 12), np.concatenate([quad(up(e1, y - .3), up(e0, y - .3), up(e0, y + CEIL), up(e1, y + CEIL)), quad(up(e0, y - .3), up(e1, y - .3), up(e1, y + CEIL), up(e0, y + CEIL))]))
     L = lambda r0, r1, h0, h1: np.concatenate([quad(up(W(a1, r0), h0), up(W(a1, r1), h0), up(W(a1, r1), h1), up(W(a1, r0), h1)), quad(up(W(a1, r1), h0), up(W(a1, r0), h0), up(W(a1, r0), h1), up(W(a1, r1), h1))]); rm.col('wood', L(Rc, R, y + 2.8, y + CEIL))
@@ -148,7 +148,7 @@ def partition(rm, i):
 def doorway(rm, i, tint):
     """Frame 1.1 x 2.8 m across the stair head, with a plank door hung on the outer wall."""
     id, R, y, th = rm.id, RAD[rm.id], FLOOR[rm.id], theta(i); a = th - LAND; r0, r1 = R - STAIR_W, R; mid = (r0 + r1) / 2; f = []
-    for x in (-STAIR_W / 2 - .03, STAIR_W / 2 - .02): f.append(rbox(.08, 2.84, .15, 'wood', .008, (1, 6, 1), 2).move(x, 1.42, 0))
+    for x in (-STAIR_W / 2 - .03, STAIR_W / 2 - .02): f.append(rbox(.08, 2.84, .15, 'wood', .008, (1, 6, 1), 2, grain='y').move(x, 1.42, 0))
     f.append(rbox(STAIR_W + .1, .1, .15, 'wood', .008, (3, 1, 1), 2).move(-.01, 2.85, 0)); f.append(rbox(STAIR_W + .1, CEIL + .26 - 2.9, .05, 'planks', .003, (3, 2, 1)).uvrot().tint(*[t * 1.1 for t in tint]).move(-.01, (CEIL + .26 + 2.9) / 2, 0)); f.append(rbox(STAIR_W, .03, .16, 'stone', .008, (4, 1, 1), 2).move(0, .006, 0))
     for p in f: p.tint(.75).dirty(.4, 2, 3)
     # frame plane holds the radius: its local x runs along the radius, its face looks along the stair

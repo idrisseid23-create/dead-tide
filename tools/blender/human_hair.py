@@ -26,8 +26,8 @@ class Strips:
             for k in (0, 1): self.T += [[a + k, a + k + 1, a + k + 4], [a + k, a + k + 4, a + k + 3]]
         self.o += m * 3
 
-    def part(self, P, name, lods, W=None, budget=None, group=None, morph=False, mat='hair'):
-        V = np.array(self.V); w, ids = P.nearest(V) if W is None else (W(V), None); p = Part(name, mat, V, self.T, np.array(self.U), w, np.array(self.C), lods=lods, group=group, budget=budget, ao=False)
+    def part(self, P, name, lods, W=None, budget=None, group=None, morph=False, mat='hair', near=None):
+        V = np.array(self.V); w, ids = (near or P.nearest)(V) if W is None else (W(V), None); p = Part(name, mat, V, self.T, np.array(self.U), w, np.array(self.C), lods=lods, group=group, budget=budget, ao=False)
         # make sure faces point outward: flip by comparing with the body normal
         if ids is not None:
             n = np.cross(V[p.tri[:, 1]] - V[p.tri[:, 0]], V[p.tri[:, 2]] - V[p.tri[:, 0]]); f = (n * P.N[ids[p.tri[:, 0]]]).sum(1) < 0; p.tri[f] = p.tri[f][:, ::-1]; from human_person import tri_normals; p.n = tri_normals(V, p.tri)
@@ -52,7 +52,7 @@ def hair(P, color=(.030, .026, .022), length=(.05, .09), count=150, front=.060, 
     rng = P.rng; h = scalp_line(P, P.B, front, side, nape); on = (P.headw > .5) & (h > 0) & (np.abs(P.B[:, 0]) < .085 * P.scale * P.headk + .002); inear = (P.headw > .5) & P.ear; on &= ~inear; top = P.B[P.headw > .5][:, 1].max(); crown = np.array([0, top, P.rig.p['head'][2] + .035 * P.scale])
     if bald: on &= ~(np.linalg.norm((P.B - crown - [0, 0, -.02]) * [1, .6, 1], axis=1) < bald)
     col = np.array(color); k = smooth(-.004, .006, h + (noise3(P.B, 260, 5) - .5) * .008) * on; P.tint = P.tint * (1 - k[:, None] * .78) + k[:, None] * .78 * np.array(color) * 3.0
-    keep = on[P.q].all(1); q = P.q[keep]; ids, inv = np.unique(q, return_inverse=True); q = inv.reshape(q.shape); v = P.B[ids]; lift = cap * smooth(0, .018, h[ids]); d = v - crown; az = np.arctan2(d[:, 0], -d[:, 2]); pol = np.linalg.norm(d, axis=1); cy = crown[1] - .085 * P.headk * P.scale; roll = np.arctan2(v[:, 0], v[:, 1] - cy); uv = np.stack([roll * .085 / .045, np.arctan2(v[:, 2] - crown[2], np.hypot(v[:, 0], v[:, 1] - cy)) * .09 / .07], 1)
+    keep = on[P.q].all(1); q = P.q[keep]; ids, inv = np.unique(q, return_inverse=True); q = inv.reshape(q.shape); v = P.B[ids]; lift = cap * smooth(0, .018, h[ids]); ridge = np.arctan2(v[:, 0], -(v[:, 2] - crown[2])); lift = lift * (.55 + .9 * np.abs(np.sin(ridge * 17 + noise3(v, 60, 11) * 5)) * smooth(0, .03, np.hypot(v[:, 0], v[:, 2] - crown[2]))); d = v - crown; az = np.arctan2(d[:, 0], -d[:, 2]); pol = np.linalg.norm(d, axis=1); cy = crown[1] - .085 * P.headk * P.scale; roll = np.arctan2(v[:, 0], v[:, 1] - cy); uv = np.stack([roll * .085 / .045, np.arctan2(v[:, 2] - crown[2], np.hypot(v[:, 0], v[:, 1] - cy)) * .09 / .07], 1)
     # split where the angle wraps at the back of the head
     from human_person import corners; from human_raster import tris
     cu = uv[q].copy(); span = cu[..., 0].max(1) - cu[..., 0].min(1) > 5; per = 2 * np.pi * .085 / .045; m = span[:, None] & (cu[..., 0] < 0); cu[..., 0][m] += per; i, u, _, cq = corners(v, q, cu); gcol = np.repeat(np.append(col * .8, 1)[None], len(i), 0); gcol[:, :3] *= (.75 + .5 * noise3(v[i], 90, 7))[:, None]
@@ -60,9 +60,29 @@ def hair(P, color=(.030, .026, .022), length=(.05, .09), count=150, front=.060, 
     cand = np.nonzero(on & (h > .002))[0]; wts = 1 / (1 + 30 * np.maximum(h[cand] - .05, 0)); wts *= 1 + fringe * 3 * (P.B[cand, 2] < P.rig.p['head'][2] - .05 * P.scale) * (h[cand] < .03); wts /= wts.sum(); st, st1 = Strips(), Strips()
     for c in range(count):
         i = rng.choice(cand, p=wts); p = P.B[i] + rng.normal(0, .002, 3); out = P.B[i] - crown - np.array([part_side * .03, 0, 0]); out[1] *= .4; d = norm(out + rng.normal(0, .009 * spread, 3) + np.array([0, -.01, back * .05])); L = rng.uniform(*length) * (1.15 if h[i] > .03 else .85); n = 7 if L < .13 else 10 if L < .35 else int(L / .036); w0 = rng.uniform(*width)
-        wob = np.cumsum(rng.normal(0, .035 * spread, (n, 3)), 0); pts, nr = walk(P.tree, p, d, L, n, .0045, wob=wob); pts[0] -= nr[0] * .0038; f = np.linspace(0, 1, n); w = w0 * np.minimum(1, f * 4 + .12) * (1 - f ** 1.6 * .88); cc = col * rng.uniform(.6, 1.5); cc = cc + (np.array([.30, .31, .30]) - cc) * (grey * rng.uniform(.3, 1)); st.add(pts, nr, w, cc, u0=rng.uniform(0, 1))
+        wob = np.cumsum(rng.normal(0, .035 * spread, (n, 3)), 0); up = rng.uniform(.0028, .0060) if rng.random() < .62 else rng.uniform(.007, .0135); pts, nr = walk(P.tree, p, d, L, n, up * P.headk * P.scale, wob=wob); rise = np.sin(np.linspace(0, 1, n) * np.pi * .8)[:, None] * nr * (up - .0028) * rng.uniform(0, .7); pts = pts + rise; pts[0] -= nr[0] * .0038; f = np.linspace(0, 1, n); w = w0 * np.minimum(1, f * 4 + .12) * (1 - f ** 1.6 * .88); cc = col * rng.uniform(.6, 1.5); cc = cc + (np.array([.30, .31, .30]) - cc) * (grey * rng.uniform(.3, 1)); st.add(pts, nr, w, cc, u0=rng.uniform(0, 1))
         if c % 3 == 0: st1.add(pts[::2], nr[::2], w[::2] * 1.9, cc, u0=rng.uniform(0, 1))
-    st.part(P, 'hair', (0,), group=group); st1.part(P, 'hair1', (1,), group=group)
+    if count: st.part(P, 'hair', (0,), group=group); st1.part(P, 'hair1', (1,), group=group)
+
+
+def hang_hair(P, color, length=(.5, .8), count=190, front=.066, width=(.005, .013), part_x=.004, over=5, grey=.2, side=.012, nape=-.052, gap=(.003, .016)):
+    """Long wet hair. Runs over the skull from a middle parting, then hangs straight down and is only ever pushed off the body, never glued to it.
+    over: how many clumps fall across the face."""
+    from mathutils.kdtree import KDTree
+    rng = P.rng; k = P.scale * P.headk; h = scalp_line(P, P.B, front, side, nape); on = (P.headw > .5) & (h > .003) & ~P.ear & (np.abs(P.B[:, 0]) < .085 * k + .002); cand = np.nonzero(on)[0]; hz = P.rig.p['head'][2]; lim = abs(P.rig.p['armL'][0]) * .74; col = np.array(color); g = np.array([0, -1., 0]); st, st1 = Strips(), Strips()
+    for c in range(count):
+        face = c < over; i = rng.choice(cand if not face else cand[(h[cand] < .03) & (P.B[cand, 2] < hz - .05 * k) & (np.abs(P.B[cand, 0]) < .05 * k)]); p = P.B[i] + rng.normal(0, .002, 3); x = p[0] - part_x; sg = np.sign(x) or 1; zf = (p[2] - hz) / (.09 * k); d = norm(np.array([sg * (1.1 if not face else .25), -.15, (.35 + .5 * max(0, zf)) if not face else -.5])); L = rng.uniform(*length); n = max(8, int(L / .036)); step = L / (n - 1); up = rng.uniform(*gap) * k; w0 = rng.uniform(*width); wob = np.cumsum(rng.normal(0, .035, (n, 3)), 0) * [1, 0, 1]; pts, nr = [], []; nn = P.N[i].copy()
+        for j in range(n):
+            pts.append(p.copy()); nr.append(nn.copy()); t = d - nn * min(0, d @ nn); d = norm(t * .62 + g * .38 + wob[j] * .5); p = p + d * step; lay = up * min(1, j / 3 + .25)
+            for _ in range(2):
+                q, n2, _, dist = P.tree.find_nearest(p); q, n2 = np.array(q), np.array(n2); s = (p - q) @ n2
+                if s < lay: p = q + n2 * lay
+            if abs(p[0]) > lim: p[0] = np.sign(p[0]) * (lim + (abs(p[0]) - lim) * .25); d = norm(d * [0, 1, 1] + [0, 0, .5 * (1 if p[2] > hz - .01 else -1)]) # slides off the shoulder in front or behind, never along the arm
+            flat = norm(np.array([p[0], 0, p[2] - hz]) + 1e-6); nn = norm(nn * .3 + (n2 if dist < .03 else flat) * .7)
+        pts, nr = np.array(pts), np.array(nr); pts[0] -= nr[0] * (.003 + lay * .2); f = np.linspace(0, 1, n); w = w0 * np.minimum(1, f * 6 + .15) * (1 - f ** 2.2 * .85); cc = col * rng.uniform(.55, 1.5); cc = cc + (np.array([.30, .31, .30]) - cc) * (grey * rng.uniform(.2, 1)); u0 = rng.uniform(); st.add(pts, nr, w, cc, lift=.14, u0=u0)
+        if c % 3 == 0: st1.add(pts[::2], nr[::2], w[::2] * 2.1, cc, lift=.14, u0=u0)
+    arms = P.BW[:, [IDX[b + s] for b in ('arm', 'fore', 'hand') for s in 'LR']].sum(1); ok = np.nonzero(arms < .25)[0]; tree = KDTree(len(ok)); [tree.insert(P.B[j], n) for n, j in enumerate(ok)]; tree.balance(); near = lambda V: (lambda i: (P.BW[ok[i]], ok[i]))(np.array([tree.find(v)[1] for v in V]))
+    st.part(P, 'hair', (0,), near=near); st1.part(P, 'hair1', (1,), near=near)
 
 
 def brows(P, color=(.03, .026, .022), n=90, thick=1., group=None, morph=False, grey=0., up=0.):

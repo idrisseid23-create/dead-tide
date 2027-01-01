@@ -84,6 +84,7 @@ class Piece:
         for L in self.rim():
             for kind in ('arm', 'leg'):
                 f = np.median(self.a[kind][L, 0])
+                if kind == 'arm' or f > .25: print(f'    rim {kind} {len(L)} points at {f:.2f}')
                 if f < .25 or len(L) > 200: continue
                 s = 'L' if self.v[L, 0].mean() < 0 else 'R'; i = 1 if f > 1 else 0; ax = norm(P.axis[kind + s][i]); o = P.rig.p[{'arm': ('arm', 'fore'), 'leg': ('thigh', 'shin')}[kind][i] + s]; m = np.nonzero((self.a[kind][:, 0] > f - reach * 1.3) & (self.a[kind][:, 0] > i - .2) & ((self.v[:, 0] < 0) == (s == 'L')))[0]; d = self.v[m] - o; t = d @ ax; pp = d - t[:, None] * ax; u = norm(np.cross(ax, [0.1, .2, 1.])); w = np.cross(ax, u); cu, cw = (pp @ u), (pp @ w); edge = self.v[L] - o; cen = (edge - (edge @ ax)[:, None] * ax).mean(0); cu -= cen @ u; cw -= cen @ w; th = np.arctan2(cw, cu); rho = np.hypot(cu, cw); z = t - t.max()
                 A = np.stack([np.ones_like(th), np.cos(th), np.sin(th), np.cos(2 * th), np.sin(2 * th)], 1); A = np.concatenate([A, A * z[:, None] * 10], 1); ln = np.linalg.norm(P.axis[kind + s][i]); k = smooth(reach * ln, reach * ln * .35, -z); sol = np.linalg.lstsq(A * (k[:, None] + .05), rho * (k + .05), rcond=None)[0]; fit = A @ sol; rho = rho * (1 - k) + fit * k; self.v[m] = o + ax * t[:, None] + cen + (np.cos(th) * rho)[:, None] * u + (np.sin(th) * rho)[:, None] * w

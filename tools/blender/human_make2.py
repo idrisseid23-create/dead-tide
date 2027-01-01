@@ -3,7 +3,7 @@ import numpy as np
 from human_make import *
 from human_make import _tx
 from human_more import *
-BRASS = (.16, .105, .045)                                       # old buttons: brown, never yellow
+BRASS = (.052, .062, .050)                                       # old buttons gone green: a warm lamp on clean brass would read as yellow
 
 
 def annie():
@@ -16,9 +16,9 @@ def annie():
 
 def silas():
     """31 and stays 31. Long, thin, white as paper, hair to his waist. Sixty years in one shirt."""
-    P = Person('silas', 31, 1, -.75, -.95, .85, [('head/head-oval', .6), ('head/head-scale-vert-incr', .35), ('nose/nose-scale-vert-incr', .4), ('nose/nose-width2-decr', .5), ('lr:cheek/cheek-bones-incr', .7), ('lr:cheek/cheek-volume-decr', .9), ('lr:eyes/eye-scale-incr', .35), ('lr:eyes/eye-bag-in', .8), ('neck/neck-scale-vert-incr', .5), ('mouth/mouth-upperlip-volume-decr', .5), ('asym/asym-eye-1-l', .3), ('asym/asym-jaw-2-r', .3)], seed=61)
+    P = Person('silas', 31, 1, -.75, -.95, .30, [('head/head-oval', .6), ('head/head-scale-vert-incr', .35), ('nose/nose-scale-vert-incr', .4), ('nose/nose-width2-decr', .5), ('lr:cheek/cheek-bones-incr', .7), ('lr:cheek/cheek-volume-decr', .9), ('lr:eyes/eye-scale-incr', .35), ('lr:eyes/eye-bag-in', .8), ('neck/neck-scale-vert-incr', .5), ('mouth/mouth-upperlip-volume-decr', .5), ('asym/asym-eye-1-l', .3), ('asym/asym-jaw-2-r', .3)], seed=61)
     tr = trousers(P, (.060, .058, .054), slack=.16, budget=2400, wet=.15, flare=.024); top(P, (.34, .325, .285), over=(tr,), sleeve=1.9, collar=.022, offset=.012, slack=.20, gap=.007, hem=P.rig.q['hips'][1] - .19 * P.scale, budget=5400, name='shirt', wet=.25, depth=.014, bend=.25)
-    P.tree, keep = P.solid(), P.tree; hair(P, (.070, .064, .056), (.50, .80), 150, front=.070, fringe=.35, width=(.004, .010), part_side=.15, spread=.55, grey=.25); P.tree = keep
+    P.tree, keep = P.solid(), P.tree; hair(P, (.070, .064, .056), count=0, front=.070); hang_hair(P, (.070, .064, .056), (.58, .86), 200, front=.070, over=7, grey=.25); P.tree = keep
     brows(P, (.085, .078, .068), 60, .7, morph=True); body(P, 4, morph=True, head_budget=8200, budget=5200); finish(P, 'pale')
 
 

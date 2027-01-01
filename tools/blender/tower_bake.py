@@ -16,7 +16,7 @@ def bake(mode, room, spp, seed, size=N):
     t0 = time.time(); s = reset(); d = pickle.load(open(D + 'tower.pkl', 'rb')); marks = json.load(open(D + 'marks.json')); lit, free = {}, {}
     for id in (room, 'stair_' + room):
         for (n, vis), mats in d.get(id, {}).items():
-            if not vis or n.startswith('win_') or n.startswith('pane_') or n == 'lens_glass': continue
+            if not vis or n == 'door_bar' or n.startswith('win_') or n.startswith('pane_') or n == 'lens_glass': continue
             for (m, q), w in mats.items():
                 if not m.startswith('glow') and m not in ('paneglass', 'lensglass', 'atlas_decal', 'glassjar'): (lit if q else free).setdefault(m, []).append(w)
     def cat(g):
@@ -46,6 +46,10 @@ def blur(a, r):
     return a
 def clean(e, m, r, sig):
     """Joint filter: neighbours count only inside the charts and only when they are about as bright, so shadow edges stay."""
+    l = e.mean(2); K = np.stack([np.where(np.roll(m, d, (0, 1)), np.roll(l, d, (0, 1)), np.nan) for d in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1), (0, 2), (0, -2), (2, 0), (-2, 0))])
+    with np.errstate(all='ignore'):
+        import warnings; warnings.simplefilter('ignore'); med = np.nan_to_num(np.nanmedian(K, 0)); k = np.where(m & (l > med * 1.5 + .004), (med * 1.25 + .004) / np.maximum(l, 1e-6), 1)            # single bright texels are noise, not light
+    e = e * k[..., None]
     L = np.log(e.mean(2) + 1e-3); g = np.exp(blur(np.where(m, L, 0), 1) / 1); W = np.zeros(m.shape); S = np.zeros_like(e); L1 = blur(np.where(m, L, 0), 1.0) / np.maximum(blur(m * 1., 1.0), 1e-3)
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
@@ -70,7 +74,7 @@ def compose():
         A = np.zeros((size * 2, size * 4, 3)); mx = []
         for i in range(8):
             if (mode, i) not in tiles: mx.append(0); continue
-            e = tiles[(mode, i)][0]; M = float(np.percentile(e, 99.85)); mx.append(round(M, 4)); q = np.sqrt(np.clip(e / M, 0, 1)); q = q.reshape(size, e.shape[0] // size, size, -1, 3).mean((1, 3)) if e.shape[0] > size else q; x, y = i % 4, i // 4; A[y * size:(y + 1) * size, x * size:(x + 1) * size] = q
+            e = tiles[(mode, i)][0]; M = min(9., float(np.percentile(e, 99.85))); mx.append(round(M, 4)); q = np.sqrt(np.clip(e / M, 0, 1)); q = q.reshape(size, e.shape[0] // size, size, -1, 3).mean((1, 3)) if e.shape[0] > size else q; x, y = i % 4, i // 4; A[y * size:(y + 1) * size, x * size:(x + 1) * size] = q
         dit = (np.random.default_rng(1).random(A.shape) - .5) / 255; Image.fromarray((np.clip(A + dit, 0, 1)[::-1] * 255 + .5).astype('u1')).save(f'{TEX}/tower_lm_{mode}.webp', quality=92 if mode == 'lit' else 90, method=6); J['max_' + mode] = mx; print(mode, 'max', mx, os.path.getsize(f'{TEX}/tower_lm_{mode}.webp') // 1024, 'KB')
     for id, L in LAMPS.items(): J['lamps'][id] = [dict(at=a, color=c, cd=cd, flicker=f, halo=h) for a, c, cd, f, h in L]
     J['stove'] = [dict(at=a, color=c, cd=cd, flicker=f, halo=h) for a, c, cd, f, h in STOVE]; json.dump(J, open(ROOT + '/assets/models/tower_light.json', 'w')); print(json.dumps(J['rooms']))

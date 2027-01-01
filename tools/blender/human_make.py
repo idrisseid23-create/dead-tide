@@ -11,6 +11,7 @@ from human_wear import *
 from human_hair import *
 from human_props import *
 from human_boots import boots
+from human_more import fist_button, jackets
 TEX = os.path.join(ROOT, 'assets/tex'); _tx = {}
 
 
@@ -78,7 +79,7 @@ GAUNT = [('lr:cheek/cheek-volume-decr', .55), ('lr:cheek/cheek-bones-incr', .35)
 def joss():
     P = Person('joss', 23, 1, .25, -.35, .25, [('head/head-oval', .35), ('head/head-rectangular', .25), ('chin/chin-prominent-incr', .25), ('nose/nose-hump-incr', .3), ('nose/nose-scale-vert-incr', .25), ('mouth/mouth-scale-horiz-incr', .25), ('asym/asym-nose-1-l', .4), ('asym/asym-mouth-1-r', .35), ('asym/asym-eye-3-l', .3), ('lr:eyes/eye-scale-incr', .15), ('chin/chin-width-incr', .2)] + GAUNT, seed=13)
     tr = trousers(P, (.040, .042, .046), budget=2600); top(P, (1, 1, 1), stripes=True, over=(tr,), sleeve=1.86, slack=.12, frames=24, budget=6000, neck=.74); hair(P, (.026, .019, .014), (.055, .105), 170, fringe=1.2); brows(P, (.022, .018, .014), morph=True); P.skin(morph=True, head_budget=7000, budget=5600); P.eyes(0); P.teeth(); lashes(P)
-    c = P.rig.p['chest'][1]; e = P.rig.p['eyeL']; weed(P, [(e + [.05, .11, .03], (-.6, -.2, .8), .24, .012), ((.13, c + .24, -.02), (-.8, -.2, .5), .38, .017), ((-.03, c + .2, .12), (.5, -1, 0), .34, .012)]); finish(P)
+    c = P.rig.p['chest'][1]; e = P.rig.p['eyeL']; weed(P, [(e + [.05, .11, .03], (-.6, -.2, .8), .24, .012), ((.13, c + .24, -.02), (-.8, -.2, .5), .38, .017), ((-.03, c + .2, .12), (.5, -1, 0), .34, .012)]); fist_button(P); finish(P)
 
 
 YELLOW = (.767, .462, .0116)                                    # #E3B51C, keeper's coats and the button only
@@ -140,7 +141,7 @@ def maud():
     """34, stewardess. Grey-navy dress to the knee, white collar, hair come down."""
     P = Person('maud', 34, 0, -.1, -.15, .1, [('head/head-oval', .5), ('mouth/mouth-cupidsbow-incr', .4), ('mouth/mouth-lowerlip-volume-incr', .3), ('lr:eyes/eye-scale-incr', .25), ('nose/nose-scale-horiz-decr', .25), ('lr:cheek/cheek-bones-incr', .3), ('breast/breast-volume-vert-down', .2), ('asym/asym-brown-2-r', .3), ('asym/asym-mouth-1-l', .3)], seed=31)
     top(P, (.070, .082, .105), sleeve=1.35, hem=P.rig.q['hips'][1] - .02, skirt=P.rig.q['shinL'][1] + .02, collar=0., neck=.25, offset=.006, slack=.09, flare=.16, rings=11, budget=6400, name='dress', wet=.35, frames=26); band(P, P.rig.q['spine'][1] + .03, .030, (.045, .05, .06), name='belt', mat='cloth', buckle=(.3, .3, .3)); collar_flat(P, (.42, .42, .39)); buttons(P, 0., [P.rig.q['chest'][1] + y for y in (-.05, .02, .09, .16)], .007, (.35, .35, .33))
-    hair(P, (.040, .024, .016), (.16, .30), 170, front=.064, fringe=-.24, width=(.0035, .008), part_side=.9); brows(P, (.035, .024, .018), 60, .7); body(P, 0, budget=5600); weed(P, [((.06, cy(P, .36), .05), (.3, -1, .2), .30, .013)]); finish(P)
+    hair(P, (.040, .024, .016), (.16, .30), 170, front=.064, fringe=-.24, width=(.0035, .008), part_side=.9); brows(P, (.035, .024, .018), 60, .7); body(P, 0, budget=5600); weed(P, [((.06, cy(P, .36), .05), (.3, -1, .2), .30, .013)]); jackets(P); finish(P)
 
 
 def keeper():

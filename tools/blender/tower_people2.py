@@ -34,7 +34,7 @@ def old(k, year, im, eyes, shut):
         if k == 18: mx, my = np.mean([e[0] for e in eyes]) * C, (1 - eyes[0][1]) * C + 36; im = im * (1 - .30 * (blob(mx, my + 4, 25, 17) * (.55 + .9 * noise(r, 128)))[..., None])      # unshaven
     if year == 1962: im = cat(im, r)
     g = im @ np.array([.35, .5, .15]); g = np.asarray(Image.fromarray((np.clip(g, 0, 1) * 255).astype('u1')).filter(ImageFilter.GaussianBlur(max(0., 1.15 - (year - 1874) / 130))), 'f') / 255
-    if year < 1960: t = np.clip(1.25 - (year - 1874) / 110, .25, 1); tone = np.array([1., .86, .66]) * t + np.array([.97, .96, .92]) * (1 - t); q = (g[..., None] * .86 + .05) * tone
+    if year < 1960: t = np.clip(1.25 - (year - 1874) / 110, .25, 1); tone = np.array([1., .9, .77]) * t + np.array([.97, .96, .92]) * (1 - t); q = (g[..., None] * .86 + .05) * tone
     elif year < 1970: q = (g[..., None] * .95 + .02) * np.array([.96, .96, .93])
     else: q = im * .62 + g[..., None] * np.array([.42, .38, .34]) + (np.array([.06, .035, .03]) if year < 2000 else 0)
     yy, xx = np.mgrid[0:C, 0:C] / C - .5; q *= (1 - .75 * np.clip(np.hypot(xx, yy) * 1.35 - .32, 0, 1))[..., None]; q += (r.normal(0, .024, (C, C)) + .05 * (noise(r, 7) - .5))[..., None]

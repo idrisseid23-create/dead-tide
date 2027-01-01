@@ -11,7 +11,7 @@ import { createCatClass } from './humans-cat.js';
 // what each person does when left alone. blinks: seconds between blinks, 0 never. speaker: whose voice moves the jaw.
 const LIVING = { breath: .8, sway: .7, blinks: 3.6, lids: .1 }, WHO = {
   pell: { ...LIVING, speaker: 'pell' }, silas: { breath: .35, sway: .25, blinks: 41, lids: -.08, speaker: 'silas' }, june: { sway: .5, lids: .08, speaker: 'june' }, annie: { sway: .3, lids: .05, speaker: 'annie' },
-  passenger: { sway: .08, lids: .02, speaker: 'passenger' }, crowe: { breath: .5, sway: .3, lids: .2, speaker: 'crowe' }, climber: { idle: 'limp', twitch: .35, sway: .6 }, diver: { idle: 'limp', sway: 1 }, bloated: { idle: 'limp', sway: 1.2 }, hermit: { idle: 'limp' }, tangle: { idle: 'limp' },
+  passenger: { sway: .08, lids: .02, speaker: 'passenger', dry: true, skin: 'live_dry' }, crowe: { breath: .5, sway: .3, lids: .2, speaker: 'crowe' }, climber: { idle: 'limp', twitch: .35, sway: .6 }, diver: { idle: 'limp', sway: 1 }, bloated: { idle: 'limp', sway: 1.2 }, hermit: { idle: 'limp' }, tangle: { idle: 'limp' },
 };
 // On a first visit only these are waited for. The rest arrive while the title is up.
 const FIRST = ['joss'], LATER = ['keeper', 'pell', 'maud', 'annie', 'sailor1', 'sailor2', 'sailor3', 'sailor4', 'sailor5', 'sailor6', 'climber', 'silas', 'june', 'passenger', 'bloated', 'hermit', 'crowe', 'diver', 'tangle', 'wick'];

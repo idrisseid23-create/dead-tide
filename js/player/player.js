@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { createCaught } from './player_caught.js';
 import { createBoat } from './player_boat.js';
 import { createView } from './player_view.js';
-export const SPEED = { walk: 1.7, hurry: 3, sprint: 5, stairs: 2.4, crouch: 1.1, swim: .8, can: 2.2, body: 1.5, survivor: 1.8, drum: 1.2 }, SPRINT_S = 8, REST_S = 13, R = .28, TALL = 1.78, LOW = 1.12;
+export const SPEED = { walk: 1.7, hurry: 3, sprint: 5, stairs: 2.4, crouch: 1.1, swim: .8, can: 2.2, body: 1.5, survivor: 1.8, drum: 1.5 }, SPRINT_S = 8, REST_S = 13, R = .28, TALL = 1.78, LOW = 1.12;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export default function create(ctx) {
@@ -37,7 +37,7 @@ export default function create(ctx) {
     fixed(dt) {
       prev.copy(pos); tick++; if (invuln > 0) invuln -= dt; look(); battery(dt);
       if (S.mode === 'title' || S.mode === 'boot' || S.mode === 'dead') { write(); return; }
-      if (P.caught > 0) { caught.fixed(dt); senses(dt); write(); return; } if (P.boat) { boat.fixed(dt); pos.set(boat.B.sx, boat.B.sy, boat.B.sz); gait.speed = 0; senses(dt); write(); return; }
+      if (P.caught > 0) { caught.fixed(dt); senses(dt); write(); return; } if (P.boat) { if (swim) { swim = P.swim = false; bus.emit('player:swim', { on: false }); } /* climbed in out of the water */ boat.fixed(dt); pos.set(boat.B.sx, boat.B.sy, boat.B.sz); gait.speed = 0; senses(dt); write(); return; }
       if (P.frozen) { vel.set(0, 0, 0); gait.speed = 0; P.moving = 0; if (!ctx.camHold && !ctx.sys.physics) write(); senses(dt); write(); return; }
       walk(dt); senses(dt); write();
     },
