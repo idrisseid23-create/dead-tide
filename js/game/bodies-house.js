@@ -1,8 +1,10 @@
 // The boathouse: 24 places, who lies where, the log, the lock, and the count at dawn.
-// Stored bodies live in state.run.stored: { n (1..41, 0 = nobody), slab 0..23, night, kind, tied, gone, logged }.
+// Stored bodies live in state.run.stored: { n (1..41, 0 = nobody), slab 0..23, night, kind, tied, gone, logged, wrong: the name you wrote if it was not his }.
+// write() asks which of three names is his; names(n) the three; log(n) writes it (no n = the right one).
 import { makeSpots, anchorPos, note } from './lamp-spots.js';
 import { PLACES } from '../core/map.js';
 import { PAY } from './money.js';
+import { PEOPLE, person } from './bodies-data.js';
 const [BX, BZ, BY] = PLACES.boathouse;
 export const HOUSE = { x0: BX - 4.7, x1: BX + 4.7, z0: BZ - 3.3, z1: BZ + 3.3, y: BY };
 export const inHouse = (x, z, m = 0) => x > HOUSE.x0 - m && x < HOUSE.x1 + m && z > HOUSE.z0 - m && z < HOUSE.z1 + m;
@@ -18,7 +20,7 @@ export function slabAt(i, out) {
 export function makeHouse(ctx, api) {
   const S = ctx.state, bus = ctx.bus, add = makeSpots(ctx).add, tmpl = { x: 0, y: 0, z: 0, yaw: 0 }, v = new ctx.THREE.Vector3();
   const M = S.morgue = { locked: true, away: 0, counted: false, actual: 0, logged: 0, dawn: false, extra: -1, missing: -1 };
-  const stored = () => S.run.stored;
+  const stored = () => S.run.stored; let writing = false;
   // the boathouse model may name its places slab.0 to slab.23; asked once, then kept
   let spots = null; const find = () => { const a = ctx.sys.places?.anchor; spots = []; for (let i = 0; i < 24; i++) { const s = slabAt(i, {}); let r = null; try { r = a?.('slab.' + i, v) || a?.('slab' + i, v); } catch { r = null; } if (r) { s.x = v.x; s.y = v.y; s.z = v.z; } spots.push(s); } };
   const at = (i, out) => { if (!spots) find(); const s = spots[i]; out.x = s.x; out.y = s.y; out.z = s.z; out.yaw = s.yaw; return out; };
@@ -32,7 +34,7 @@ export function makeHouse(ctx, api) {
   const slabPos = (out) => { const i = freeSlab(); if (i < 0) return out.set(0, -99, 0); at(i, tmpl); return out.set(tmpl.x, tmpl.y + .2, tmpl.z); };
   add({ id: 'morgue.slab', pos: slabPos, radius: 6.6, needLook: false, label: 'Lay the body down', hold: 2, when: () => !!api.dragged && inHouse(S.player.x, S.player.z, -.1) && freeSlab() >= 0, use: () => { const b = api.dragged, i = freeSlab(); api.letGo(); house.store(b, i); } });
   const logPos = anchorPos(ctx, 'places', ['morgue.log', 'boathouse.log', 'log'], HOUSE.x0 + .5, BY + 1.2, HOUSE.z1 - .6);
-  add({ id: 'morgue.log', pos: logPos, radius: 2.2, label: 'Write the name in the log', hold: 2, when: () => !!pending(), use: () => house.log() });
+  add({ id: 'morgue.log', pos: logPos, radius: 2.2, label: 'Write the name in the log', hold: 2, when: () => !!pending() && !writing, use: () => house.write() });
   const doorPos = anchorPos(ctx, 'places', ['boathouse.door', 'morgue.door'], 33, BY + 1.1, HOUSE.z1 + .35);
   add({ id: 'morgue.lock', pos: doorPos, radius: 2, label: 'Lock the boathouse', hold: 2, when: () => !M.locked && !api.dragged, use: () => { M.locked = true; M.away = 0; ctx.sys.audio?.play?.('chain', { pos: doorPos(v) }); bus.emit('morgue:lock', { on: true }); } });
   add({ id: 'morgue.open', pos: doorPos, radius: 2.4, label: 'Unlock the boathouse', hold: .5, when: () => M.locked, use: () => house.unlock() });
@@ -43,10 +45,20 @@ export function makeHouse(ctx, api) {
 
   const house = {
     M, at, used, freeSlab, inHouse,
-    reset() { M.locked = true; M.away = 0; M.dawn = false; M.counted = false; M.extra = -1; M.missing = -1; },
+    reset() { writing = false; M.locked = true; M.away = 0; M.dawn = false; M.counted = false; M.extra = -1; M.missing = -1; },
     unlock() { M.locked = false; M.away = 0; ctx.sys.audio?.play?.('door_open', { pos: doorPos(v) }); bus.emit('morgue:lock', { on: false }); },
     store(b, i) { b.phase = 'slab'; b.slab = i; at(i, tmpl); b.x = tmpl.x; b.y = tmpl.y; b.z = tmpl.z; b.yaw = tmpl.yaw; stored().push({ n: b.who, slab: i, night: S.run.night, kind: b.kind, tied: false, gone: false, logged: false, body: b.id }); if (!S.run.laid.includes(b.who) && b.tagged) S.run.laid.push(b.who); ctx.sys.audio?.play?.('sheet'); bus.emit('body:stored', { body: b, slab: i }); },
-    log() { const s = pending(); if (!s) return; s.logged = true; ctx.sys.audio?.play?.('pen'); const b = api.byId(s.body); if (b) { b.phase = 'logged'; b.tagged = true; } api.name(s.n, 'boathouse'); bus.emit('body:laid', { body: b, who: s.n, slab: s.slab }); },
+    // The tag is blank. What you noticed when you rolled him over is all you have, and three names from the passenger list. Wrong, and he is laid to rest all the same,
+    // but under somebody else's name: nothing goes in the Book. A bot with no choose() of its own reads the clue right.
+    names(n) { // three of them, one is his. The Holt twins are always offered together: each wears the other's tag
+      const p = person(n), twin = n === 35 ? 36 : n === 36 ? 35 : 0, from = PEOPLE.filter(q => q.n !== n && q.n !== twin && !q.special && (q.model === 'maud') === (p.model === 'maud') && !S.run.laid.includes(q.n)), list = [n]; if (twin) list.push(twin);
+      while (list.length < 3 && from.length) list.push(from.splice(ctx.rng.int(0, from.length - 1), 1)[0].n); for (let i = list.length - 1; i > 0; i--) { const k = ctx.rng.int(0, i); [list[i], list[k]] = [list[k], list[i]]; } return list;
+    },
+    async write() {
+      const s = pending(), p = s && person(s.n); if (!p || writing) return null; const L = house.names(s.n), right = L.indexOf(s.n), list = L.map(n => ({ label: `${person(n).name}, ${person(n).role}`, n })); writing = true; note(ctx, p.detail); const again = ctx.after(5, () => note(ctx, p.detail));
+      let i = right; try { if (!ctx.flags.nodraw || ctx.bot?.choose) i = await (ctx.sys.ui?.choice?.(list, { timeout: 16, title: p.detail }) ?? right); } finally { writing = false; again(); } if (i < 0 || s.logged || s.gone) return null; return house.log(L[i]);
+    },
+    log(n) { const s = pending(); if (!s) return; if (n && n !== s.n) { s.logged = true; s.wrong = n; ctx.sys.audio?.play?.('pen'); const q = api.byId(s.body); if (q) { q.phase = 'logged'; q.tagged = true; } note(ctx, 'You write it down. The ink runs.'); bus.emit('body:laid', { body: q, who: s.n, slab: s.slab, wrong: n }); return false; } s.logged = true; ctx.sys.audio?.play?.('pen'); const b = api.byId(s.body); if (b) { b.phase = 'logged'; b.tagged = true; } api.name(s.n, 'boathouse'); bus.emit('body:laid', { body: b, who: s.n, slab: s.slab }); return true; },
     fixed(dt) { // left open and left alone, somebody gets up. Never on Night 1.
       if (M.locked || M.dawn || S.run.night < 2 || Math.hypot(S.player.x - BX, S.player.z - BZ) < 14) { M.away = 0; return; }
       M.away += dt; if (M.away < 60) return; M.away = -120; const s = stored().filter(q => q.night === S.run.night && !q.gone && !q.tied && q.n); if (!s.length) return;

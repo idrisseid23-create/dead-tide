@@ -1,7 +1,7 @@
 // The things he holds: assets/models/held.glb (tools/blender/held.py), how each is gripped, and how it moves in a blow.
 // Item axes: +Y business end, -Z striking face (or the underside of a gun), origin where the main hand closes.
 // g = where the grip is, in the hands' frame (x right, y up, z back, metres from the eye); r = where +Y points; e = where -Z points.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { makeBell } from './body_more.js';
 const H = (at, rod, palm, beta, curl, o) => ({ at, rod, palm, beta, curl, ...o }), G1 = [.8, .86, .9, .92, .94], GUN = [.6, .42, .84, .88, .9];
 export const ITEMS = {
   flashlight: { two: false, main: H([0, -.005, 0], [0, 1, 0], [-1, 0, 0], .36, [.72, .78, .84, .88, .92]) },
@@ -19,6 +19,7 @@ export const ITEMS = {
   rag: { left: true, main: { at: [0, .015, 0], f: [0, .35, -.94], palm: [0, -1, 0], curl: [.2, .25, .26, .28, .3] }, rest: { g: [-.15, -.27, -.42], r: [0, 1, .2], e: [0, .2, -1] } },
   mirror: { left: true, main: { at: [-.113, .10, 0], rod: [0, 1, 0], palm: [1, 0, 0], beta: 1.5, curl: [.35, .6, .62, .64, .66] }, rest: { g: [-.05, -.30, -.42], r: [.05, .98, -.2], e: [0, .2, .98] } },
   pen: penGrip([-.34, -.72, -.60], [.1, -.62, .78], [-.52, -.36, -.77], [-.50, -.80, .32], { at: [0, -.008, 0], depth: .152, off: .052, curl: [.72, .36, .5, .75, .85] }, [.10, -.25, -.42]),
+  bell: { left: false, main: H([0, -.012, 0], [0, -1, 0], [-1, 0, 0], 1.3, G1), rest: { g: [.085, .035, -.54], r: [-.12, -.97, -.20], e: [0, -.20, .97] } },   // held mouth down
   gloves: { two: true, fists: true },
 };
 // A pen is easier to think of the other way round: where its point goes, and how the hand lies, both as he sees them (x right, y up, z back). r point, e underside, f fingers, p palm
@@ -34,7 +35,7 @@ export function createItems(ctx) {
       src.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; const m = o.material; if (m.name === 'held') { m.envMapIntensity = 1; if (m.map) m.map.anisotropy = 4; } else if (m.name === 'glass') { m.transparent = true; m.depthWrite = false; m.opacity = .2; o.castShadow = false; } else if (m.name === 'lens') { lens = m; m.emissive = new THREE.Color('#EFF6FF'); m.emissiveIntensity = 0; o.castShadow = false; } });
     },
     get(name) {
-      if (out.has(name)) return out.get(name); let o = null; src?.traverse(n => { if (!o && n.name === name.replace('.R', '')) o = n; }); const g = new THREE.Group(); g.name = name; if (o) { const c = o.clone(true); c.position.set(0, 0, 0); g.add(c); } else if (!/glove/.test(name)) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.016, .018, .4, 10).translate(0, .1, 0), new THREE.MeshStandardMaterial({ color: 0x17191a, roughness: .7 })); m.castShadow = true; g.add(m); }
+      if (out.has(name)) return out.get(name); if (name === 'bell') { const g = makeBell(); g.name = name; g.visible = false; root.add(g); out.set(name, g); return g; } let o = null; src?.traverse(n => { if (!o && n.name === name.replace('.R', '')) o = n; }); const g = new THREE.Group(); g.name = name; if (o) { const c = o.clone(true); c.position.set(0, 0, 0); g.add(c); } else if (!/glove/.test(name)) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.016, .018, .4, 10).translate(0, .1, 0), new THREE.MeshStandardMaterial({ color: 0x17191a, roughness: .7 })); m.castShadow = true; g.add(m); }
       g.visible = false; root.add(g); out.set(name, g); return g;
     },
     hideAll() { for (const g of out.values()) g.visible = false; },

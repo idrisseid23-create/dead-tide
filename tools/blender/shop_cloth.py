@@ -1,0 +1,17 @@
+"""The white tablecloth in Pell's crate, lying damp and creased: a real cloth simulation seen from above. Run: flock /tmp/dt-blender.lock /opt/dt-tools/bpy/bin/python tools/blender/shop_cloth.py <out.png>"""
+import bpy, sys, math, random
+bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; random.seed(9); S.render.engine = 'CYCLES'; S.cycles.samples = 40; S.cycles.use_denoising = False; S.render.resolution_x, S.render.resolution_y = 1200, 900; S.view_settings.view_transform = 'Standard'
+bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, -.012)); bpy.context.object.modifiers.new('c', 'COLLISION'); bpy.context.object.collision.thickness_outer = .006
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=150, y_subdivisions=112, size=1); o = bpy.context.object; o.scale = (2.5, 1.9, 1); bpy.ops.object.transform_apply(scale=True); g = o.vertex_groups.new(name='pin')
+for v in o.data.vertices:
+    v.co.z = .02 + random.random() * .012
+    if abs(v.co.x) > 1.23 or abs(v.co.y) > .93 or random.random() < .0012: g.add([v.index], 1, 'ADD')
+c = o.modifiers.new('cloth', 'CLOTH'); q = c.settings; q.vertex_group_mass = 'pin'; q.shrink_min = -.085; q.bending_stiffness = .35; q.tension_stiffness = 20; q.compression_stiffness = 20; q.mass = .35; q.quality = 6; c.collision_settings.use_self_collision = True; c.collision_settings.self_distance_min = .008; c.point_cache.frame_end = 42
+for f in range(1, 43): S.frame_set(f)
+s = o.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 1
+for p in o.data.polygons: p.use_smooth = True
+m = bpy.data.materials.new('linen'); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N['Principled BSDF']; b.inputs['Roughness'].default_value = .85; b.inputs['Base Color'].default_value = (.56, .57, .53, 1); w = N.new('ShaderNodeTexWave'); w.inputs['Scale'].default_value = 90; w2 = N.new('ShaderNodeTexWave'); w2.bands_direction = 'Y'; w2.inputs['Scale'].default_value = 90; a = N.new('ShaderNodeMath'); u = N.new('ShaderNodeBump'); u.inputs['Strength'].default_value = .08; u.inputs['Distance'].default_value = .002; n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.3; n.inputs['Detail'].default_value = 6; r = N.new('ShaderNodeValToRGB'); r.color_ramp.elements[0].position = .42; r.color_ramp.elements[0].color = (.60, .605, .56, 1); r.color_ramp.elements[1].position = .62; r.color_ramp.elements[1].color = (.40, .43, .41, 1); t = N.new('ShaderNodeTexCoord')
+L.new(t.outputs['Object'], n.inputs['Vector']); L.new(n.outputs['Fac'], r.inputs[0]); L.new(r.outputs[0], b.inputs['Base Color']); L.new(w.outputs['Fac'], a.inputs[0]); L.new(w2.outputs['Fac'], a.inputs[1]); L.new(a.outputs[0], u.inputs['Height']); L.new(u.outputs['Normal'], b.inputs['Normal']); o.data.materials.append(m)
+W = bpy.data.worlds.new('w'); S.world = W; W.use_nodes = True; W.node_tree.nodes['Background'].inputs[0].default_value = (.5, .58, .62, 1); W.node_tree.nodes['Background'].inputs[1].default_value = .42
+l = bpy.data.lights.new('s', 'SUN'); l.energy = 3.1; l.color = (.9, .96, 1); l.angle = .2; lo = bpy.data.objects.new('s', l); lo.rotation_euler = (.5, -1.05, 0); S.collection.objects.link(lo)
+cd = bpy.data.cameras.new('c'); cam = bpy.data.objects.new('c', cd); cd.type = 'ORTHO'; cd.ortho_scale = 2.3; cam.location = (0, 0, 4); S.collection.objects.link(cam); S.camera = cam; S.render.filepath = sys.argv[1]; bpy.ops.render.render(write_still=True)

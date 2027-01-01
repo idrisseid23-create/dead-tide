@@ -17,8 +17,8 @@ export default function create(ctx) {
     cool(p) { if (api.seen(p, 40)) return 0; let k = 0; for (const q of look) { const a = clock - q.t; if (a > 12 || !sees(q.x, q.y, q.z, q.dx, q.dy, q.dz, p, 40)) continue; k = Math.max(k, 1 - a / 12); } return k; },
     event: (n) => api.events.find(x => x.n === n), force(n) { const e = api.event(n); return e ? play(e, true) : false; },
     roll() { // which things may happen tonight
-      const night = S.run.night || 1, had = before(), r = ctx.rng; api.tonight = []; S.run.seedRoll ||= { body35: r.chance(1 / 200) ? r.int(2, 5) : 0, four: r.chance(1 / 50) ? r.pick([1, 2, 4]) : 0 };
-      for (const e of api.events) { if (night < e.from || e.once && S.run.scares.includes(e.n)) continue; if (e.rare) { if (S.run.seedRoll[e.rare] === night) api.tonight.push(e.n); } else if (r.chance(e.chance * (had.has(e.n) ? .5 : 1))) api.tonight.push(e.n); }
+      const night = S.run.night || 1, had = before(), r = ctx.rng; api.tonight = []; S.run.seedRoll ||= { body35: r.chance(1 / 200) ? r.int(2, 4) : 0, four: r.chance(1 / 50) };
+      for (const e of api.events) { if (night < e.from || e.once && S.run.scares.includes(e.n)) continue; if (e.rare) { const q = S.run.seedRoll[e.rare]; if (e.n === 36 ? q : q === night) api.tonight.push(e.n); } else if (r.chance(e.chance * (had.has(e.n) ? .5 : 1))) api.tonight.push(e.n); }
       return api.tonight;
     },
     sweep() { R.stopAll(); heads.hide(); pending = null; busy = 0; for (const e of api.events) e.off?.(); },
@@ -28,10 +28,10 @@ export default function create(ctx) {
     fixed(dt) {
       clock += dt; R.step(dt); if (mode !== S.mode) { if (mode === 'night') { api.sweep(); dread.end(); } mode = S.mode; } if (S.mode !== 'night') return;
       if ((tick += dt) > .5) { tick = 0; const q = look[li++ % N], c = Math.cos(P.pitch); q.x = P.x; q.y = P.y + (P.eye || 1.62); q.z = P.z; q.dx = Math.sin(P.yaw) * c; q.dy = Math.sin(P.pitch); q.dz = -Math.cos(P.yaw) * c; q.t = clock; }
-      dread.fixed(dt); for (let i = 0; i < api.events.length; i++) { const e = api.events[i]; if (e.live && !played.has(e.n) && (e.armed || api.tonight.includes(e.n))) e.live(dt); }
+      dread.fixed(dt); api.events.tick?.(); for (let i = 0; i < api.events.length; i++) { const e = api.events[i]; if (e.live && !played.has(e.n) && (e.armed || api.tonight.includes(e.n))) e.live(dt); }
       if (blocked > 0) blocked -= dt; if (busy && (busyT -= dt) < 0) busy = 0; next -= dt;
       if (pending) { if (!calm()) { note(0, null, 'rush'); pending = null; } else if (next <= 0) { const p = pending; pending = null; next = 50 - LEAD + ctx.rng() * 40; p(); } return; }
-      if (next > 0) return; if (!quiet()) { next = 3; return; } next = LEAD; pending = ctx.rng.chance(.25) ? () => note(0, null, 'lead') : choose; lead();
+      if (next > 0) return; if (!quiet()) { next = 3; return; } next = LEAD; pending = decide; lead();
     },
     update(dt) { heads.update(dt); for (let i = 0; i < api.events.length; i++) api.events[i].draw?.(dt); dread.update?.(dt); },
   };
@@ -41,7 +41,7 @@ export default function create(ctx) {
   // no one is in a hurry: nothing climbs, nothing holds him, no water in the house, nobody drowning on the rocks
   const calm = () => blocked <= 0 && S.clock.running && !S.flood?.on && P.caught <= 0 && !P.dragged && P.hp > 0 && (ctx.sys.enemies?.quietFor ?? 99) > 15 && !S.ships.some(s => !s.gone && s.phase === 'lost'), quiet = () => calm() && !busy && !ctx.sys.voice?.busy;
   const before = () => { const s = new Set(); for (const r of S.perm.scareRuns || []) if (Array.isArray(r)) r.forEach(n => s.add(n)); else if (r.id !== S.run.scareId) r.list.forEach(n => s.add(n)); return s; };
-  function remember(n) { S.run.scares.push(n); S.run.scareId ||= S.perm.scareN = (S.perm.scareN || 0) + 1; const a = S.perm.scareRuns = (S.perm.scareRuns || []).filter(r => r && !Array.isArray(r)); let r = a.find(x => x.id === S.run.scareId); if (!r) { a.push(r = { id: S.run.scareId, list: [] }); while (a.length > 4) a.shift(); } if (!r.list.includes(n)) r.list.push(n); ctx.save?.savePerm?.(); }
+  function remember(n) { if (!S.run.scares.includes(n)) S.run.scares.push(n); S.run.scareId ||= S.perm.scareN = (S.perm.scareN || 0) + 1; const a = S.perm.scareRuns = (S.perm.scareRuns || []).filter(r => r && !Array.isArray(r)); let r = a.find(x => x.id === S.run.scareId); if (!r) { a.push(r = { id: S.run.scareId, list: [] }); while (a.length > 4) a.shift(); } if (!r.list.includes(n)) r.list.push(n); ctx.save?.savePerm?.(); }
   function note(n, pos, k) { const o = { t: +S.clock.h.toFixed(3), s: +clock.toFixed(2), night: S.run.night, n, face: +P.yaw.toFixed(2), room: P.room }; if (k) o.k = k; if (pos) { o.pos = [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)]; o.cool = +api.cool(pos).toFixed(2); } api.log.push(o); if (api.log.length > 400) api.log.shift(); return o; }
   // may it start here and now? An event that is put somewhere (at) is never put in front of his eyes, unless it says so (open)
   const ready = (e) => { if (e.can && !e.can()) return false; if (!e.at || e.open) return true; const p = e.at(); return !!p && !api.seen(p, 14); };
@@ -50,16 +50,19 @@ export default function create(ctx) {
     played.add(e.n); if (e.big) bigDone = true; remember(e.n); bus.emit('scare:small', { n: e.n }); if (!e.run) return true; if (!e.bg) { busy = e.n; busyT = e.max || 40; }
     R.run((function* () { try { yield* e.run(forced); } finally { if (busy === e.n) busy = 0; o.end = +clock.toFixed(2); } })(), 'scare ' + e.n); return true;
   }
-  api.play = play;
+  const decide = () => { if (ctx.rng.chance(.25)) { note(0, null, 'lead'); return 'lead'; } return choose(); };   // a quarter of the time the lead-up was all
+  Object.assign(api, { play, decide, pick: choose });
   function choose() { // the best thing for this moment. Nothing that fits: one touch of the other kind
     let best = null, bs = -1; for (const n of api.tonight) { const e = api.event(n); if (!e || e.live || played.has(n) || e.big && bigDone || !ready(e)) continue; const p = e.at?.(), s = (.5 + ctx.rng()) * (p ? .4 + 1.6 * api.cool(p) : .6); if (s > bs) { bs = s; best = e; } }
-    if (best) return play(best); const t = dread.touch(); note(-1, t?.pos || null, t?.k || 'still');
+    if (best) { play(best); return best.n; } const t = dread.touch(); note(-1, t?.pos || null, t?.k || 'still'); return -1;
   }
   // Something nearly happens. One sound goes away, or the cat looks up, or the lamp forgets itself
   function lead() {
     let k = ctx.rng.int(0, 3); if (k === 3 && !ctx.sys.tower?.dim) k = 0; if (k === 1 && !ctx.sys.wick?.stare && !ctx.sys.wick?.pos) k = 2; api.lastLead = k; bus.emit('scare:lead', { k });
     if (k === 0) ctx.sys.audio?.hush?.(LEAD + 1.5); else if (k === 1) bus.emit('wick:stare', { s: 9 }); else if (k === 2) { const up = P.room !== 'outside', a = ctx.rng() * 6.28; ctx.sys.audio?.play?.(ctx.rng.pick(up ? ['creak', 'drip', 'tick'] : ['drip', 'creak']), { pos: new V(P.x + Math.sin(a) * 2.6, P.y + (up ? 3.4 : 1), P.z + Math.cos(a) * 2.6), gain: .5 }); } else ctx.sys.tower.dim(.55, 1.4);
   }
+  // the story itself makes the fourth knock when the run was born for it (night1.js knocks)
+  bus.on('scare', (d) => { if (d?.n !== 36 || played.has(36)) return; const p = ctx.sys.tower?.anchor?.('trapdoor', place); note(36, p || null).story = true; played.add(36); remember(36); });
   bus.on('player:hurt', () => { blocked = Math.max(blocked, 20); }); bus.on('enemy:spawn', ({ e } = {}) => { if (e?.type !== 'hermit') blocked = Math.max(blocked, 10); });
   return api;
 }

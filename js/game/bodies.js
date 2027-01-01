@@ -83,7 +83,7 @@ export default function create(ctx) {
       if (b.kind === 'grabber' && !b.quiet && done === 3) grab(b);          // the third time you reach for him, he reaches first
       return r;
     },
-    tag(b) { if (!b.rolled || b.tagged) return; if (b.kind === 'grabber' && !b.quiet) return grab(b); if (b.kind === 'hermit') return hermit(b, true); b.tagged = true; ctx.sys.audio?.play?.('pen'); note(ctx, api.line(b.who)); bus.emit('body:tag', { body: b }); },
+    tag(b) { if (!b.rolled || b.tagged) return; if (b.kind === 'grabber' && !b.quiet) return grab(b); if (b.kind === 'hermit') return hermit(b, true); b.tagged = true; ctx.sys.audio?.play?.('pen'); note(ctx, 'A blank tag. It wants a name.'); bus.emit('body:tag', { body: b }); },
     drag(b) {
       if (api.dragged || P.carry || b.held) return; if (b.kind === 'grabber' && !b.quiet) return grab(b); if (b.kind === 'hermit') return hermit(b, true);
       b.phase = 'drag'; setCarry(ctx, 'body'); grooveX = b.x; grooveZ = b.z; view?.pose(b); bus.emit('body:drag', { body: b });

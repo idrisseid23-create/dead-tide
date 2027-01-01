@@ -7,13 +7,14 @@
 // It works by answering three.js's own question "is this in view?" for each mesh (Mesh.intersectsFrustum). Geometry is put
 // back after every picture, so nobody else ever sees a cheap version.
 // makeThin(ctx) -> { begin(camera), end(), scan(), wrap(light, kind), idle() -> Promise, stats(), on }
+//   mesh.userData.shadowOnly = true  never in the picture (so are materials that write neither colour nor depth).
 //   mesh.userData.thin = false  leaves a mesh alone.   mesh.userData.castThin = true  only its shadows get cheaper.
 import * as THREE from 'three';
 import { fogBetween } from './render-fog.js';
 const E = Symbol('thin'), G = Symbol('levels'), ERR = [.006, .02, .06, .18, .5], MIN = 260;
-// tol: error allowed per metre of distance (a pixel is about .0014 at 1080p). tiny: size per metre under which a thing is not drawn.
-const LOOK = { low: { tol: .0042, tiny: .0024, reach: 17 }, medium: { tol: .0021, tiny: .0013, reach: 22 }, high: { tol: .0011, tiny: .0007, reach: 28 } };
-const OWN = /^(sea|sea_strip|sand|grass|flood|sky|glow|rain|liner|tower shadow)/;
+// tol: error allowed per metre of distance (a pixel is about .0014 at 1080p). man: error people may always have. tiny: size per metre under which a thing is not drawn.
+const LOOK = { low: { tol: .0042, tiny: .0024, reach: 17, man: .004 }, medium: { tol: .0021, tiny: .0013, reach: 22, man: 0 }, high: { tol: .0011, tiny: .0007, reach: 28, man: 0 } };
+const OWN = /^(sea|sea_strip|sand|grass|flood|sky|glow|rain|liner)/;
 
 export function makeThin(ctx) {
   const eye = new THREE.Vector3(), sph = new THREE.Sphere(), v = new THREE.Vector3(), used = [], jobs = []; let nUsed = 0, L = LOOK.medium, fogCut = 1e9, worker = null, waiting = new Map(), seq = 0, count = 0, tick = 0, noWorker = false, meshes = 0;
@@ -33,8 +34,9 @@ export function makeThin(ctx) {
   const pick = (q, err) => { let best = q.g; if (q.levels) for (let i = 0; i < q.levels.length && q.errs[i] <= err; i++) if (q.levels[i]) best = q.levels[i]; return best; };
 
   // ---- who takes part
+  const ghost = (t) => t.colorWrite === false && t.depthWrite === false; // there only to throw a shadow
   const gate = function (f) { return f.cast ? f.intersectsObject(this) : see(this, f); };
-  const wide = function (f) { return f.cast ? f.intersectsObject(this) : true; }; // meshes that asked never to be culled: only their shadows are
+  const wide = function (f) { return f.cast ? f.intersectsObject(this) : !ghost(this.material); }; // meshes that asked never to be culled: only their shadows are
   function visit(m) {
     if (!m.isMesh || m.isInstancedMesh || m.isBatchedMesh) return; let e = m[E]; const g = m.geometry; if (e) { if (e.g !== g && !e.off) { e.g = g; enlist(m, e); } return; }
     const t = Array.isArray(m.material) ? m.material[0] : m.material; if (!t) return; if (!m.frustumCulled && !m.isSkinnedMesh) return; if (OWN.test(m.name) || m.userData.thin === false || Object.hasOwn(m, 'intersectsFrustum')) { m[E] = { off: true }; return; }
@@ -52,9 +54,9 @@ export function makeThin(ctx) {
 
   // ---- the picture
   function see(m, f) {
-    const e = m[E]; if (!api.on) return f.intersectsObject(m); place(m, e); const s = size(m, e); if (!f.intersectsSphere(s)) return false; const box = !m.isSkinnedMesh; if (box && !f.intersectsBox(e.box)) return false;
+    const e = m[E]; if (m.userData.shadowOnly || ghost(m.material)) return false; if (!api.on) return f.intersectsObject(m); place(m, e); const s = size(m, e); if (!f.intersectsSphere(s)) return false; const box = !m.isSkinnedMesh; if (box && !f.intersectsBox(e.box)) return false;
     const d = box ? e.box.distanceToPoint(eye) : Math.max(0, s.center.distanceTo(eye) - s.radius); if (!e.shine) { if (s.radius < d * L.tiny) { api.hidden++; return false; } if (d > fogCut && fogBetween(eye.y, s.center.y, d) < .0015) { api.hidden++; return false; } }
-    if (!e.castOnly && e.q.levels?.length) { const g = pick(e.q, d * L.tol * (m.isSkinnedMesh ? .55 : 1)); if (g !== e.g) api.cheap++; swap(m, e, g); } return true;
+    if (!e.castOnly && e.q.levels?.length) { const g = pick(e.q, m.isSkinnedMesh ? Math.max(L.man, d * L.tol * .55) : d * L.tol); if (g !== e.g) api.cheap++; swap(m, e, g); } return true;
   }
   // ---- shadow maps
   class CastFrustum extends THREE.Frustum {
@@ -62,7 +64,7 @@ export function makeThin(ctx) {
     intersectsObject(m) {
       const e = m[E]; if (!api.on || !e || e.off) return super.intersectsObject(m); const kind = this.kind, sea = kind === 'beam' && ctx.sys.lights.beamInfo.mode === 'sea'; if (sea && e.tower) return false;
       place(m, e); const s = size(m, e); if (!this.intersectsSphere(s)) return false; const box = !m.isSkinnedMesh; if (box && !this.intersectsBox(e.box)) return false; let err = .05;
-      if (kind === 'flash') { v.setFromMatrixPosition(this.light.matrixWorld); const d = box ? e.box.distanceToPoint(v) : Math.max(0, v.distanceTo(s.center) - s.radius); if (d > L.reach || s.radius < d * .012) return false; err = .003 + d * .0035; }
+      if (kind === 'flash') { v.setFromMatrixPosition(this.light.matrixWorld); const d = box ? e.box.distanceToPoint(v) : Math.max(0, v.distanceTo(s.center) - s.radius); if (d > L.reach || s.radius < d * .012) return false; err = m.isSkinnedMesh && !e.fix ? .008 + d * .005 : .003 + d * .0035; }
       else if (kind === 'moon') { if (s.radius < .14) return false; err = .07; } else { if (s.radius < .05) return false; err = sea ? .035 : .02; }
       if (e.q.levels?.length) swap(m, e, pick(e.q, e.castOnly ? Math.max(.07, err) : err)); return true;
     }

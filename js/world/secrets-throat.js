@@ -20,7 +20,7 @@ export default function create(h) {
     async init() {
       solids(); const places = ctx.sys.places; places?.put?.('boots', pos(17.8, .55, floor(17.8) + .15)); places?.put?.('throat.mirror', pos(18.4, -.95, floor(18.4) + .55)); places?.put?.('throat.end', pos(18.4, 0, floor(18.4) + .5));
       const top = [-9.2, groundHeight(-9.2, -39.3), -39.3], foot = [-12, -.58, -39.3], pts = [foot, [-11.62, -.3, -39.3], [-9.95, 7.25, -39.3], top]; api.ladder = { top, foot };
-      h.add({ id: 'throat.down', pos: h.fix(-9.75, 7.6, -39.3), radius: 2, label: 'Climb down', hold: .4, when: () => P.y > 5 && !h.climbing && !P.carry, use() { h.climb({ pts: pts.slice().reverse(), s: 5, sound: 'climb', yaw: 1.57, done() { if (S.tide.level > -.9) h.note('the sea is at the foot of the ladder'); } }); } });
+      h.add({ id: 'throat.down', pos: h.fix(-10.05, 8.05, -39.3), radius: 2, label: 'Climb down', hold: .4, when: () => P.y > 5 && !h.climbing && !P.carry, use() { h.climb({ pts: pts.slice().reverse(), s: 5, sound: 'climb', yaw: 1.57, done() { if (S.tide.level > -.9) h.note('the sea is at the foot of the ladder'); } }); } });
       h.add({ id: 'throat.up', pos: h.fix(-11.5, .7, -39.3), radius: 2, label: 'Climb up', hold: .2, when: () => P.y < 3 && !h.climbing, use() { h.climb({ pts, s: 5, sound: 'climb', yaw: 1.57 }); } });
       // the end of it: the well
       const exit = [.55, 2.72, .3], well = [[WELL[0] + DX * .3, -.9, WELL[1] + DZ * .3], [WELL[0], .2, WELL[1]], [WELL[0], 3.1, WELL[1]], [WELL[0] + .9, 3.25, WELL[1] - .3], exit];

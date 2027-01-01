@@ -1,7 +1,7 @@
 // Ships, real and not. Owns state.ships. Also the three buoys and the fog horn's lever (its echo is the surest check).
 //
 // API: spawn({ id, name, fake, tells }) -> ship. With no id it takes the next one planned for tonight.   plan(night) -> SHIP_PLAN row
-//      list() -> names on June's list tonight    onList(name)    ask(ship) -> 'yes' | 'no' | 'unsure' (June, one question a night)
+//      list() -> names on June's list tonight (juneList() for the book)    onList(name)    ask(ship) -> 'yes' | 'no' | 'unsure' (June, one question a night)
 //      horn(from) pull the fog horn -> how many echoes will come back    marks [[x,z] x3]    target() the mark to light now, or null
 //      checks(ship) -> { name, lights, echo, talk } true = it passes
 // Ship: { id, name, fake, tells[], model, len, x,y,z,yaw,roll,pitch, v, phase, mark 0..3, hold 0..10, dark 0..20, lost, lit 0..1, markLit 0..1, gone, fade 1..0 }
@@ -37,7 +37,7 @@ export default function create(ctx) {
       };
       s.yaw = Math.atan2(ROAD.marks[0][0] - s.x, -(ROAD.marks[0][1] - s.z)); S.ships.push(s); view?.add(s); bus.emit('ship:spawn', { ship: s }); return s;
     },
-    list: () => (ON_LIST[S.run.night] || []).map(id => byId(id).name), onList: (name) => api.list().includes(name),
+    list: () => (ON_LIST[S.run.night] || []).map(id => byId(id).name), juneList: () => api.list(), onList: (name) => api.list().includes(name),
     checks: (s) => ({ name: !s.tells.includes('name'), lights: !s.tells.includes('lights'), echo: !s.tells.includes('echo'), talk: !s.tells.includes('talk') }),
     ask(s) { if (asked) return null; asked = true; const r = !api.onList(s.name) ? 'no' : s.fake ? 'unsure' : 'yes'; ctx.sys.voice?.say?.('june.ship.' + r); return r; },
     target() { for (const s of S.ships) if ((s.phase === 'near' || s.phase === 'lost' || s.phase === 'drift') && s.mark < 3) return ROAD.marks[s.mark]; return null; },

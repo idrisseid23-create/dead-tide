@@ -69,6 +69,7 @@ export default function create(ctx) {
     if (!low) { const hi = q.name === 'high'; fine = createFineRef(ctx, F, U, sw, hi ? 1024 : 640, 5.12); U.uFineOn.value = 1; U.uFine.value = fine.texture; }
     if (!mats.length) mats.push(makeMat(ctx, U, sw, low)); const cell = low ? .06 : q.name === 'high' ? .022 : .03, N = low ? 44 : q.name === 'high' ? 96 : 72, lv = low ? 5 : 6; near = new THREE.Mesh(makeRings(cell, N, lv, 0, 2), mats[0]); near2 = new THREE.Mesh(makeRings(cell, N, lv, 2), mats[0]); far ||= new THREE.Mesh(makeRings(.44, 44, 2), mats[0]);
     for (const m of [near, near2, far]) { m.frustumCulled = m === near2; m.receiveShadow = true; m.castShadow = false; m.name = 'sand'; m.matrixAutoUpdate = false; ctx.scene.add(m); }
+    const all = new THREE.Sphere(new THREE.Vector3(41.5, 1, 11.3), 30); far.frustumCulled = true; far.intersectsFrustum = (f) => f.intersectsSphere(all);
     near2.intersectsFrustum = () => showArc(near2.geometry, viewArc(ctx.camera), .36);      // the ring's middle is up to .7 m from the eye
   }
   let createFineRef, makeMat, makeRings;

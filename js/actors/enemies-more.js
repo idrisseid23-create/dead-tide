@@ -11,7 +11,7 @@ export const grabber = {
   step(e, dt, api, ctx) {
     const P = ctx.state.player, B = ctx.sys.bodies, b = B?.byId?.(e.o.body); if (!b || b.quiet || b.held <= 0 || P.caught > 0) { api.remove(e); return; } const d = Math.hypot(P.x - b.x, P.z - b.z); if (d > 2.6) { b.held = 0; api.remove(e); return; }
     if (api.burn(e, dt, 1.5, .3)) { b.beam = 9; B.strike(b); api.remove(e); return; } b.held = Math.max(b.held, .2); const wet = coast(P.x, P.z) < -1; let nx = coast(P.x - .5, P.z) - coast(P.x + .5, P.z), nz = coast(P.x, P.z - .5) - coast(P.x, P.z + .5); const q = Math.hypot(nx, nz) || 1; nx /= q; nz /= q;
-    ctx.sys.player?.push?.(nx * .8 * dt * 6, nz * .8 * dt * 6); b.x += nx * .8 * dt; b.z += nz * .8 * dt; b.y = Math.max(groundHeight(b.x, b.z), -1); e.x = b.x; e.y = b.y; e.z = b.z; e.tick += dt; if (e.tick > .5) { e.tick -= .5; api.grabPlayer(e, 2.5); if (wet) P.wet = 1; } if (e.sound <= 0) { e.sound = 1.1; api.sound(e, 'drag_sand', { gain: .6 }); } e.sound -= dt;
+    ctx.sys.player?.push?.(nx * .8 * dt * 6, nz * .8 * dt * 6); b.x += nx * .8 * dt; b.z += nz * .8 * dt; b.y = Math.max(groundHeight(b.x, b.z), -1); e.x = b.x; e.y = b.y; e.z = b.z; e.tick += dt; if (e.tick > .5) { e.tick -= .5; api.grabPlayer(e, 2.5, true); if (wet) P.wet = 1; } if (e.sound <= 0) { e.sound = 1.1; api.sound(e, 'drag_sand', { gain: .6 }); } e.sound -= dt;
   },
   hit(e, dmg, api, ctx) { const b = ctx.sys.bodies?.byId?.(e.o.body); if (b) ctx.sys.bodies.strike(b); e.hp -= dmg; api.remove(e); },
 };
@@ -28,7 +28,7 @@ export const hermit = {
     switch (e.state) {
       case 'pretend': if (d < 2.2 && e.t > 1) api.go(e, 'rise'); break;
       case 'rise': if (e.t > 1.3) api.go(e, 'circle'); break;
-      case 'circle': { const a = Math.atan2(e.x - P.x, -(e.z - P.z)) + e.side * 3.2 / Math.max(2.4, d) * dt, r = d + (Math.max(1.6, 4.2 - e.t * .7) - d) * dt * 1.5, x = P.x + Math.sin(a) * r, z = P.z - Math.cos(a) * r; if (P.room !== 'outside' && Math.hypot(x, z) < 5.3 || d > 22 || P.caught > 0) { api.go(e, 'stand'); break; } const salt = ctx.sys.money?.trapAt?.(x, e.y, z, 1.4); if (salt?.kind === 'salt') { e.side *= -1; break; } e.x = x; e.z = z; e.y = Math.max(groundHeight(x, z), -.4); e.yaw = Math.atan2(P.x - x, -(P.z - z)) + 1.4 * e.side; if (d < 2 && e.t > 2.5) { api.wind(e, 'knuckles', { gain: 1.1 }); api.go(e, 'strike'); } break; }
+      case 'circle': { const a = Math.atan2(e.x - P.x, -(e.z - P.z)) + e.side * 3.2 / Math.max(2.4, d) * dt, r = d + (Math.max(1.6, 4.2 - e.t * .7) - d) * dt * 1.5, q = P.x + Math.sin(a) * r - e.x, w = P.z - Math.cos(a) * r - e.z, far = Math.max(1, Math.hypot(q, w) / (3.2 * dt)), x = e.x + q / far, z = e.z + w / far; /* 3.2 m/s and no more, in or round */ if (P.room !== 'outside' && Math.hypot(x, z) < 5.3 || d > 22 || P.caught > 0) { api.go(e, 'stand'); break; } const salt = ctx.sys.money?.trapAt?.(x, e.y, z, 1.4); if (salt?.kind === 'salt') { e.side *= -1; break; } e.x = x; e.z = z; e.y = Math.max(groundHeight(x, z), -.4); e.yaw = Math.atan2(P.x - x, -(P.z - z)) + 1.4 * e.side; if (d < 2 && e.t > 2.5) { api.wind(e, 'knuckles', { gain: 1.1 }); api.go(e, 'strike'); } break; }
       case 'strike': e.yaw = Math.atan2(P.x - e.x, -(P.z - e.z)); if (e.t > .5 && !e.bit) { e.bit = true; if (d < 2.3) api.grabPlayer(e, 20); } if (e.t > 1.1) { e.bit = false; e.side *= -1; api.go(e, 'circle'); } break;
       case 'stand': if (d < 9 && P.room === 'outside') api.go(e, 'circle'); break;                                           // in the dark, trying to wave
       case 'flee': { const a = Math.atan2(e.x, -e.z); api.walk(e, Math.sin(a) * 90, -Math.cos(a) * 90, 3.2, dt); if (coast(e.x, e.z) < .5) { if (e.burnt) return api.remove(e); api.go(e, 'hide'); } break; }   // not burnt: it waits in the wash, and comes in under a sheet at dawn
@@ -66,7 +66,7 @@ export const tangle = {
   pose(e, api, ctx, s) { anim(e, { up: 'tangle_roll', wedge: 'tangle_wedge', reach: 'tangle_reach', free: 'tangle_loosen', over: 'tangle_loosen' }[s ?? e.state]); },
   step(e, dt, api, ctx) {
     const S = ctx.state, P = S.player, d = Math.hypot(P.x - e.x, (P.y - e.y) * 1.2, P.z - e.z); e.sound -= dt; if (e.sound <= 0) { e.sound = 9 + ctx.rng() * 7; ctx.sys.voice?.say?.('tangle.' + ctx.rng.int(1, 3), { pos: api.v.set(e.x, e.y + 1, e.z) }); api.sound(e, 'rope', { gain: .9 }); }
-    const fire = ctx.sys.money?.trapAt?.(e.x, e.y, e.z, 1.5); if (fire?.lit > 0) { e.hp -= 60 * dt; if (e.hp <= 0) return over(e, api, ctx, true); } if (api.burn(e, dt, 9)) return over(e, api, ctx, true);
+    const fire = ctx.sys.money?.trapAt?.(e.x, e.y, e.z, 1.5); if (fire?.lit > 0) { e.hp -= 60 * dt; if (e.hp <= 0) return over(e, api, ctx, true); } if (api.burn(e, dt, 9)) return over(e, api, ctx, true); if (e.state !== 'over') block(e, P, ctx);
     switch (e.state) {
       case 'up': { const top = Y.service, near = d < 2.1 && Math.abs(P.y - e.y) < 2; if (near) { api.go(e, 'wedge'); break; } api.stairs(e, top, 1.6 * .62, dt); if (Math.abs(e.y - top) < .05) { if (e.fused !== true) { e.fused = true; ctx.sys.lamp?.tripFuse?.(); } api.go(e, 'wedge'); } break; }
       case 'wedge': if (d < 2.2 && e.t > 1.4 && ctx.time.now > (e.tired || 0)) { api.wind(e, 'rope', { gain: 1.1 }); api.go(e, 'reach'); } else if (d > 5 && e.t > 9) api.go(e, 'up'); break;
@@ -77,6 +77,9 @@ export const tangle = {
   },
   hit(e, dmg, api, ctx, weapon) { const n = weapon === 'axe' ? dmg * 3 : dmg * .25; e.hp -= n; if (weapon !== 'axe') { api.sound(e, 'rope', { gain: .8 }); return; } e.cut += n; while (e.cut >= 120 && e.men.length) { e.cut -= 120; const who = e.men.shift(); e.freed++; ctx.bus.emit('tangle:free', { who, e, x: e.x, y: e.y, z: e.z }); ctx.sys.voice?.say?.('tangle.free', { pos: api.v.set(e.x, e.y + .6, e.z) }); ctx.sys.bodies?.name?.(who, 'tangle'); } api.go(e, 'free'); if (!e.men.length) over(e, api, ctx, false); },
 };
+// Five men wide on a stair one man wide: you do not get past. Whichever side you are on, you stay on, however fast you run at it.
+const SOLID = 1.15; function block(e, P, ctx) { const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz); if (d > SOLID || Math.abs(P.y - e.y) > 1.9 || P.caught > 0) { if (d > SOLID + .3) e.side = 0; return; } if (!e.side) { e.sx = dx / (d || 1); e.sz = dz / (d || 1); e.side = 1; } const k = (SOLID - d) * 4.5; ctx.sys.player?.push?.(e.sx * k, e.sz * k); ctx.bus.emit('tangle:block', BLOCK); }
+const BLOCK = {};
 function over(e, api, ctx, burnt) { ctx.bus.emit('tangle:over', { burnt, freed: e.freed }); api.go(e, 'over'); }
 
 // THE PASSENGER. Good grey coat, lovely manners. Dry. Let in, he says thank you, walks up, and turns the lamp off one fuse at a time.
@@ -88,7 +91,7 @@ export const passenger = {
     const say = (id) => ctx.sys.voice?.say?.(id, { pos: api.v.set(e.x, e.y + 1.6, e.z) }); if (e.state !== 'away' && e.state !== 'fall' && api.burn(e, dt, 2)) { say('passenger.caught'); return api.go(e, 'fall'); }
     switch (e.state) {
       case 'door': break;                                                                                                      // the night's script talks for him, then calls e.enter() or e.leave()
-      case 'in': { e.inside = true; if ((e.leg || 0) < 2) { if (ctx.state.door.open < .4 && e.z > 3.9) break; if (e.leg ? api.to(e, 1.2, 1.7, 1.6, dt) : api.to(e, .1, 3, 1.6, dt)) e.leg = (e.leg || 0) + 1; break; } if (api.stairs(e, Y.service, 1.6, dt)) { if (api.to(e, 1.5, -.7, 1.2, dt)) api.go(e, 'fuses'); } break; }
+      case 'in': { e.inside = true; if ((e.leg || 0) < 2) { if (ctx.state.door.open < .4 && e.z > 3.9) break; if (e.leg ? api.to(e, 1.2, 1.7, 1.6, dt) : api.to(e, .1, 3, 1.6, dt)) e.leg = (e.leg || 0) + 1; break; } if (e.leg === 2) { if (api.stairs(e, Y.service, 1.6, dt)) e.leg = 3; break; } if (api.to(e, 1.5, -.7, 1.2, dt)) api.go(e, 'fuses'); break; }
       case 'fuses': e.yaw = Math.PI / 2; if (e.t > 6) { e.t = 0; if (e.fuse++ === 0) say('passenger.tired'); else if (e.fuse === 3) say('passenger.fuse'); const left = ctx.sys.lamp?.tripFuse?.() ?? 0; api.sound(e, 'switch'); if (left <= 0) { e.done = true; ctx.bus.emit('passenger:done', {}); api.go(e, 'away'); } } break;
       case 'away': if (e.y > TOP + .05 && e.inside) { api.stairs(e, TOP, 1.6, dt); break; } if (e.inside) { if (api.to(e, 0, 5.6, 1.6, dt)) { e.inside = false; e.t = 0; } break; } out(e, api, 1.6, dt); break;
       case 'fall': e.y -= 0; if (e.t > 2.2) { ctx.sys.particles?.burst?.('burst', api.v.set(e.x, e.y + .7, e.z), { n: 40, speed: 2 }); ctx.sys.places?.wet?.(e.x, e.z, 1); api.remove(e); } break;

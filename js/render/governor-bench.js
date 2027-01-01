@@ -21,7 +21,7 @@ export function createBench(ctx, gov) {
 
   function start({ onDone, seconds = 60 } = {}) {
     if (run) return () => {}; const S = state, L = S.lamp;
-    run = { onDone, each: seconds / SCENES.length, k: -1, t: 0, shown: 0, ready: false, times: SCENES.map(() => []), bodies: [], yaw: 1, keep: { weather: S.weather.name, flash: S.player.flash, level: L.level, yaw: L.beam.yaw, pitch: L.beam.pitch, at: [S.player.x, S.player.y, S.player.z, S.player.yaw], scale: 0, body: true, hour: S.clock.h } };
+    run = { onDone, each: seconds / SCENES.length, k: -1, t: 0, shown: 0, ready: false, times: SCENES.map(() => []), bodies: [], yaw: 1, keep: { weather: S.weather.name, auto: ctx.sys.weather?.isAuto ?? true, flash: S.player.flash, level: L.level, yaw: L.beam.yaw, pitch: L.beam.pitch, at: [S.player.x, S.player.y, S.player.z, S.player.yaw], scale: 0, body: true, hour: S.clock.h } };
     gov.hold(true); gov.give(0); ctx.sys.body?.show?.(false); 
     const me = run, H = ctx.sys.humans, go = () => { me.ready = true; }; run.ready = !H?.load; if (H?.load) Promise.resolve(H.load(SAILORS)).then(go, go); // people have to be loaded before they can be placed
     return () => { if (run === me) finish(true); };
@@ -29,7 +29,7 @@ export function createBench(ctx, gov) {
   function next() {
     run.k++; run.t = 0; for (const h of run.bodies) h.dispose?.(); run.bodies.length = 0; const s = SCENES[run.k]; if (!s) return finish(false);
     ctx.sys.weather?.set?.(s.weather, 0); scenePos(s, 0, p0); scenePos(s, 1, p1); const at = s.at || [p0.x, p0.y - 1.62, p0.z]; ctx.sys.player?.teleport?.(at[0], at[1], at[2], 0);
-    if (s.bodies) { const H = ctx.sys.humans, who = SAILORS.filter(n => H?.has?.(n)); for (let i = 0; i < 10 && who.length; i++) { const x = 32.8 + (i % 4) * .9 + (i % 3) * .3, z = 5.5 + i * .95, h = H.spawn(who[i % who.length], { pos: new THREE.Vector3(x, groundHeight(x, z), z), yaw: i * 1.7, lod: 0, seed: i * 31, skin: 'dead' }); if (!h) continue; h.pose?.(POSES[i % 5]); try { h.settle?.(groundHeight); } catch { /* it then lies where it is */ } run.bodies.push(h); } run.shown = run.bodies.length; }
+    if (s.bodies) { const H = ctx.sys.humans, who = SAILORS.filter(n => H?.has?.(n)); for (let i = 0; i < 10 && who.length; i++) { const x = 32.8 + (i % 4) * .9 + (i % 3) * .3, z = 5.5 + i * .95, h = H.spawn(who[i % who.length], { pos: new THREE.Vector3(x, groundHeight(x, z), z), yaw: i * 1.7, seed: i * 31, skin: 'dead' }); if (!h) continue; h.pose?.(POSES[i % 5]); try { h.settle?.(groundHeight); } catch { /* it then lies where it is */ } run.bodies.push(h); } run.shown = run.bodies.length; }
     ctx.sys.render?.snapExposure?.();
   }
   // Called after every other system, so these values win for this frame.
@@ -42,7 +42,7 @@ export function createBench(ctx, gov) {
   function stats(a) { if (!a.length) return { avg: 0, low1: 0, worst: 0, p95: 0, frames: 0 }; const s = [...a].sort((x, y) => x - y), sum = s.reduce((p, c) => p + c, 0), n1 = Math.max(1, Math.round(s.length * .01)), slow = s.slice(-n1).reduce((p, c) => p + c, 0) / n1; return { avg: 1000 * s.length / sum, low1: 1000 / slow, worst: s[s.length - 1], p95: s[Math.floor(s.length * .95)], frames: s.length }; }
   function finish(stopped) {
     const r = run, S = state, K = r.keep; run = null; for (const h of r.bodies) h.dispose?.(); gov.hold(false);
-    ctx.sys.weather?.set?.(K.weather, 0); S.player.flash = K.flash; S.lamp.level = K.level; S.lamp.beam.yaw = K.yaw; S.lamp.beam.pitch = K.pitch; ctx.sys.player?.teleport?.(...K.at); ctx.sys.body?.show?.(state.mode !== 'title'); ctx.sys.render?.snapExposure?.();
+    ctx.sys.weather?.set?.(K.weather, 0); if (K.auto) ctx.sys.weather?.auto?.(true); /* the night's own weather goes on */ S.player.flash = K.flash; S.lamp.level = K.level; S.lamp.beam.yaw = K.yaw; S.lamp.beam.pitch = K.pitch; ctx.sys.player?.teleport?.(...K.at); ctx.sys.body?.show?.(state.mode !== 'title'); ctx.sys.render?.snapExposure?.();
     if (stopped) return r.onDone?.({ text: 'Stopped.', stopped: true });
     const scenes = SCENES.map((s, i) => ({ name: s.bodies ? `${s.name}, ${r.shown} bodies` : s.name, ...stats(r.times[i]) })), all = stats(r.times.flat()), was = ctx.quality.name, order = ['low', 'medium', 'high'], at = order.indexOf(was), gpuMs = gov.times.gpuMs; let to = at;
     if (all.avg < 50 || scenes.some(s => s.low1 < 28)) to = Math.max(0, at - 1); else if (all.avg > 58 && all.p95 < 18.5 && (gpuMs < 0 ? /rtx|rx \d{4}|apple m/i.test(gov.gpu) : gpuMs < 7.5)) to = Math.min(2, at + 1);

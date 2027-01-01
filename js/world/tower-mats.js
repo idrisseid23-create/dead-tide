@@ -103,7 +103,8 @@ export function makeMats(ctx) {
   macro.anisotropy = 2; const dirt = tx('glass_dirt', false), atlas = tx('tower_atlas', true, { repeat: false }); atlas.anisotropy = 8;
   const U = { uL: { value: arr(8, () => new V()) }, uAvgL: { value: arr(8, () => new V(.02, .02, .02)) }, uDk: { value: arr(8, () => new V()) }, uAvgD: { value: arr(8, () => new V(.2, .2, .2)) }, uStove: { value: new V() }, uSky: { value: new V(.004, .006, .007) },
     uRest: { value: arr(4, () => new THREE.Vector4()) }, uFlood: { value: -99 }, uWet: { value: 0 }, tLit: { value: lit }, tDark: { value: dark }, tMacro: { value: macro }, tUnder: { value: tx('stone_col', true) }, tGlass: { value: dirt },
-    uPanes: { value: new Float32Array(8) }, uRain: { value: 0 }, uBroken: { value: new Float32Array(8) }, uLamp: { value: 0 }, uBeam: { value: new V(0, 0, -1) }, uTime: { value: 0 }, uWin: { value: new Float32Array(8).fill(1) } };
+    uPanes: { value: new Float32Array(8) }, uRain: { value: 0 }, uBroken: { value: new Float32Array(8) }, uLamp: { value: 0 }, uBeam: { value: new V(0, 0, -1) }, uTime: { value: 0 }, uWin: { value: new Float32Array(8).fill(1) },
+    uSoak: { value: 0 }, uVeil: { value: 0 }, uMirK: { value: new THREE.Vector2(-1, -1) }, uMirP: { value: new THREE.Matrix4() }, tMirA: { value: null }, tMirB: { value: null } };   // the last five: tower-glass.js
   const glow = { glow_bulb: new THREE.Color(), glow_coal: new THREE.Color(), glow_radio: new THREE.Color(), glow_night: new THREE.Color(), glow_lamp: new THREE.Color(), glow_window: new THREE.Color() };
 
   function patch(m, kind, extra = {}) { // kind: 'lm' | 'free' | 'out'
@@ -133,17 +134,20 @@ export function makeMats(ctx) {
   const plain = new Set(['plaster', 'stone', 'flag', 'brick', 'tower_dirt', 'iron', 'metalpaint', 'brass', 'wood', 'planks', 'fabric', 'oilcloth', 'towerwall', 'oilskin']);
 
   // ---- glass ----
-  const GLASS_PARS = 'uniform sampler2D tGlass; uniform float uPanes[8], uBroken[8], uRain, uLamp, uTime; uniform vec3 uBeam;';
+  const GLASS_PARS = 'uniform sampler2D tGlass; uniform float uPanes[8], uBroken[8], uRain, uLamp, uTime; uniform vec3 uBeam;', PANE_PARS = '\nuniform sampler2D tMirA, tMirB; uniform float uVeil; uniform vec2 uMirK; uniform mat4 uMirP;';
   // The lit lens seen in the panes: the view ray is bounced and met with the barrel of the lens. Close and bright, it is all you see.
   const MIRRORED = `{ vec3 ro = vWp, rd = normalize(vWp - cameraPosition), wn = normalize((inverse(viewMatrix) * vec4(normal, 0.)).xyz); rd = reflect(rd, wn); float a = dot(rd.xz, rd.xz), b = dot(ro.xz, rd.xz), cc = dot(ro.xz, ro.xz) - .7, d2 = b * b - a * cc;
     if (d2 > 0. && length(cameraPosition.xz) < 2.7) { float th = (-b - sqrt(d2)) / a, y = ro.y + rd.y * th - ${(TOP + 23.5).toFixed(2)}; vec2 q = (ro.xz + rd.xz * th) / .84; if (th > 0. && abs(y) < .93) { float core = d2 / (a * .7), bn = .55 + .45 * sin(y * 88.); vec3 g = vec3(1., .86, .58) * uLamp * (3. * bn * core + 26. * pow(core, 12.) * smoothstep(.5, 0., abs(y)) + 1.) + dtAvg * .2 * bn; outgoingLight += g * (.06 + .5 * fr); diffuseColor.a = clamp(diffuseColor.a + dot(g, vec3(.05)), 0., .98); } } }`;
+  // Bright and close, the glass shows you nothing of the night: only the lamp, and whoever stands in its light (tower-glass.js draws them)
+  const ROOM_BACK = `{ float veil = uVeil * smoothstep(.3, 1.25, distance(cameraPosition, vWp)); vec4 q = uMirP * (viewMatrix * vec4(vWp, 1.)), mr = vec4(0.); vec2 mu = vec2(.5 - .5 * q.x / q.w, .5 + .5 * q.y / q.w); if (float(pk) == uMirK.x) mr = texture2D(tMirA, mu); else if (float(pk) == uMirK.y) mr = texture2D(tMirB, mu);
+    float clean = 1. - .6 * clamp(haze, 0., 1.); outgoingLight = mix(outgoingLight, outgoingLight * .55, veil) + mr.rgb * clean * .62 * uVeil; diffuseColor.a = max(diffuseColor.a, max(veil * .955, mr.a * .93 * uVeil)); }`;
   function glass(kind, name) {
     const m = std({ color: 0x0b1011, roughness: .05, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.name = name; m.forceSinglePass = true;
     // alpha carries the haze; the reflection is added on top of it by raising alpha with the Fresnel term
     const body = name === 'winglass' ? 'vec4 g = texture2D(tGlass, vGuv * vec2(1., 1.)); float haze = .10 + g.r * .5, wipe = 0.; float corner = length(max(abs(vGuv * 2. - 1.) - .55, 0.)); haze += corner * .9;'
       : '\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\n int pk = int(vColor.r * 8. + .5);\n#else\n int pk = 6;\n#endif\n vec4 g = texture2D(tGlass, vGuv * vec2(1., 1.5) + vec2(float(pk) * .37, 0.)); float dirtK = uPanes[pk]; float haze = .015 + g.r * .05 + dirtK * (.18 + g.r * .5 + g.g * .45 + g.b * .2); if (uBroken[pk] > .5) { float h = length((vGuv - vec2(.5, .45)) * vec2(1., 1.7)) + .07 * sin(atan(vGuv.y - .45, vGuv.x - .5) * 9.) + .05 * sin(atan(vGuv.y - .45, vGuv.x - .5) * 23.); if (h < .42) discard; haze += .5 * smoothstep(.5, .42, h); }';
-    return patch(m, kind, { key: name, pars: GLASS_PARS + '\nvarying vec2 vGuv;', surface: body + '\n diffuseColor.rgb = mix(vec3(.012, .015, .015), vec3(.30, .32, .29), clamp(haze * 1.1, 0., 1.)); roughnessFactor = .04 + haze * .5;',
-      end: 'float fr = pow(1. - saturate(abs(dot(normalize(vViewPosition), normal))), 4.); float spec = dot(reflectedLight.directSpecular + reflectedLight.indirectSpecular, vec3(.34)); diffuseColor.a = clamp(haze + .05 + .55 * fr + spec * .6, 0., .97);' + (name === 'paneglass' ? MIRRORED : '') });
+    return patch(m, kind, { key: name, pars: GLASS_PARS + (name === 'paneglass' ? PANE_PARS : '') + '\nvarying vec2 vGuv;', surface: body + '\n diffuseColor.rgb = mix(vec3(.012, .015, .015), vec3(.30, .32, .29), clamp(haze * 1.1, 0., 1.)); roughnessFactor = .04 + haze * .5;',
+      end: 'float fr = pow(1. - saturate(abs(dot(normalize(vViewPosition), normal))), 4.); float spec = dot(reflectedLight.directSpecular + reflectedLight.indirectSpecular, vec3(.34)); diffuseColor.a = clamp(haze + .05 + .55 * fr + spec * .6, 0., .97);' + (name === 'paneglass' ? MIRRORED + ROOM_BACK : '') });
   }
   function withUv(m) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was(s, r); s.vertexShader = s.vertexShader.replace('varying vec3 vWp;', 'varying vec3 vWp; varying vec2 vGuv;').replace('vWp = (modelMatrix', 'vGuv = uv; vWp = (modelMatrix'); }; return m; }
 
@@ -151,7 +155,8 @@ export function makeMats(ctx) {
     const c = { vertexColors: vc };
     if (name.startsWith('paint_')) return patch(std({ ...c, ...set('paint', name), normalScale: new THREE.Vector2(.9, .9) }), kind);
     if (name === 'towerwall' && kind === 'macro') return patch(std({ ...c, ...set('towerwall') }), 'out', { macro: true, key: 'macro', surface: 'vec4 mac = texture2D(tMacro, vLm); vec3 under = texture2D(tUnder, vMapUv * 2.3).rgb; diffuseColor.rgb = mix(diffuseColor.rgb * mac.rgb * 1.12, under * (.45 + .5 * mac.rgb), smoothstep(.35, .75, mac.a) * .85); roughnessFactor *= mix(1., .9, mac.a);' });
-    if (plain.has(name)) { const m = patch(std({ ...c, ...set(name) }), kind); if (name === 'brass') { m.roughness = .85; m.color.set(0xc9b6bb); } /* old bronze, never yellow */ if (name === 'oilskin') { m.metalness = 0; m.side = THREE.DoubleSide; } if (name === 'fabric') { m.metalness = 0; } return m; }
+    if (name === 'fabric') { const m = patch(std({ ...c, ...set(name) }), kind, { key: 'cloth', pars: 'uniform float uSoak;', surface: `{ float w = uSoak * step(${(TOP + 10.8).toFixed(2)}, vWp.y) * step(vWp.y, ${(TOP + 14).toFixed(2)}); diffuseColor.rgb *= 1. - .62 * w; roughnessFactor = mix(roughnessFactor, .24, w * .9); }` }); m.metalness = 0; return m; }   // soaked bunks on Night 3
+    if (plain.has(name)) { const m = patch(std({ ...c, ...set(name) }), kind); if (name === 'brass') { m.roughness = .85; m.color.set(0xc9b6bb); } /* old bronze, never yellow */ if (name === 'oilskin') { m.metalness = 0; m.side = THREE.DoubleSide; } return m; }
     if (name === 'atlas') return patch(std({ ...c, map: atlas, roughness: .72, metalness: 0 }), kind);
     if (name === 'atlas_decal') { const m = patch(std({ ...c, map: atlas, roughness: .85, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), kind); return m; }
     if (name === 'glasswet') return patch(std({ ...c, color: 0xffffff, roughness: .04, metalness: 0 }), kind);

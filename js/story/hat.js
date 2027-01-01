@@ -19,5 +19,5 @@ export function hatOff(ctx, h) {
 }
 export function hold(hat, h, where = 'L') {
   if (!hat) return; h.root.updateWorldMatrix(true, true); if (where === 'knee') { h.root.add(hat); hat.position.set(0, .13 * h.size, -.40 * h.size); hat.rotation.set(-.1, .25, 0); return; }
-  const b = h.bones['hand' + where], p = b.getWorldPosition(hat.position.clone()); h.root.worldToLocal(p); h.root.add(hat); hat.position.set(p.x * .7, p.y - .02, p.z - .1); hat.rotation.set(1.25, where === 'L' ? .4 : -.4, 0); hat.updateWorldMatrix(true, false); b.attach(hat);      // crown outwards, held by the brim against his coat
+  const b = h.bones['hand' + where], p = b.getWorldPosition(hat.position.clone()); h.root.worldToLocal(p); h.root.add(hat); hat.position.set(p.x * .7, p.y - .03, p.z - .13); hat.rotation.set(-1.25, where === 'L' ? .4 : -.4, 0); hat.updateWorldMatrix(true, false); b.attach(hat);      // crown outwards, held by the brim against his coat
 }

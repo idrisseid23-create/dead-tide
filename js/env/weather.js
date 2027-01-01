@@ -6,7 +6,7 @@
 //   fogX,fogZ how far the fog has drifted, metres (on some nights against the wind)
 //   rain hail storm cloud wet moon 0..1, temp C, pressure hPa, waveH metres (written by ocean.js), moon by sky.js
 // API: set(name, seconds), strike(distance, bearing, {tower}), hush(seconds), auto(on), names
-// set() takes over from the hidden schedule for the rest of the night. auto(true) gives it back.
+// set() takes over from the hidden schedule for the rest of the night. auto(true) gives it back, isAuto tells.
 // Extra events: 'lightning' also carries {tower:true} when it hits the lamp room. 'weather:jump' {name}. 'weather:hush' {seconds}.
 export const STATES = { //      wind cloud rain fog fogTop temp press storm hail
   calm: [1.2, .3, 0, .02, 6, 6, 1022, 0, 0], clear: [4, .12, 0, 0, 6, 3.5, 1027, 0, 0], mist: [1.6, .5, 0, .2, 5, 5, 1018, 0, 0], fog: [2.2, .8, 0, 1, 48, 5, 1015, 0, 0],
@@ -70,7 +70,7 @@ export default function create(ctx) {
     if (D < 1100 && s > .7 && ctx.time.now - lastTower > 240 && ctx.rng() < .1) strike(0, b, { tower: true }); else strike(Math.max(90, dist), b);
   }
   return {
-    names: Object.keys(STATES), set(name, seconds = 45) { auto = false; go(name, seconds); }, strike, auto(on) { auto = on; },
+    names: Object.keys(STATES), set(name, seconds = 45) { auto = false; go(name, seconds); }, strike, auto(on) { auto = on; }, get isAuto() { return auto; },
     hush(seconds = 7) { hushT = seconds; ctx.bus.emit('weather:hush', { seconds }); },            // all the wind stops at once: something is near
     init() { this.reset(); },
     reset() {

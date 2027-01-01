@@ -29,6 +29,8 @@ export function* opening(api) {
   // ---- 3:45 the first Climber
   yield 3; const e = S.enemies?.spawn?.('climber', { angle: 1.57, tutorial: true }); yield () => !e || e.state === 'climb' || e.gone; yield 1; yield api.say('june.open.climber'); yield () => !e || e.gone || e.state === 'fall' || e.state === 'down'; yield 2.2; yield api.say('june.open.good'); yield 5;
   // ---- 4:30 the bell
-  S.audio?.hush?.(1.5); yield 1.2; S.sand?.effect?.('bodyprint', { x: PLACES.beach[0], z: PLACES.beach[1] }); for (let i = 0; i < 3; i++) { ctx.bus.emit('bell', { left: 60, first: i === 0, story: true }); yield 2.6; } api.caption('a bell, down on the beach'); yield 1; yield api.say('june.open.bell'); yield 2.5;
+  S.audio?.hush?.(1.5); yield 1.2; S.sand?.effect?.('bodyprint', { x: PLACES.beach[0], z: PLACES.beach[1] }); for (let i = 0; i < 3; i++) { ctx.bus.emit('bell', { left: 60, first: i === 0, story: true }); yield 2.6; } api.caption('a bell, down on the beach'); yield 1; yield api.say('june.open.bell');
+  const B = PLACES.beach, far = () => Math.hypot(P.x - B[0], P.z - B[1]), t9 = ctx.time.now; let ring = t9 + 5, up = 0, said = false, was = ctx.time.now; yield () => { const t = ctx.time.now, d = far(); if (t > ring && d > 14) { ring = t + 6.5; ctx.bus.emit('bell', { left: 60, first: false, story: true }); } up += P.y > TOP + 18 ? t - was : 0; was = t; return d < 5.5 || up > 45 || t > t9 + 110; };      // go and look. Or stay with the lamp
+  if (far() < 7) { api.caption('nobody. Only the shape of somebody, pressed in the sand'); ctx.bus.emit('open:shape', {}); said = true; yield 5.5; } yield said ? .5 : 2;
   state.perm.openingDone = true; ctx.save.savePerm(); api.fade(1, 1.2); yield 1.6; state.run.coat = true; ctx.save.saveRun({ night: 1, h: 0 }); api.start(1);
 }

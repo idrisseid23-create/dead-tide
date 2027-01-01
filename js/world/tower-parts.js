@@ -48,6 +48,8 @@ export function makeParts(ctx, obj, anchorV) {
       b.vx += (-g * b.x - .16 * b.vx + draught * .35 * (Math.sin(t * 1.31 + s) + .6 * Math.sin(t * 3.17 + s * 2))) * dt; b.vz += (-g * b.z - .16 * b.vz + draught * .35 * (Math.sin(t * 1.07 + s * 3) + .6 * Math.sin(t * 2.71 + s))) * dt;
       b.x = clamp(b.x + b.vx * dt, -.7, .7); b.z = clamp(b.z + b.vz * dt, -.7, .7);
     }
+    let wall = 0; for (let i = 0; i < S.enemies.length; i++) { const E = S.enemies[i]; if (!E.gone && !E.inside && E.y > TOP + .8 && E.y < DECK && Math.hypot(E.x, E.z) < 6) wall++; }
+    if (wall) for (const b of bulbs) if (b.room === 'workshop') { b.vx += Math.sin(t * 2.9) * .5 * Math.min(3, wall) * dt; b.vz += Math.cos(t * 2.3) * .42 * Math.min(3, wall) * dt; }      // weight on the wall outside: the bare bulb feels it
     for (const id in open) if (now[id] !== open[id]) { const d = open[id] - now[id], st = dt / (id === 'trapdoor' ? 2.2 : 1.1); now[id] = Math.abs(d) <= st ? open[id] : now[id] + Math.sign(d) * st; pose(id); }
   }
 
@@ -85,8 +87,8 @@ export function makeParts(ctx, obj, anchorV) {
     const m = o('clock_minute'), h = o('clock_hour'); if (!m || !h) return; if (S.player.room === 'watch' && ctx.camera) { m.getWorldPosition(v); v.sub(ctx.camera.position).normalize(); q.copy(ctx.camera.quaternion); const c = ctx.camera.matrixWorld.elements, dot = -(v.x * c[8] + v.y * c[9] + v.z * c[10]); stare = dot > .985 ? stare + dt : 0; if (stare > 5) { stare = 0; skip = Math.min(3, skip + 1); } } else skip = 0;
     const mins = Math.floor((S.clock.h * 60)) - skip; m.rotation.z = -((mins % 60) / 60) * Math.PI * 2; h.rotation.z = -(((mins / 60 + 21) % 12) / 12) * Math.PI * 2;
   }
-  function photosTurn(dt, n) { // one more looks out to sea each night. On the fifth they look at you
-    const c = ctx.camera?.position; for (let i = 0; i < photos.length; i++) { const p = photos[i]; let a = 0; if (n >= 5 && c) { const w = Math.atan2(c.x - p.w.x, c.z - p.w.z) - p.r; a = clamp(Math.atan2(Math.sin(w), Math.cos(w)), -.75, .75); } else if (((i * 7) % 20) < n - 1) a = (i % 10 < 5 ? 1 : -1) * .62; p.a += (a - p.a) * Math.min(1, dt * (n >= 5 ? 1.1 : 3)); p.f.rotation.y = p.r + p.a; }
+  function photosTurn(dt, n) { // one on the first night, one more each night: they look out to sea. On the fifth they look at you. Never the empty frame
+    const c = ctx.camera?.position; for (let i = 0; i < photos.length; i++) { const p = photos[i]; let a = 0; if (n >= 5 && c) { const w = Math.atan2(c.x - p.w.x, c.z - p.w.z) - p.r; a = clamp(Math.atan2(Math.sin(w), Math.cos(w)), -.75, .75); } else if (((i * 7) % 20) < n) a = (i % 10 < 5 ? 1 : -1) * .62; p.a += (a - p.a) * Math.min(1, dt * (n >= 5 ? 1.1 : 3)); p.f.rotation.y = p.r + p.a; }
   }
   function flood(dt) { // loose furniture floats once the water can carry it
     const f = S.flood; for (const q_ of floaters) { const w = f.on ? f.y - q_.p.y : -1, draft = q_.h * .45, up = Math.max(0, w - draft); if (up < .001 && q_.up < .001) continue; q_.up += (Math.min(up, 2.2) - q_.up) * Math.min(1, dt * 2); const k = clamp(q_.up * 4), t = ctx.time.now; q_.f.position.set(q_.p.x + k * .25 * Math.sin(t * .13 + q_.s), q_.p.y + q_.up + k * .02 * Math.sin(t * 1.3 + q_.s), q_.p.z + k * .25 * Math.cos(t * .11 + q_.s * 2)); q_.f.rotation.set(q_.r.x + k * (.5 + .1 * Math.sin(t * .9 + q_.s)), q_.r.y + k * .5 * Math.sin(t * .07 + q_.s), q_.r.z + k * (.3 * Math.sin(q_.s * 9) + .08 * Math.sin(t * 1.1 + q_.s))); }
@@ -95,5 +97,7 @@ export function makeParts(ctx, obj, anchorV) {
     for (const id in open) { open[id] = id === 'front' || id === 'trapdoor' || id === 'balcony' ? 0 : 1; now[id] = open[id]; pose(id); } barOn = false; barT = 0; slotOn = laid = false; slotT = handle = sash = 0; stare = skip = 0; hookY = null; for (const b of bulbs) b.x = b.z = b.vx = b.vz = 0;
     for (const f of floaters) { f.f.position.copy(f.p); f.f.rotation.copy(f.r); f.up = 0; }
   }
-  return { init, fixed, update, reset, openDoor, kick, bulbs, photos, doorNow: (id) => now[id] ?? 0, bar(v_) { barOn = !!v_; if (ctx.flags.nodraw) barT = +barOn; }, slot(v_) { slotOn = !!v_; }, turnHandle(s = 1.6) { handle = s; }, chainLaid(v_ = true) { laid = !!v_; }, openWindows(m = 0) { sash = +m || 0; }, rest, o };
+  // a loose thing set down somewhere else for the night: x, z and turn from where the model has it. Floods and resets start from there
+  function place(n, dx, dz, turn) { const f = floaters.find(q_ => q_.n === n), r = rest.get(n); if (!f || !r) return false; f.p.set(r.p.x + dx, r.p.y, r.p.z + dz); f.r.set(r.r.x, r.r.y + turn, r.r.z); f.up = 0; f.f.position.copy(f.p); f.f.rotation.copy(f.r); return true; }
+  return { init, fixed, update, reset, openDoor, kick, place, bulbs, photos, doorNow: (id) => now[id] ?? 0, bar(v_) { barOn = !!v_; if (ctx.flags.nodraw) barT = +barOn; }, slot(v_) { slotOn = !!v_; }, turnHandle(s = 1.6) { handle = s; }, chainLaid(v_ = true) { laid = !!v_; }, openWindows(m = 0) { sash = +m || 0; }, rest, o };
 }
