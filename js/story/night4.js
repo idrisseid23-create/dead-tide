@@ -22,7 +22,7 @@ export default {
     { h: 6, id: 'chain', *run(api) { const { ctx, state } = api; ctx.sys.tower?.openDoor?.('trapdoor', 1); ctx.sys.tower?.chainLaid?.(true); state.run.flags.cellarOpen = true; const s = inCellar(api), V = ctx.THREE.Vector3, t = new V(1.6, TOP, 1.4); ctx.sys.tower?.anchor?.('trapdoor', t); yield () => state.player.room === 'kitchen' && Math.hypot(state.player.x - t.x, state.player.z - t.z) < 2.6 || state.clock.h > 9; if (state.clock.h > 9) return; api.log('The cellar is open. The chain is undone link by link and laid out on the floor, very neat.'); yield 1; yield s.say('silas.n4.chain'); } },
     { h: 6.2, id: 'silas', *run(api) { yield () => api.state.lamp.on || api.state.clock.h > 9; if (api.state.clock.h > 9) return; yield 3; yield* stairs(api); } },
     { h: 7.1, id: 'list', *run(api) { yield api.say('june.n4.list'); } },
-    { h: 7.33, id: 'push2', *run(api) { api.ctx.sys.enemies?.push?.(2, { bloated: true }); } },
+    { h: 7.33, id: 'push2', *run(api) { const S = api.state, f = S.run.flags; yield () => f.relit && S.clock.h > f.relit + 1.2 || S.clock.h > 8.4; api.ctx.sys.enemies?.push?.(2, { bloated: true }); } },   // never while you are still carrying the first drum
     { h: 7.75, id: 'bell3', *run(api) { api.ctx.sys.ships?.spawn?.({ id: 'hester' }); yield* bell(api, null, null, { line: 'june.sys.bell2' }); } },
     { h: 8.75, id: 'bell4', *run(api) { const b = yield* bell(api, null, null, { opts: { tape: 7 }, line: 'june.sys.bell3' }); if (b?.phase === 'logged') api.state.run.flags.tape7 = true; } },
     { h: 9, id: 'push3', *run(api) { api.ctx.sys.enemies?.push?.(2); } },

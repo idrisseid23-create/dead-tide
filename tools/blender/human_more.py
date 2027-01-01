@@ -101,29 +101,29 @@ def barnacles(P, color=(.20, .195, .17), patches=()):
     v = np.concatenate(V); p = part(P, 'barnacles', 'skin_shell', v, np.concatenate(T), np.concatenate(U), (1, 1, 1), W=np.concatenate(W), lods=(0, 1)); p.mat = 'oilskin'; p.col[:, :3] = np.concatenate(C)
 
 
-def fish(P, spots, color=(.16, .18, .17)):
+def fish(P, spots, color=(.40, .44, .43)):
     """Small fish, each on its own bone in the belly."""
     for i, (c, L, yaw) in enumerate(spots):
-        c = np.asarray(c, float); s = np.linspace(0, 1, 9); R_ = L * np.interp(s, [0, .08, .32, .62, .84, .87, 1], [.02, .09, .16, .10, .025, .03, .11]); ax = np.array([np.sin(yaw), .1, -np.cos(yaw)]); pts = np.array([c + ax * (.5 - x) * L for x in s]); v, t, uv = tube(pts, R_, 8, .1); rel = v - np.repeat(pts, 9, 0); side = norm(np.cross(ax, [0, 1, 0])); v = v - np.outer(rel @ side, side) * np.repeat(np.interp(s, [0, .3, .84, 1], [.4, .45, .5, .92]), 9)[:, None]; col = P.bone(f'fish_{i + 1}', 'spine', P.rig.p['spine'] + [0, 0, -.045]); W = P.one(len(v), col); p = part(P, f'fish{i}', 'oilskin', v, t, uv, color, W=W, lods=(0, 1)); p.ao = False; p.col[:, :3] *= (1 - .55 * smooth(0, L * .1, rel[:, 1]))[:, None]
+        c = np.asarray(c, float); s = np.linspace(0, 1, 9); R_ = L * np.interp(s, [0, .08, .32, .62, .84, .87, 1], [.02, .09, .16, .10, .025, .03, .11]); ax = np.array([np.sin(yaw), .1, -np.cos(yaw)]); pts = np.array([c + ax * (.5 - x) * L for x in s]); v, t, uv = tube(pts, R_, 8, .1); rel = v - np.repeat(pts, 9, 0); side = norm(np.cross(ax, [0, 1, 0])); v = v - np.outer(rel @ side, side) * np.repeat(np.interp(s, [0, .3, .84, 1], [.4, .45, .5, .92]), 9)[:, None]; col = P.bone(f'fish_{i + 1}', 'spine', P.rig.p['spine'] + [0, 0, -.045]); W = P.one(len(v), col); p = part(P, f'fish{i}', 'oilskin', v, t, uv, color, W=W, lods=(0, 1)); p.ao = False; p.col[:, :3] *= (1 - .80 * smooth(0, L * .1, rel[:, 1]))[:, None]
 
 
-def float_hair(P, color, n=240, length=(.26, .50), group=6):
+def float_hair(P, color, n=300, length=(.24, .46), group=6):
     """Hair that hangs in water that is not there. Neighbouring strands read the same slow current, so they drift in locks: back off the face, then up."""
     r, k = P.rig, P.scale; h = scalp_line(P, P.B, .062, .012, -.052); hd = r.p['head']; top = P.B[P.headw > .5][:, 1].max(); cr = np.array([0, top - .07 * k, hd[2] + .02]); on = np.nonzero((P.headw > .5) & (h > .002) & ~P.ear)[0]; cols, dirs = [], []
     for i in range(group): a = i / group * 2 * np.pi + .3; d = norm(np.array([np.sin(a) * .6, .55, .45 - np.cos(a) * .40])); dirs.append(d); cols.append([P.bone(f'hr{i}_{j + 1}', 'head' if j == 0 else f'hr{i}_{j}', cr + d * (.085 + .11 * j) * k) for j in range(3)])
     st = Strips(); dirs = np.array(dirs); m = 13; cur = lambda q, f, sd: np.array([noise3(q[None], f, sd + c)[0] - .5 for c in (0, 7, 13)]) * 2
     for c in range(n):
-        v = P.rng.choice(on); p, nn = P.B[v].copy(), P.N[v]; L = P.rng.uniform(*length) * k; step = L / (m - 1); back = np.array([np.sign(p[0]) * .18, .15, 1.0]); d = norm(back - nn * (back @ nn) + nn * .22); pts = [p - nn * .002]; off = P.rng.normal(0, .05, 3)
+        v = P.rng.choice(on); p, nn = P.B[v].copy(), P.N[v]; L = P.rng.uniform(*length) * k; step = L / (m - 1); back = np.array([np.sign(p[0]) * .55, -.10, .9]); d = norm(back - nn * (back @ nn) + nn * .22); pts = [p - nn * .002]; off = P.rng.normal(0, .05, 3)
         for j in range(m - 1):
-            f = j / (m - 1); q = pts[-1]; flow = norm(np.array([0, .62, .30]) + norm(q - cr) * .34 * (1 - f) + cur(q, 5.5, 21) * (.55 + .75 * f) + cur(q, 13, 51) * .30 * f + off); d = norm(d * (1 - .20 - .22 * f) + flow * (.20 + .22 * f)); q = q + d * step; near, n2, _, dist = P.tree.find_nearest(q); gap = (q - np.array(near)) @ np.array(n2)
+            f = j / (m - 1); q = pts[-1]; flow = norm(np.array([0, .30 - .15 * f, .16]) + norm(q - cr) * .42 * (1 - f) + cur(q, 6.5, 21) * (.7 + 1.9 * f) + cur(q, 12, 51) * 1.1 * f + off); d = norm(d * (1 - .26 - .20 * f) + flow * (.26 + .20 * f)); q = q + d * step; near, n2, _, dist = P.tree.find_nearest(q); gap = (q - np.array(near)) @ np.array(n2)
             if gap < .005 * k: q = np.array(near) + np.array(n2) * .005 * k
             pts.append(q)
-        t = np.linspace(0, 1, m); pts = np.array(pts); nr = norm(norm(pts - cr) + np.array([0, 0, -.25])); st.add(pts, nr, P.rng.uniform(.0040, .0095) * k * np.minimum(1, t * 5 + .25) * (1 - t ** 1.7 * .90), np.array(color) * P.rng.uniform(.6, 1.5), lift=.12, u0=P.rng.uniform(0, 1))
+        t = np.linspace(0, 1, m); pts = np.array(pts); nr = norm(norm(pts - cr) + np.array([0, 0, -.25])); st.add(pts, nr, P.rng.uniform(.0035, .0085) * k * np.minimum(1, t * 5 + .25) * (1 - t ** 1.7 * .90), np.array(color) * P.rng.uniform(.6, 1.5), lift=.12, u0=P.rng.uniform(0, 1))
     def W(V):
         q = V - cr; dist = np.linalg.norm(q, axis=1); w = np.maximum(0, norm(q) @ dirs.T) ** 6 + 1e-6; w /= w.sum(1, keepdims=True); o = np.zeros((len(V), len(BONES) + len(P.extra))); a = smooth(.085 * k, .14 * k, dist); b = smooth(.17 * k, .22 * k, dist); c_ = smooth(.25 * k, .30 * k, dist); o[:, IDX['head']] = 1 - a
         for i in range(group): o[:, cols[i][0]] = w[:, i] * a * (1 - b); o[:, cols[i][1]] = w[:, i] * b * (1 - c_); o[:, cols[i][2]] = w[:, i] * c_
         return o
-    st.part(P, 'hair', (0, 1), W=W)
+    st.part(P, 'hair', (0, 1), W=W, budget=9000)
 
 
 def lose_fingers(P, s='L', which=(4, 5), at=2):
@@ -164,16 +164,17 @@ def fist_button(P, s='L', color=(.767, .462, .0116), r_=.0115):
     V = np.array(V); T = grid_tris(7, 14, True); part(P, 'button', 'oilskin', V, out_from(V, T, c), V[:, :2] / .5, color, bone='hand' + s, lods=(0,))
 
 
-def jackets(P, n=6, color=(.235, .205, .155)):
-    """Six canvas and cork life jackets in a heap beside her, their straps still looped over the arm. One bone on the ground: the code lays it at her elbow."""
+def jackets(P, n=6, color=(.150, .150, .138)):
+    """Six canvas and cork life jackets in a heap beside her, their straps still looped over the arm. One bone on the ground: the code lays it at her side.
+    Each is two panels of three stuffed blocks, split down the front, with a neck hole."""
     b = P.bone('lj1', None, [0, 0, 0]); rng = P.rng
     for i in range(n):
-        nu, nv = 17, 21; y0 = .026 + i * .040; yaw = rng.uniform(-.55, .55) + (np.pi if i % 2 else 0); off = np.array([rng.uniform(-.045, .045), 0, rng.uniform(-.06, .06)]); tilt = rng.uniform(-.12, .12, 2); V = []
+        nu, nv = 17, 19; y0 = .040 + i * .050; yaw = rng.uniform(-.6, .6) + (np.pi if i % 2 else 0); off = np.array([rng.uniform(-.05, .05), 0, rng.uniform(-.06, .06)]); tilt = rng.uniform(-.14, .14, 2); droop = rng.uniform(.3, .6); V = []; C = []
         for sgn in (1, -1):
             for a in range(nu):
                 for c in range(nv):
-                    u, v = a / (nu - 1) * 2 - 1, c / (nv - 1) * 2 - 1; x, z = u * .165 * (1 - .10 * max(0, v)), v * .225; cell = abs(np.sin((u + 1) * np.pi)) ** .5 * abs(np.sin((v + 1) * np.pi * 1.5)) ** .5; rim = (1 - abs(u) ** 8) * (1 - abs(v) ** 8); notch = smooth(.30, .10, abs(u)) * smooth(.45, .75, v); th = (.006 + .017 * cell) * rim * (1 - notch * .95) + .0015; z -= notch * .05; V.append([x, sgn * th + .010 * np.sin(u * 2 + i) * v, z])
-        V = np.array(V); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]]); V[:, 1] += V[:, 0] * tilt[0] + V[:, 2] * tilt[1]; V = V @ R.T + off + [0, y0, 0]; V[:, 1] = np.maximum(V[:, 1], .003); m = nu * nv; g = grid_tris(nu, nv); T = np.concatenate([g, g[:, ::-1] + m]); T = out_from(V, T, V.mean(0)); uv = np.tile(np.stack(np.meshgrid(np.arange(nu) * .04, np.arange(nv) * .045, indexing='ij'), -1).reshape(-1, 2), (2, 1)); p = part(P, f'jacket{i}', 'cloth', V, T, uv, np.array(color) * rng.uniform(.7, 1.25), W=P.one(len(V), b), lods=(0, 1), budget=700); p.ao = False; p.col[:, 3] = np.clip(.35 + .65 * (V[:, 1] - y0 + .02) / .035, .25, 1) if i < n - 1 else 1; p.col[:, :3] *= (.7 + .6 * fbm3(V + i, 16, 3, 5))[:, None]
+                    u, v = a / (nu - 1) * 2 - 1, c / (nv - 1) * 2 - 1; x, z = u * .155, v * .215; pad = abs(np.sin((u + 1) * np.pi)) ** .45 * abs(np.sin((v + 1) * np.pi * 1.5)) ** .45; neck = smooth(.34, .22, np.hypot(u, (v - .35) * 1.3)); split = smooth(.05, .0, abs(u)) * (v < .35); edge = max(abs(u), abs(v)); rim = 1 - smooth(.90, 1., edge); th = (.006 + .030 * pad * rim) * (1 - neck) + .001; x *= 1 - .07 * (1 - abs(np.sin((v + 1) * np.pi * 1.5)) ** .5) * abs(u); V.append([x, sgn * th - droop * .06 * (u * u + v * v * .6), z]); C.append(.30 + .70 * (pad * rim) ** .6 * (1 - neck) * (1 - split * .7))
+        V = np.array(V); R = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]]); V[:, 1] += V[:, 0] * tilt[0] + V[:, 2] * tilt[1]; V = V @ R.T + off + [0, y0, 0]; V[:, 1] = np.maximum(V[:, 1], .003); m = nu * nv; g = grid_tris(nu, nv); keep = np.array([np.hypot(u, (v - .35) * 1.3) > .24 for u in np.linspace(-1, 1, nu) for v in np.linspace(-1, 1, nv)]); g = g[keep[g].any(1)]; T = np.concatenate([g, g[:, ::-1] + m]); nn = np.cross(V[g[:, 1]] - V[g[:, 0]], V[g[:, 2]] - V[g[:, 0]])[:, 1].mean(); T = T if nn > 0 else T[:, ::-1]; uv = np.tile(np.stack(np.meshgrid(np.arange(nu) * .05, np.arange(nv) * .06, indexing='ij'), -1).reshape(-1, 2), (2, 1)); p = part(P, f'jacket{i}', 'cloth', V, T, uv, np.array(color) * rng.uniform(.75, 1.2), W=P.one(len(V), b), lods=(0, 1), budget=900); p.ao = False; p.col[:, 3] = np.array(C) * np.repeat([1, .35], m); p.col[:, :3] *= (.55 + .8 * fbm3(V + i, 14, 3, 5))[:, None]
         t = np.linspace(0, 2 * np.pi, 22); loop = np.stack([.07 * np.cos(t) + off[0] - .08, y0 + .022 + .012 * np.sin(t * 2 + i), .15 * np.sin(t) * (1 - .3 * np.cos(t)) + off[2]], 1); v, tt, uu = tube(loop, .0055, 5, .1, .35); p = part(P, f'jstrap{i}', 'cloth', v, tt, uu, (.10, .095, .08), W=P.one(len(v), b), lods=(0,)); p.ao = False
     a0, a1 = P.rig.p['foreL'], P.rig.p['handL']; ax = norm(a1 - a0); u = norm(np.cross(ax, [0, 0, 1.])); w = np.cross(ax, u); tree = P.solid()
     for i in range(n): c = a0 + (a1 - a0) * (.22 + .09 * i); ring = [];  [ring.append(c + d * ((.2 - h[3]) + .004 if (h := tree.ray_cast(c + d * .2, -d, .2))[0] is not None else .05) + ax * .006 * np.sin(t * 2 + i)) for t in np.linspace(0, 2 * np.pi, 19) for d in [u * np.cos(t) + w * np.sin(t)]]; v, tt, uu = tube(np.array(ring), .0055, 5, .1, .6); part(P, f'loop{i}', 'cloth', v, tt, uu, (.10, .095, .08), lods=(0, 1))

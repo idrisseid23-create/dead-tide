@@ -7,7 +7,7 @@ export function makeParts(ctx, obj, anchorV) {
   const rest = new Map(); // first pose of every mover
   const o = (n) => { const x = obj(n); if (x && !rest.has(n)) rest.set(n, { p: x.position.clone(), r: x.rotation.clone() }); return x; };
   const open = { front: 0, trapdoor: 0, balcony: 0, workshop: 1, radio: 1, bunk: 1, watch: 1, service: 1 }, now = { ...open }, blocks = {}, doors = {};
-  let barOn = false, barT = 0, slotOn = false, slotT = 0, handle = 0, sash = 0, sashT = 0, headPhoto = false, hookY = null, drumA = 0, stare = 0, skip = 0, fault = 0;
+  let barOn = false, barT = 0, slotOn = false, slotT = 0, handle = 0, sash = 0, sashT = 0, headPhoto = false, hookY = null, drumA = 0, stare = 0, skip = 0, fault = 0, laid = false;
   const wins = [], mirrors = [], locks = [], bulbs = [], photos = [], floaters = [], fuses = [], spare = [];
 
   function init() {
@@ -70,7 +70,7 @@ export function makeParts(ctx, obj, anchorV) {
     barT += ((barOn ? 1 : 0) - barT) * Math.min(1, dt * 7); if ((x = o('door_bar'))) { const r = rest.get('door_bar'), b = clamp(barT); x.position.set(r.p.x + (1 - b) * -1.12, r.p.y + (1 - b) * -.52, r.p.z + (1 - b) * -.16 + Math.sin(b * Math.PI) * -.16); x.rotation.set(-.12 * (1 - b), .28 * (1 - b), 1.48 * (1 - b)); }
     slotT += ((slotOn ? 1 : 0) - slotT) * Math.min(1, dt * 12); if ((x = o('door_slot'))) x.position.x = rest.get('door_slot').p.x + .235 * slotT;
     if ((x = o('door_ring'))) { if (handle > 0) handle -= dt; x.rotation.z = handle > 0 ? .9 * Math.sin(Math.min(1, handle / .8) * Math.PI / 2) * (.9 + .1 * Math.sin(t * 9)) : x.rotation.z * (1 - k); }
-    const chained = now.trapdoor < .01; for (let i = 0; i < locks.length; i++) locks[i].visible = chained && !S.run.flags.cellarOpen;
+    const chained = now.trapdoor < .01; for (let i = 0; i < locks.length; i++) { const r = rest.get(i ? 'padlock' : 'trapdoor_chain').p; locks[i].visible = laid || chained && !S.run.flags.cellarOpen; locks[i].position.set(r.x + (laid ? i ? .55 : .1 : 0), r.y - (laid ? .012 : 0), r.z + (laid ? .82 : 0)); } // laid: someone has put chain and padlock down beside the hatch
     sashT += (sash - sashT) * k; if (Math.abs(sashT - sash) > .0005 || sashT > .0005) for (let i = 0; i < wins.length; i++) wins[i].g.position.y = wins[i].y + sashT;
     if ((x = o('blanket_rope'))) x.visible = n === 4; if ((x = o('coat_keeper'))) x.visible = !P.coat; if (P.room === 'radio' && (x = o('radio_needle'))) { const r = rest.get('radio_needle').p, s = .12 * Math.sin(t * .11) + .004 * Math.sin(t * 2.3), ry = x.rotation.y; x.position.set(r.x + Math.cos(ry) * s, r.y, r.z - Math.sin(ry) * s); }
     for (let i = 0; i < mirrors.length; i++) { const m = mirrors[i]; m.g.visible = !!S.run.mirrors?.[m.id]; if (beam.shaft === m.id) m.g.rotation.y = -yaw; }
@@ -92,8 +92,8 @@ export function makeParts(ctx, obj, anchorV) {
     const f = S.flood; for (const q_ of floaters) { const w = f.on ? f.y - q_.p.y : -1, draft = q_.h * .45, up = Math.max(0, w - draft); if (up < .001 && q_.up < .001) continue; q_.up += (Math.min(up, 2.2) - q_.up) * Math.min(1, dt * 2); const k = clamp(q_.up * 4), t = ctx.time.now; q_.f.position.set(q_.p.x + k * .25 * Math.sin(t * .13 + q_.s), q_.p.y + q_.up + k * .02 * Math.sin(t * 1.3 + q_.s), q_.p.z + k * .25 * Math.cos(t * .11 + q_.s * 2)); q_.f.rotation.set(q_.r.x + k * (.5 + .1 * Math.sin(t * .9 + q_.s)), q_.r.y + k * .5 * Math.sin(t * .07 + q_.s), q_.r.z + k * (.3 * Math.sin(q_.s * 9) + .08 * Math.sin(t * 1.1 + q_.s))); }
   }
   function reset() {
-    for (const id in open) { open[id] = id === 'front' || id === 'trapdoor' || id === 'balcony' ? 0 : 1; now[id] = open[id]; pose(id); } barOn = false; barT = 0; slotOn = false; slotT = handle = sash = 0; stare = skip = 0; hookY = null; for (const b of bulbs) b.x = b.z = b.vx = b.vz = 0;
+    for (const id in open) { open[id] = id === 'front' || id === 'trapdoor' || id === 'balcony' ? 0 : 1; now[id] = open[id]; pose(id); } barOn = false; barT = 0; slotOn = laid = false; slotT = handle = sash = 0; stare = skip = 0; hookY = null; for (const b of bulbs) b.x = b.z = b.vx = b.vz = 0;
     for (const f of floaters) { f.f.position.copy(f.p); f.f.rotation.copy(f.r); f.up = 0; }
   }
-  return { init, fixed, update, reset, openDoor, kick, bulbs, photos, doorNow: (id) => now[id] ?? 0, bar(v_) { barOn = !!v_; if (ctx.flags.nodraw) barT = +barOn; }, slot(v_) { slotOn = !!v_; }, turnHandle(s = 1.6) { handle = s; }, openWindows(m = 0) { sash = +m || 0; }, rest, o };
+  return { init, fixed, update, reset, openDoor, kick, bulbs, photos, doorNow: (id) => now[id] ?? 0, bar(v_) { barOn = !!v_; if (ctx.flags.nodraw) barT = +barOn; }, slot(v_) { slotOn = !!v_; }, turnHandle(s = 1.6) { handle = s; }, chainLaid(v_ = true) { laid = !!v_; }, openWindows(m = 0) { sash = +m || 0; }, rest, o };
 }

@@ -15,6 +15,8 @@ import { makeBeam } from './lamp-beam.js';
 import { makeJobs } from './lamp-jobs.js';
 import { makeProps } from './lamp-props.js';
 import { setCarry } from './lamp-spots.js';
+// Engine faults come between the pushes, never on top of one (game hours)
+const FAULT = { 2: [[2.7, 5], [6.5, 7.2]], 3: [[2.2, 2.7], [4.2, 7]], 4: [[1.9, 2.4]], 5: [[1.1, 1.9]] };
 const NIGHT_KEYS = ['on', 'level', 'bulbs', 'spare', 'fuel', 'fuelMax', 'cans', 'hand', 'handOn', 'fault', 'gen', 'breaker', 'fuses', 'winch', 'loose', 'mirrorUsed', 'derrick', 'canL', 'canStock', 'tugs', 'bulbAt', 'bulbClock', 'faultAt'];
 
 export default function create(ctx) {
@@ -35,7 +37,7 @@ export default function create(ctx) {
       L.fault = false; L.fix.stage = 0; L.gen = true; L.on = true; L.breaker = false; L.fuses = LAMP.fuses; L.tugs = 0; L.winch.at = 'none'; L.winch.L = 0; L.mirrorUsed = {}; L.derrick = false; L.roping = false;
       L.bulbClock = 0; L.bulbAt = nextBulb(); L.faultAt.length = 0;
       // about one engine fault a night from Night 2, never in the first hour, never while Night 4's lamp is meant to be off
-      if (S.run.night >= 2) { const a = S.run.night === 4 ? rng.range(7.4, 9) : rng.range(1.6, 7.8); L.faultAt.push(a); if (S.run.night !== 4 && rng.chance(.15) && a < 5.5) L.faultAt.push(a + rng.range(2.4, 3.6)); }
+      const W = FAULT[S.run.night]; if (W) { const w = rng.pick ? rng.pick(W) : W[rng.int(0, W.length - 1)]; L.faultAt.push(rng.range(w[0], w[1])); if (w === W[0] && W.length > 1 && rng.chance(.25)) L.faultAt.push(rng.range(W[1][0], W[1][1])); }
       beam.reset(); L.level = lightLevel(L); L.shown = L.level; lastPct = -1; low = false; wasLit = L.level > 0;
     },
     fixed(dt) {

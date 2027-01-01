@@ -2,6 +2,10 @@
 // API: spawn(name, {pos, yaw, lod, seed, skin, lying, breath, sway, blinks}) -> Human (INTERFACES.md), null while its model is missing.
 //      load(names) -> Promise, has(name), live[], POSES, CLIPS. Extra on a Human: ground(y|fn) rests it on the sand, reach(side, pos|null),
 //      plant(side, pos|null), settle(fn), hideHead(on), face(morph, 0..1), speaker = 'silas' (jaw follows the voice), breath, sway, twitch.
+//      pose(name) also takes a clip name. play(clip, {rate}) runs a walking clip on the spot at rate m/s; otherwise steps follow how far the root moves.
+//      Sitting poses put the root on the seat. Lying poses point the head along yaw. jackets: false hides Maud's life jackets. dry: true is cloth that was never wet.
+//      Joss's button: pose, then h.A.hand('L', 'flat', 1); h.dirty = true opens the fist and shows it.
+//      'wick' gives a cat (humans-cat.js: sit, stand, walk, run, loaf, sleep, arch, groom, hiss(), look(pos)). 'tangle' gives five sailors in a net (humans-tangle.js).
 import { createHumanMaterials } from './humans-mat.js';
 import { createHumanClass } from './humans-human.js';
 import { POSES, CLIPS } from './humans-pose.js';

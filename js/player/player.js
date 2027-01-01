@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { createCaught } from './player_caught.js';
 import { createBoat } from './player_boat.js';
 import { createView } from './player_view.js';
-export const SPEED = { walk: 1.7, hurry: 3, sprint: 5, stairs: 2.4, crouch: 1.1, swim: .8, can: 2.2, body: 1.5, survivor: 1.8, drum: 1.5 }, SPRINT_S = 8, REST_S = 13, R = .28, TALL = 1.78, LOW = 1.12;
+export const SPEED = { walk: 1.7, hurry: 3, sprint: 5, stairs: 2.4, crouch: 1.1, swim: .8, can: 2.2, body: 1.5, survivor: 1.8, drum: 2.2 }, SPRINT_S = 8, REST_S = 13, R = .28, TALL = 1.78, LOW = 1.12;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export default function create(ctx) {

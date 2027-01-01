@@ -4,14 +4,23 @@ LENS_Y = 1.9                                                                   #
 
 
 def coat(tint, seed=0, L=1.12):
-    """Long oilskin hanging from a hook by its loop: shoulders slumped, skirt in heavy folds, sleeves hanging."""
-    nu, nv = 54, 22; a, v = np.meshgrid(np.linspace(0, TAU, nu), np.linspace(0, 1, nv), indexing='ij'); w = np.interp(v, [0, .05, .14, .3, .6, 1], [.05, .09, .185, .2, .225, .27]); d = np.interp(v, [0, .05, .14, .3, .6, 1], [.035, .05, .075, .085, .1, .12]); n = fbm3(np.stack([np.cos(a).ravel() * 1.6, v.ravel() * 1.5, np.sin(a).ravel() * 1.6 + seed], 1), 1.2, 3, seed).reshape(a.shape)
-    f = 1 + (.17 * np.sin(a * 7 + 4 * n + seed) + .09 * np.sin(a * 13 + 2 + seed)) * np.clip(v - .12, 0, 1) ** .7; x, z = np.cos(a) * w * f, np.sin(a) * d * f + d * .9; y = -v * L + .03 * np.sin(a * 3 + seed) * v + .012; G = np.stack([x, y, z], 2); body = surf(G[::-1], 'oilskin', angle=70); ins = surf(G * np.array([.97, 1, .97]) + [0, .002, .003], 'oilskin', angle=70).tint(.35); o = [body, ins]
-    for s in (-1, 1): p = smooth_path([[s * .165, -.15, .07], [s * .225, -.26, .085], [s * .25, -.45, .1], [s * .235, -.63, .12], [s * .225, -.76, .13]], 5); k = np.linspace(0, 1, len(p)); o.append(tube(p, .062 - .008 * k + .006 * np.sin(k * 22 + seed), 'oilskin', 16, flat=.75, angle=70))
-    o.append(tube(smooth_path([[-.06, -.02, .03], [-.05, -.07, .1], [0, -.1, .125], [.05, -.07, .1], [.06, -.02, .03]], 5), .022, 'oilskin', 9))
+    """Long oilskin hung from a hook by its loop: everything sags from one point, flat, in deep folds, sleeves limp and creased."""
+    nu, nv = 120, 44; a, v = np.meshgrid(np.linspace(0, TAU, nu), np.linspace(0, 1, nv), indexing='ij'); V_ = [0, .04, .1, .17, .3, .6, 1]
+    w = np.interp(v, V_, [.045, .07, .13, .165, .172, .19, .225]); d = np.interp(v, V_, [.03, .04, .05, .055, .055, .065, .085]); nz = lambda f, o, sd: fbm3(np.stack([np.cos(a).ravel() * 1.3, v.ravel() * 1.1, np.sin(a).ravel() * 1.3 + sd], 1), f, o, sd).reshape(a.shape)
+    n, m = nz(1.3, 3, seed), nz(5, 3, seed + 7); fold = 1 - 2 * np.abs(np.sin(a * 4.5 + 5 * n + seed)) ** .7; flat = 1 - np.exp(-(np.abs(a - TAU / 4) / .27) ** 4); k = np.clip((v - .1) / .5, 0, 1) ** .8 * flat        # sharp valleys, round ridges
+    x = np.cos(a) * (w + .012 * k * fold); z = np.sin(a) * d + (.026 * k * fold + .018 * (m - .5) * flat * np.clip(v * 8, 0, 1)) * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .5 + d + .012 + .02 * v; y = -v * L + (.035 * np.sin(a * 2 + seed) + .02 * (n - .5)) * v - .05 * (np.abs(np.cos(a)) ** 2) * np.exp(-((v - .1) / .1) ** 2)
+    G = np.stack([x, y, z], 2); o = [surf(G, 'oilskin', angle=80), surf((G * np.array([.9, 1, .88]) + [0, .002, .006])[::-1], 'oilskin', angle=80).tint(.3)]
+    for s in (-1, 1):                                                          # sleeves come out of the shoulder, flatten, and crease at the elbow
+        q = smooth_path([[s * .08, -.085, .062], [s * .135, -.135, .066], [s * .172, -.22, .07], [s * .19, -.4, .082 + .01 * s], [s * .182, -.56, .1], [s * .176, -.74, .105]], 9); t = np.linspace(0, 1, len(q)); r = np.interp(t, [0, .12, .25, .6, 1], [.018, .038, .048, .046, .046]) * (1 + .1 * np.sin(t * 31 + seed + s) * np.exp(-((t - .6) / .2) ** 2) + .05 * np.sin(t * 13 + s))
+        sl = tube(q, r, 'oilskin', 26, flat=.52, angle=80); P = sl.P.reshape(-1, 3); sl.P = (P + np.stack([fbm3(P, 9, 2, seed + 3 + c) - .5 for c in range(3)], 1) * [.03, .01, .04]).reshape(sl.P.shape); sl.N = corner_normals(sl.P, 80); o.append(sl)
+    h = np.linspace(TAU * .25 + .32, TAU * 1.25 - .32, 40); pr = np.array([(0, -.02), (.004, .016), (.012, .024), (.026, .014), (.045, -.018), (.056, -.05)]); cg = np.stack([np.stack([np.cos(h) * (.058 + e), np.full_like(h, -.03 + y_) + .008 * np.sin(h * 3 + seed) * (e > .02), .048 + np.sin(h) * (.036 + e * .55)], 1) for e, y_ in pr], 1)  # turned-down collar, open in front
+    o.append(surf(cg, 'oilskin', angle=80))
+    fz = lambda yy: np.interp(yy, -G[nu // 4, :, 1], G[nu // 4, :, 2])
+    st = np.linspace(.14, L * .96, 30); fx = .028; fl = np.stack([np.stack([np.full_like(st, e), -st, np.array([fz(q_) for q_ in st]) + .004 - .004 * (abs(e) > .027)], 1) for e in (-fx, -fx + .003, fx - .003, fx)], 1); o.append(surf(fl, 'oilskin', angle=60))  # button flap
     for p in o: p.tint(*tint)
-    for k in range(5): o.append(lathe([(.012, 0), (.011, .004), (0, .005)], 'iron', 10).rx(90).move(.01, -.2 - k * .16, .1 + .155 * np.interp(.2 + k * .15, [0, 1], [.35, .8])))
-    o.append(tube(smooth_path([[-.02, 0, .03], [0, .03, .03], [.02, 0, .03]], 5), .003, 'fabric', 5).tint(.1)); return [p.dirty(.45, 3, seed) for p in o]
+    o[1].tint(.3)
+    for b in range(5): o.append(lathe([(.011, 0), (.01, .003), (0, .004)], 'iron', 12).rx(90).move(0, -.2 - b * .17, fz(.2 + b * .17) + .005))
+    o.append(tube(smooth_path([[-.02, -.02, .03], [0, .03, .03], [.02, -.02, .03]], 5), .003, 'fabric', 5).tint(.1)); return [p.dirty(.8, 2.5, seed, low=-L).dirty(.6, 11, seed + 3) for p in o]                 # old, greasy, dark at the hem
 
 
 # ---------- service room ----------
@@ -166,7 +175,7 @@ def fish(L, seed=0):
     e = path[-1]; tail = [extrude([(0, -.006), (L * .17, -L * .12), (L * .12, 0), (L * .17, L * .12), (0, .006)], .002, 'metalpaint', .0005).rx(-90).move(e[0] - .004, .006, e[2]).tint(.25, .28, .28)]; eye = [lathe([(.005, 0), (.004, .0015), (0, .002)], 'metalpaint', 10).move(-L * .42, h[1] * .9, path[1, 2]).tint(.04)]; return [b, *tail, *eye]
 def hidden(R):
     """Objects that start invisible: the spare coat, hair in the sink, the keeper's own coat, mirrors."""
-    b = R['bunk']; th = theta(3); Rc = RAD['bunk'] - 1.2; a = th + 297; Y = (.89, .64, .09)
+    b = R['bunk']; th = theta(3); Rc = RAD['bunk'] - 1.2; a = th + 297; Y = (.5, .345, .045)
     for n, dx in (('coat_keeper', -.3), ('coat_extra', .3)): b.prop(n, coat(Y, 1 if dx < 0 else 4), at=W(a, Rc - .12, 1.74) + rot('y', -a) @ np.array([dx, 0, 0]), yaw=-a, move=True, hide=True)
     k = R['kitchen']; s = W(47, 3.7 - .42, .68); h = []; r = np.random.default_rng(1)
     for i in range(70): t = r.uniform(0, TAU); q = r.uniform(.01, .05); h.append(tube(smooth_path([[q * np.cos(t), 0, q * np.sin(t)], [q * 2 * np.cos(t + .5), .05 + r.uniform(0, .03), q * 2 * np.sin(t + .5)], [(.08 + q) * np.cos(t + 1), .03 + r.uniform(0, .02), (.06 + q) * np.sin(t + 1)], [(.14 + q) * np.cos(t + 1.3), .004, (.1 + q) * np.sin(t + 1.3)]], 3), .0016, 'metalpaint', 3, caps=False).tint(.02, .018, .016))

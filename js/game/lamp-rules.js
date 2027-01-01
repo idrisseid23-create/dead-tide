@@ -22,9 +22,9 @@ export function lightLevel(L) {
 const rule = (o) => Object.freeze(o);
 export const CLIMB = {
   safe: rule({ mode: 'safe', speed: .8, every: 0, breakGlass: false }),    // 60% and up: planned pushes only
-  free: rule({ mode: 'free', speed: 1.2, every: 25, breakGlass: false }),  // 30 to 60%
-  fast: rule({ mode: 'fast', speed: 1.8, every: 12, breakGlass: true }),   // under 30%
-  dark: rule({ mode: 'dark', speed: 1.8, every: 12, breakGlass: true }),   // no light: the Sleeper swims at you
+  free: rule({ mode: 'free', speed: 1.2, every: 30, breakGlass: false }),  // 30 to 60%
+  fast: rule({ mode: 'fast', speed: 1.8, every: 17, breakGlass: true }),   // under 30%
+  dark: rule({ mode: 'dark', speed: 1.8, every: 17, breakGlass: true }),   // no light: the Sleeper swims at you
   peace: rule({ mode: 'peace', speed: .8, every: 0, breakGlass: false }),  // Night 4, lamp switched off by hand: they come in and stand by the stove
 };
 export function climbRule(level, night, on) {

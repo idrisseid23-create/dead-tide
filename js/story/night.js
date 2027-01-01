@@ -25,6 +25,7 @@ export default function create(ctx) {
       for (const e of def.events) if (e.h < at) { done.add(e.id); e.skip?.(api); }
       if (def.weather) { const w = def.weather.filter(x => x[0] <= at).pop(); ctx.sys.weather?.set?.(w ? w[1] : 'calm', 0); } // normally env/weather.js runs each night's own plan
       const s = def.spawn?.(at) || [0, ctx.map.TOP, 5.9, 0]; ctx.sys.player?.teleport?.(s[0], s[1], s[2], s[3]); ctx.sys.player?.freeze?.(false); if (!ctx.sys.player) Object.assign(state.player, { x: s[0], y: s[1], z: s[2] });
+      if (!at) { state.player.hp = 100; state.player.battery = 1; }      // you slept, and the torch was on charge
       if (at > 0) { const P = state.player; P.hp = Math.max(P.hp, 70); P.cold = Math.min(P.cold, 30); P.stamina = 1; P.battery = Math.max(P.battery ?? 1, .5); }      // a save you can play from
       def.setup?.(api, at); C.running = true; api.fade(1, 0); api.fade(0, 2.5); ctx.sys.ui?.card?.(at ? ctx.sys.ui.screens.clock(at) : 'Night ' + WORD[n], at ? '' : def.title, 4); bus.emit('night:start', { n, at });
     },

@@ -19,7 +19,7 @@ export function createHumanMaterials(ctx) {
           ${thin ? 'hThin = texture2D( roughnessMap, vRoughnessMapUv ).b;' : ''}
           hFilm = ${film.toFixed(3)} * uWet * (1. - smoothstep(.35, .95, roughnessFactor)) * mix(.35, 1., hShade); roughnessFactor = mix(roughnessFactor, roughnessFactor * ${wetRough.toFixed(2)}, uWet);`)
         .replace('#include <opaque_fragment>', `{ float hSum = outgoingLight.r + outgoingLight.g + outgoingLight.b; if ( ! ( hSum >= 0. && hSum < 1e4 ) ) outgoingLight = diffuseColor.rgb * .02; } outgoingLight = min( outgoingLight, vec3( ${top.toFixed(2)} ) ); // one glint must never set off the bloom
-          ${clear ? 'float hE = pow( 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 1.6 ); diffuseColor.a *= mix( .30, .96, hE ) * mix( 1., .7, hShade ); outgoingLight += vec3( .012, .020, .022 ) * hE;' : ''}
+          ${clear ? 'float hE = pow( 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 1.6 ); diffuseColor.a *= mix( .34, .96, hE ) * mix( 1., .7, hShade ); outgoingLight += vec3( .012, .020, .022 ) * hE;' : ''}
           ${velvet ? `outgoingLight += diffuseColor.rgb * ${velvet.toFixed(2)} * pow( 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 2.5 ) * ( .02 + reflectedLight.directDiffuse / max( diffuseColor.rgb, vec3( .004 ) ) );` : ''}
           #include <opaque_fragment>`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nhSmooth = normal;')
@@ -50,7 +50,8 @@ export function createHumanMaterials(ctx) {
     shell: () => patch(std({ name: 'shell', normalMap: tex('oilskin_nrm'), normalScale: ns(1.3), roughnessMap: tex('oilskin_orm'), roughness: 1.6 }), { film: .30, filmRough: .36, dark: .1, cap: 4, key: 'shell' }),
     metal: () => patch(std({ name: 'metal', normalMap: tex('oilskin_nrm'), normalScale: ns(.5), roughnessMap: tex('oilskin_orm'), roughness: 1.25, metalness: .72 }), { film: .5, filmRough: .3, dark: .05, key: 'metal' }),
     glass: () => patch(std({ name: 'glass', roughness: .12, transparent: true, depthWrite: false }), { film: 2.5, filmRough: .18, dark: 0, clear: true, key: 'glass' }),
-    jelly: () => patch(std({ name: 'skin', normalMap: tex('skin_dead_nrm', false, false), normalScale: ns(.6), roughness: .22, transparent: true, depthWrite: true }), { film: 1.6, filmRough: .22, dark: 0, bleed: [.5, .6, .6], clear: true, key: 'jelly' }),
+    jelly: () => patch(std({ name: 'skin', map: tex('skin_dead_col', true, false), normalMap: tex('skin_dead_nrm', false, false), normalScale: ns(.6), roughness: .22, transparent: true, depthWrite: true }), { film: 1.6, filmRough: .22, dark: 0, bleed: [.5, .6, .6], clear: true, key: 'jelly' }),
+    jelly_depth: () => new THREE.MeshBasicMaterial({ name: 'skin', colorWrite: false, transparent: true }), // drawn first, so only the nearest clear surface shows and nothing tears where limbs overlap
     far: () => patch(std({ name: 'far', roughness: .5 }), { film: .5, filmRough: .4, dark: .12, bleed: [.08, .12, .12], key: 'far' }),
   };
   return { uniforms: U, get(name) { if (M[name]) return M[name]; const m = (get[name] || get.cloth)(); M[name] = m; return m; }, all: M };

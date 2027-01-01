@@ -6,7 +6,10 @@
 - The published page's own rules could not be tested; the local server copies the documented ones, with and without WASM.
 - Build order: Night 1 fully playable, then each night in turn (the owner asked for this on 2027-01-01).
 - Night 4: the Sleeper stirs a little slower while you are aboard the wreck (.25 a second, not .35), so there is time to look around. In the boat and on the island it is the .35 of the plan.
-- Drums are carried at 1.5 m/s. Taking one is safe, taking both leaves about ten seconds.
+- Drums hold 25 litres like a can, so they are carried at the can's 2.2 m/s.
+- Balance, changed after the test keeper lost Nights 3 and 4: dead climb on their own every 30 s at 30 to 60% light (plan 25) and every 17 s under 30% (plan 12). Night 4's 7:20 push waits until 1.2 game hours after the lamp is lit again.
+- On Night 4, the dead who came in to stand by the stove never turn on you, and go when the light is back.
+- A new night starts with full health and a full torch: you slept.
 - A broken front door hangs open and can be nailed back up (7 s, 40% strength).
 - Nobody can die in the opening or after 8 am: you wake at the kitchen door instead.
 - Going back to a save never leaves you with less than 70 health.
