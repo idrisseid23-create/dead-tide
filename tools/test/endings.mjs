@@ -13,7 +13,7 @@ await g.page.evaluate(async (w) => {
 for (let k = 0; k < 90; k++) {
   const r = await g.page.evaluate(async (shots) => { const S = DT.state, P = S.player, I = DT.sys.interact, t = performance.now(); await DT.advanceA(shots ? 2.5 : 5, () => { P.hp = 100; if (w !== 'dark' && w !== 'panic' && S.mode === 'night') { S.lamp.fuel = 40; S.stir = 0; }
     if (w === 'dark' && !window.lifted) { window.lifted = true; S.lamp.on = false; S.stir = 97; }
-    if (['letin', 'rollcall', 'panic'].includes(w) && !window.lifted && S.run.flags.croweAt) { window.lifted = true; S.door.barred = false; ev.push('bar lifted'); DT.sys.player.teleport(0, DT.map.TOP + .05, -1, Math.PI); }
+    if (['letin', 'rollcall', 'panic'].includes(w) && !window.lifted && S.run.flags.croweAt) { window.lifted = true; S.door.barred = true; DT.sys.tower.bar?.(true); I.get('door.bar').use(); DT.bus.emit('interact:done', { id: 'door.bar' }); ev.push('bar lifted ' + S.door.barred); DT.sys.player.teleport(0, DT.map.TOP + .05, -1, Math.PI); }
     if (S.run.flags.roll && I.can('roll.bell')) { const d = I.get('roll.bell'); d.use(); } else if (S.run.flags.roll && P.y < DT.map.TOP + 20 && !DT.camHold && I.get('roll.bell')) DT.sys.player.teleport(-.9, DT.map.TOP + 21.65, 1.75, 1.2); return false; }); if (shots) DT.draw(1 / 60);
     return { mode: S.mode, h: S.clock.h, t: DT.time.now, ev: ev.splice(0), cam: !!DT.camHold, ui: DT.sys.ui?.openName, err: DT.errors.slice(0, 4), ms: performance.now() - t }; }, SHOTS);
   for (const l of r.ev) console.log('  ' + l); console.log(`[${secs()}s] ${which} ${r.mode} h${r.h.toFixed(2)} t${r.t.toFixed(0)} cam ${r.cam} ui ${r.ui || ''} ${r.ms.toFixed(0)}ms ${r.err.join(' | ').slice(0, 300)}`);
