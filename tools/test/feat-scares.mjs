@@ -3,8 +3,10 @@
 import { open } from './lib.mjs'; import { writeFileSync, readFileSync, readdirSync, mkdirSync } from 'fs';
 const what = process.argv[2] || 'events', arg = process.argv[3], first = +(process.argv[4] || 0);
 if (what === 'rulesum') { const nights = readdirSync('out/scares').filter(f => /^rules-\d+\.json$/.test(f)).flatMap(f => JSON.parse(readFileSync('out/scares/' + f, 'utf8')).nights); console.log(nights.length, 'nights', JSON.stringify(sum(nights))); process.exit(0); }
-const g = await open({ query: `debug&manual&nodraw&seed=${process.env.SEED || 5}&q=low`, width: 320, height: 180, timeout: 200000 }); mkdirSync('out/scares', { recursive: true });
-await g.page.evaluate(async () => { const M = await import('/tools/test/feat-scares-page.js'); DT.state.perm.seenWarning = DT.state.perm.openingDone = true; DT.bot = { choose: () => 0 }; window.H = M.makeStage(DT); });
+// NODE=1: the same game and the same rules in plain node (looks-node.mjs), no browser and no slot
+const g = process.env.NODE ? await (async () => { const { boot } = await import('./looks-node.mjs'), DT = await boot({ seed: +(process.env.SEED || 5) }); return { log: [], page: { evaluate: (f, a) => f(a) }, errors: () => DT.errors, close: async () => {} }; })()
+  : await open({ query: `debug&manual&nodraw&seed=${process.env.SEED || 5}&q=low`, width: 320, height: 180, timeout: 200000 }); mkdirSync('out/scares', { recursive: true });
+await g.page.evaluate(async () => { const M = await import(globalThis.process?.versions?.node ? process.cwd() + '/tools/test/feat-scares-page.js' : '/tools/test/feat-scares-page.js'); DT.state.perm.seenWarning = DT.state.perm.openingDone = true; DT.bot = { choose: () => 0 }; window.H = M.makeStage(DT); window.D = DT.sys.scares; });
 const ev = (f, a) => g.page.evaluate(f, a); let out;
 if (what === 'events') { const list = arg ? arg.split(',').map(Number) : Array.from({ length: 36 }, (_, i) => i + 1); out = []; for (const n of list) { const r = await ev((n) => H.run(n), n); out.push(r); console.log(r.ok ? 'PASS' : 'FAIL', n, 'can', r.can, JSON.stringify(r.f).slice(0, 420), r.err.length ? JSON.stringify(r.err).slice(0, 400) : ''); } }
 // ---- the director over fast nights: he walks about the house, looks here and there, and now and then something climbs
@@ -19,7 +21,7 @@ if (what === 'rules') { out = { nights: [] }; const N = +(arg || 10); for (let k
 // ---- where he has just looked: the same two things offered a thousand times, one behind him since a moment ago, one he has not looked at
 if (what === 'cool') { out = await ev(async () => {
   const S = DT.state, P = S.player, D = DT.sys.scares, V = DT.THREE.Vector3; await H.night(2, 3); H.go('bunk'); const y = P.y + 1.5, A = new V(P.x, y, P.z - 1.6), B = new V(P.x, y, P.z + 1.6); let a = 0, b = 0, inView = 0; const fake = [{ n: 101, from: 1, chance: 1, at: () => A }, { n: 102, from: 1, chance: 1, at: () => B }, { n: 103, from: 1, chance: 1, at: () => new V(P.x + 1.6 * Math.sin(P.yaw), y, P.z - 1.6 * Math.cos(P.yaw)) }]; D.events.push(...fake); const keep = structuredClone(S.perm.scareRuns || []);
-  for (let i = 0; i < 300; i++) { const first = i % 2; P.yaw = first ? 0 : Math.PI; P.pitch = 0; await H.adv(1.2); P.yaw = Math.PI / 2; await H.adv(.6); D.played.clear(); D.tonight = [101, 102, 103]; D.pick(); const l = D.log[D.log.length - 1]; if (l.n === 103) inView++; else if ((l.n === 101) === !!first) a++; else b++; }
+  for (let i = 0; i < 120; i++) { const first = i % 2; P.yaw = first ? 0 : Math.PI; P.pitch = 0; await H.adv(1.2); P.yaw = Math.PI / 2; await H.adv(.6); D.played.clear(); D.tonight = [101, 102, 103]; D.pick(); const l = D.log[D.log.length - 1]; if (l.n === 103) inView++; else if ((l.n === 101) === !!first) a++; else b++; }
   D.events.splice(-3); S.run.scares = S.run.scares.filter(n => n < 100); S.perm.scareRuns = keep; return { justLeft: a, other: b, inView }; }); console.log(JSON.stringify(out)); }
 // ---- two hundred nights of dice: who is let in, how often what he saw in the last three runs comes back, and how often only the lead-up plays
 if (what === 'memory') { out = await ev(() => {

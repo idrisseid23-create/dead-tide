@@ -141,8 +141,8 @@ export function makeMats(ctx) {
   // Bright and close, the glass shows you nothing of the night: only the lamp, and whoever stands in its light (tower-glass.js draws them)
   const ROOM_BACK = `{ float veil = uVeil * smoothstep(.3, 1.25, distance(cameraPosition, vWp)); vec4 q = uMirP * (viewMatrix * vec4(vWp, 1.)), mr = vec4(0.); vec2 mu = vec2(.5 - .5 * q.x / q.w, .5 + .5 * q.y / q.w); if (float(pk) == uMirK.x) mr = texture2D(tMirA, mu); else if (float(pk) == uMirK.y) mr = texture2D(tMirB, mu);
     float clean = 1. - .6 * clamp(haze, 0., 1.); outgoingLight = mix(outgoingLight, outgoingLight * .55, veil) * (1. - mr.a * .97 * uVeil) + mr.rgb * clean * .8 * uVeil; diffuseColor.a = max(diffuseColor.a, max(veil * .955, mr.a * .93 * uVeil)); }`;
-  function glass(kind, name) {
-    const m = std({ color: 0x0b1011, roughness: .05, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.name = name; m.forceSinglePass = true;
+  function glass(kind, name, vc) { // the pane's number is in its vertex colour: without vertexColors every pane would show the dirt, the cracks and the reflections of pane 6
+    const m = std({ vertexColors: vc && name === 'paneglass', color: 0x0b1011, roughness: .05, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.name = name; m.forceSinglePass = true;
     // alpha carries the haze; the reflection is added on top of it by raising alpha with the Fresnel term
     const body = name === 'winglass' ? 'vec4 g = texture2D(tGlass, vGuv * vec2(1., 1.)); float haze = .10 + g.r * .5, wipe = 0.; float corner = length(max(abs(vGuv * 2. - 1.) - .55, 0.)); haze += corner * .9;'
       : '\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\n int pk = int(vColor.r * 8. + .5);\n#else\n int pk = 6;\n#endif\n vec4 g = texture2D(tGlass, vGuv * vec2(1., 1.5) + vec2(float(pk) * .37, 0.)); float dirtK = uPanes[pk]; float haze = .015 + g.r * .05 + dirtK * (.18 + g.r * .5 + g.g * .45 + g.b * .2); if (uBroken[pk] > .5) { float h = length((vGuv - vec2(.5, .45)) * vec2(1., 1.7)) + .07 * sin(atan(vGuv.y - .45, vGuv.x - .5) * 9.) + .05 * sin(atan(vGuv.y - .45, vGuv.x - .5) * 23.); if (h < .42) discard; haze += .5 * smoothstep(.5, .42, h); }';
@@ -168,7 +168,7 @@ export function makeMats(ctx) {
         vec3 toC = normalize((viewMatrix * vec4(0., vWp.y, 0., 1.)).xyz + vViewPosition); float through = pow(saturate(dot(-vd, toC) * .5 + .5), 3.);
         vec3 wv = (inverse(viewMatrix) * vec4(vd, 0.)).xyz; float face = pow(saturate(dot(wv, uBeam)), 60.);
         outgoingLight += vec3(1., .86, .58) * uLamp * (7. * bands * bands * through + 34. * pow(through, 9.) * nv + .9 + 420. * face * through) + dtAvg * bands * .10; diffuseColor.a = clamp(.20 + .5 * fr + .22 * bands + uLamp * .45 * through, 0., .97);` });
-    if (name === 'winglass' || name === 'paneglass') return withUv(glass(kind, name));
+    if (name === 'winglass' || name === 'paneglass') return withUv(glass(kind, name, vc));
     if (name.startsWith('glow_')) {
       const m = new THREE.MeshBasicMaterial({ ...c, color: glow[name] || new THREE.Color(1, .7, .4) }); if (name === 'glow_radio') m.map = atlas; m.color = glow[name] || m.color;
       if (name === 'glow_window') { m.transparent = true; m.blending = THREE.AdditiveBlending; m.depthWrite = false; m.defines = { DT_FOG_ADD: 1 }; m.onBeforeCompile = (s) => { s.uniforms.uWin = U.uWin; s.uniforms.tGlass = U.tGlass;

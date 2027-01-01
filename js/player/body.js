@@ -42,7 +42,7 @@ export default function create(ctx) {
     over(g, k) { crowd.up += (clamp((crowd.w[0] - crowd.w[1]) * 1.8, 0, 1) * .40 - crowd.up) * k; g.y += crowd.up; },   // low things only, a table or a chair: the can (half a metre tall under its handle) is lifted over them
     tuck(out, x, y, z, k) { if (k > .001) out.lerp(c.set(x, y, z).applyQuaternion(frame.by).add(ctx.sys.player.view.eye), k); } };
   const wheelAt = { r: 1.02, y: 0, t: 0 }; function rim() { // the brass ring under the lens, looked up once in the tower model. He can take it from any side, so the small crank wheel beside it is not used
-    if (wheelAt.t) return wheelAt; const o = ctx.sys.tower?.object?.('lens'); if (!o) return wheelAt; wheelAt.t = 1; const B = new THREE.Box3().setFromObject(o), w = Math.max(B.max.x - B.min.x, B.max.z - B.min.z) / 2; if (w > .4 && w < 1.6) { wheelAt.r = w + .01; wheelAt.y = B.min.y + .2; } return wheelAt;
+    if (wheelAt.t) return wheelAt; const o = ctx.sys.tower?.object?.('lens'); if (!o) return wheelAt; wheelAt.t = 1; let w = 0, y = 0, n = 0; o.updateWorldMatrix(true, true); for (let pass = 0; pass < 2; pass++) o.traverse(m => { if (!m.isMesh || !/^brass/.test(m.material.name)) return; const A = m.geometry.attributes.position; for (let i = 0; i < A.count; i++) { a.fromBufferAttribute(A, i).applyMatrix4(m.matrixWorld); const q = Math.hypot(a.x, a.z); if (!pass) w = Math.max(w, q); else if (q > w - .012) { y += a.y; n++; } } }); if (w > .4 && w < 1.6 && n) { wheelAt.r = w; wheelAt.y = y / n + .015; } return wheelAt;
   }
   const feet = V(), ownList = []; function owned() { ownList.length = 0; for (const w of SLOTS) if (S.run.weapons[w]) ownList.push(w); return ownList; } // in the order of the shop
 

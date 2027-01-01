@@ -2,14 +2,14 @@
 // Night 2 one sheet breathes, and it is only the draught. 3 the sea gets in and floats the first ones together in a corner. 4 they have all turned to face the door. 5 they stand
 // up, and when they have gone their sheets are folded. From outside you hear cloth sliding. Place 24 has its sheet laid ready; once you have died somebody is under it.
 // API: state 'lie'|'breathe'|'float'|'turned'|'stand'|'gone'   count (how many it is true of)   water 0..1   places (24)   mine (bool: somebody is under 24)   slides (times cloth was heard)
-import * as THREE from 'three'; import { PLACES } from '../core/map.js'; import { slabAt, inHouse, HOUSE } from '../game/bodies-house.js';
+import * as THREE from 'three'; import { PLACES } from '../core/map.js'; import { slabAt, inHouse, HOUSE } from '../game/bodies-house.js'; import { standing } from './secrets-sheet.js';
 const [BX, BZ, BY] = PLACES.boathouse, DOOR = [33, -5.4], DEEP = .56, KINDS = ['a', 'b', 'tie', 'label'], NAME = { a: 'sheet_a', b: 'sheet_b', tie: 'sheet_tie', label: 'sheet_label', folded: 'sheet_folded' };
 const TAGS = ['Man, about thirty. Tattoo of a swallow. 1911', 'Two boys, one tag. 1926', 'Woman. Nobody came. 1938', 'No name. No shoes. 1958', 'Keeper. The rest has run. 1971'];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), C = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export default function create(h) {
   const { ctx, S, P } = h, V = (x, y, z) => new THREE.Vector3(x, y, z), t = { x: 0, y: 0, z: 0, yaw: 0 }, E = new THREE.Matrix4(), B = new THREE.Matrix4(), A = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = V(), s1 = V(1, 1, 1), n = { a: 0, b: 0, tie: 0, label: 0 };
-  let M = null, base = {}, ver = {}, sea = null, mineM = null, foldM = null, next = 20, tag = 0, tick = 0, told = false, toldF = false, toldT = false, look = 0;
+  let M = null, base = {}, ver = {}, sea = null, mineM = null, foldM = null, upM = null, next = 20, tag = 0, tick = 0, told = false, toldF = false, toldT = false, look = 0;
   const stored = () => S.run.stored || [], rose = () => h.f.rose || [], lies = (s) => !s.gone;
   const api = {
     state: 'lie', count: 0, water: 0, places: 24, mine: false, slides: 0, slabAt,
@@ -29,7 +29,7 @@ export default function create(h) {
       if (api.state === 'turned' && !toldT) { toldT = true; h.note('you did not leave them like that'); h.log('I lay them with their feet to the room. Tonight every one of them had turned to face the door.'); ctx.sys.player?.scare?.(18); h.bus.emit('morgue:turned', {}); }
     },
     update(dt) {
-      if (!ctx.renderer) return; const near = h.eyeDist(BX, BZ) < 42; if (sea) { sea.visible = near && api.water > .02; if (sea.visible) sea.position.y = level(ctx.time.now); } if (!M) find(); if (mineM) mineM.visible = near && api.mine; if (foldM) { foldM.visible = near && api.state === 'gone'; if (foldM.visible && foldM.count !== Math.min(24, rose().length)) folds(); } if (M && near && api.state !== 'lie' && api.state !== 'gone') pose(ctx.time.now); void dt;
+      if (!ctx.renderer) return; const near = h.eyeDist(BX, BZ) < 42; if (sea) { sea.visible = near && api.water > .02; if (sea.visible) sea.position.y = level(ctx.time.now); } if (!M) find(); if (mineM) mineM.visible = near && api.mine; if (foldM) { foldM.visible = near && api.state === 'gone'; if (foldM.visible && foldM.count !== Math.min(24, rose().length)) folds(); } if (upM) upM.visible = near && api.state === 'stand'; if (M && near && api.state !== 'lie' && api.state !== 'gone') pose(ctx.time.now); void dt;
     },
     snapshot: () => ({ water: api.water }), restore(o) { api.water = o.water || 0; judge(); },
   };
@@ -41,11 +41,13 @@ export default function create(h) {
     api.count = api.state === 'breathe' ? 1 : api.state === 'float' ? a.filter(s => lies(s) && floats(s)).length : api.state === 'gone' ? rose().length : api.state === 'lie' ? 0 : lie;
   }
   // ---- the picture
-  function find() { const o = {}; for (const c of ctx.scene.children) if (c.isInstancedMesh) for (const k in NAME) if (c.name === NAME[k]) o[k] = c; if (!o.a) return; M = o; const g = o.a, m24 = slabAt(23, {}); mineM = new THREE.Mesh(g.geometry, g.material); mineM.position.set(m24.x, m24.y, m24.z); mineM.rotation.y = -m24.yaw; mineM.castShadow = mineM.receiveShadow = true; mineM.visible = false; mineM.name = 'place 24'; ctx.scene.add(mineM); if (o.folded) { foldM = new THREE.InstancedMesh(o.folded.geometry, o.folded.material, 24); foldM.count = 0; foldM.castShadow = foldM.receiveShadow = true; foldM.frustumCulled = false; foldM.visible = false; foldM.name = 'sheets left folded'; ctx.scene.add(foldM); } }
+  function find() { const o = {}; for (const c of ctx.scene.children) if (c.isInstancedMesh) for (const k in NAME) if (c.name === NAME[k]) o[k] = c; if (!o.a) return; M = o; const g = o.a, m24 = slabAt(23, {}); mineM = new THREE.Mesh(g.geometry, g.material); mineM.position.set(m24.x, m24.y, m24.z); mineM.rotation.y = -m24.yaw; mineM.castShadow = mineM.receiveShadow = true; mineM.visible = false; mineM.name = 'place 24'; ctx.scene.add(mineM); if (h.night === 5) makeUp(); if (o.folded) { foldM = new THREE.InstancedMesh(o.folded.geometry, o.folded.material, 24); foldM.count = 0; foldM.castShadow = foldM.receiveShadow = true; foldM.frustumCulled = false; foldM.visible = false; foldM.name = 'sheets left folded'; ctx.scene.add(foldM); } }
+  function makeUp() { upM = new THREE.InstancedMesh(standing(), M.a.material, 24); upM.count = 0; upM.castShadow = upM.receiveShadow = true; upM.frustumCulled = false; upM.visible = false; upM.name = 'sheets standing'; upM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ctx.scene.add(upM); }
   function folds() { const r = rose(); let i = 0; for (const k of r) { if (i >= 24) break; slabAt(k.slab, t); foldM.setMatrixAt(i++, B.compose(p.set(t.x + .02, t.y, t.z), q.setFromEuler(e.set(0, -t.yaw + Math.sin(k.slab * 7) * .1, 0)), s1)); } foldM.count = i; foldM.instanceMatrix.needsUpdate = true; }
   function pose(now) { // the sheets were written by bodies-view. Keep what it wrote and move each one from there
     for (const k of KINDS) { const m = M[k]; if (m && ver[k] !== m.instanceMatrix.version) { base[k] = base[k] || new Float32Array(m.instanceMatrix.array.length); base[k].set(m.instanceMatrix.array); } n[k] = 0; } let f = 0; const a = stored();
     for (let i = 0; i < a.length; i++) { const s = a[i]; if (s.gone) continue; slabAt(s.slab, t); const k = (s.n + s.slab) % 2 ? 'a' : 'b'; effect(s, i, now, floats(s) ? f++ : 0); put(k); if (s.tied) put('tie'); if (s.logged && s.n) put('label'); }
+    if (api.state === 'stand') { if (!upM) { makeUp(); upM.visible = true; } let c = 0; for (let i = 0; i < a.length && c < 24; i++) if (!a[i].gone) upM.setMatrixAt(c++, onFeet(a[i], i, now)); upM.count = c; upM.instanceMatrix.needsUpdate = true; }
     for (const k of KINDS) if (M[k]) { M[k].instanceMatrix.needsUpdate = true; ver[k] = M[k].instanceMatrix.version; }
   }
   function put(k) { const m = M[k], i = n[k]++; if (!m || i >= 24 || !base[k]) return; B.fromArray(base[k], i * 16).premultiply(E); B.toArray(m.instanceMatrix.array, i * 16); }
@@ -55,7 +57,11 @@ export default function create(h) {
     if (st === 'breathe') { if (i === 0) about(0, 0, 0, 0, 0, 0, 1 + .1 * Math.pow(.5 + .5 * Math.sin(now * 1.35), 1.5)); }
     else if (st === 'float') { if (!floats(s)) return; const w = api.water, k = w * w * (3 - 2 * w), x = HOUSE.x1 - .62 - (f % 4) * .66 + .05 * Math.sin(now * .31 + f), z = HOUSE.z1 - 1.25 - Math.floor(f / 4) * 1.55 + .05 * Math.cos(now * .27 + f * 2), y = Math.max(t.y, level(now) - .1); about((x - t.x) * k, (y - t.y) * k + .018 * Math.sin(now * 1.1 + f * 1.7) * k, (z - t.z) * k, .02 * Math.sin(now * .9 + f) * k, (Math.sin(f * 5.1) * .28 + .04 * Math.sin(now * .2 + f)) * k, .03 * Math.sin(now * .8 + f * 2) * k); }
     else if (st === 'turned') { const to = Math.atan2(DOOR[0] - t.x, -(DOOR[1] - t.z)), mid = s.slab < 18 ? Math.PI : t.yaw, room = s.slab < 12 ? .4 : s.slab < 18 ? .85 : .35, yaw = mid + C(wrap(to - mid), -room, room); about(0, 0, s.slab < 12 ? .05 : 0, 0, -(yaw - t.yaw), 0); }
-    else if (st === 'stand') { const row = s.slab < 12, x = row ? (s.slab > 5 ? .74 : 0) : 0, z = row ? 1.5 : 0; about(x, BY - t.y + .99, z, Math.PI / 2 - .03 + .02 * Math.sin(now * .5 + i * 2), (Math.sin(i * 3.7) * .18), .012 * Math.sin(now * .37 + i)); }
+    else if (st === 'stand') E.makeScale(0, 0, 0);       // the flat sheets are put away: see onFeet
+  }
+  function onFeet(s, i, now) { // off the boards and on to the floor, each facing the door, and not quite still
+    slabAt(s.slab, t); const row = s.slab < 12, x = t.x + (row && s.slab > 5 ? .74 : 0), z = t.z + (row ? 1.5 : 0), yaw = Math.atan2(DOOR[0] - x, -(DOOR[1] - z)) + .16 * Math.sin(i * 3.7) + .02 * Math.sin(now * .23 + i), w = .9 + .07 * Math.sin(i * 2.3);
+    B.compose(p.set(x, BY + .01, z), q.setFromEuler(e.set(.012 * Math.sin(now * .41 + i * 2), -yaw, .01 * Math.sin(now * .37 + i))), s1.set(w + .06 * Math.sin(i * 5.9), .97 + .055 * Math.sin(i * 4.1), w + .08)); s1.set(1, 1, 1); return B;
   }
   return api;
 }
