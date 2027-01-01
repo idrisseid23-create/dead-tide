@@ -1,0 +1,4 @@
+import './physics-node.mjs'; const K = await import('cannon-es'); const { createCannon } = await import('../../js/physics/physics_cannon.js');
+for (const kind of ['field', 'mesh', 'box']) { const S = await createCannon(), G = { n: 41, cell: .5, x0: -10, z0: -10, h: new Float32Array(41 * 41).fill(3) };
+  if (kind === 'field') S.terrain(G, () => false); else if (kind === 'mesh') S.fixedMesh(new Float32Array([-9, 3, -9, 9, 3, -9, 9, 3, 9, -9, 3, 9]), new Uint32Array([0, 2, 1, 0, 3, 2]), .7); else S.fixedBox([0, 2.5, 0], [9, .5, 9], 0, .7);
+  const q = { x: 0, y: 0, z: 0, w: 1 }, B = (s, x) => S.addBody({ x, y: 4, z: .3, q, shapes: [s], mass: 10 }), b = [B({ t: 'ball', r: .1, vol: 1 }, .2), B({ t: 'box', hx: .15, hy: .15, hz: .15, vol: 1 }, 2.2), B({ t: 'capsule', r: .08, hh: .2, vol: 1 }, 4.2)]; for (let i = 0; i < 240; i++) S.step(); console.log(kind, b.map(k => (k.position.y - 3).toFixed(3)).join(' '), 'want .1 .15 .08/.28'); }

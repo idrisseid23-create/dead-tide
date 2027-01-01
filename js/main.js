@@ -42,6 +42,7 @@ function step() {
 }
 function draw(dt) { ctx.time.frame++; for (let i = 0; i < live.length; i++) { const s = live[i]; if (s.update) try { s.update(dt); } catch (e) { report(s, 'update', e); } } ctx.sys.render?.render?.(dt); }
 ctx.advance = (sec, drawToo = false) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) step(); if (drawToo) draw(STEP); };   // tests: run game time at once
+ctx.advanceA = async (sec, until) => { const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { step(); await null; await null; await null; if (until?.()) return i / 60; if (i % 1200 === 1199) await new Promise(r => setTimeout(r)); } return sec; };   // same, but lets story promises settle
 ctx.draw = draw; ctx.step = step;
 function frame(now) {
   const raw = Math.min(.1, Math.max(0, (now - last) / 1000)); last = now; ctx.time.real += raw; ctx.rawDt = raw;

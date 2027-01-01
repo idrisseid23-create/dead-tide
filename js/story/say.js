@@ -1,0 +1,2 @@
+// Shorthand for spoken lines. say('june.n1.list') -> Promise. Unknown lines are reported once and last two seconds.
+export const createSay = (ctx) => { const miss = new Set(); return (id, o = {}) => { const v = ctx.sys.voice; if (!v?.say) { return new Promise(r => ctx.after(2, r)); } if (v.line && !v.line(id) && !miss.has(id)) { miss.add(id); console.warn('[story] no line', id); } return v.say(id, o); }; };

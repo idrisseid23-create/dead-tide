@@ -45,21 +45,57 @@ function plateau(x, z) { // smooth blend of every place's height
 function pad(x, z) { // 1 on building pads
   let m = 0; for (let i = 0; i < ANCH.length; i++) { const p = ANCH[i]; const v = 1 - sm(p[3], p[3] + 2.2, Math.hypot(x - p[0], z - p[1])); if (v > m) m = v; } return m;
 }
+// Broken stone: every cell is a flat tilted face, so edges are sharp where faces meet. About -.5..+.5.
+function facet(x, z, salt) {
+  const xi = Math.floor(x), zi = Math.floor(z); let best = 9, v = 0;
+  for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
+    const cx = xi + i, cz = zi + j, r = hash(cx + salt, cz - salt), q = hash(cx * 3 + 7 + salt, cz * 3 - 5), dx = cx + .1 + r * .8 - x, dz = cz + .1 + q * .8 - z, d = dx * dx + dz * dz;
+    if (d < best) { best = d; v = (r * 7.31 % 1 - .5) * .7 + dx * (q * 5.17 % 1 - .5) * 1.1 + dz * (r * 3.77 % 1 - .5) * 1.1; }
+  }
+  return v;
+}
+// 1 on bare rock, 0 where soil and grass lie on top. Same noise as surfaceAt.
+export function bareAt(x, z, d = coast(x, z)) { return 1 - sm(5.5, 9, d) * sm(.44, .53, fbm(x * .16 + 11, z * .16 - 4)); }
+// Ramps: paths run at an even grade between the places they join, instead of over the cliff edges.
+const KEY = (p) => p[0] + ',' + p[1], PH = new Map(), nearSeg = { d: 99, h: 0 };
+{
+  const fixed = [['0,7', 7.2], ['-6,31', 1.9], ['-21,-2', 6.6], ['33,12', 1.3], ['33,-3.5', 1.8], ['22.5,29', 4.2], ['6.5,20', 6.6], ['-12,15', 7.8], ['-8.5,-16', 7.5], ['-20,-21', 7.8], ['16,-17', 6]], F = new Map(fixed), links = [];
+  for (const p of PATHS) for (let k = 0; k < p.length; k++) { PH.set(KEY(p[k]), F.get(KEY(p[k])) ?? 6); if (k) links.push([KEY(p[k - 1]), KEY(p[k]), Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1])]); }
+  for (let n = 0; n < 400; n++) for (const k of PH.keys()) { if (F.has(k)) continue; let s = 0, w = 0; for (const [a, b, l] of links) if (a === k || b === k) { s += PH.get(a === k ? b : a) / l; w += 1 / l; } PH.set(k, s / w); }
+}
+const SEGS = PATHS.flatMap(p => p.slice(1).map((b, k) => ({ a: p[k], b, ha: PH.get(KEY(p[k])), hb: PH.get(KEY(b)), l2: (b[0] - p[k][0]) ** 2 + (b[1] - p[k][1]) ** 2 })));
+for (const g of SEGS) { // the slope starts at the rim of a building pad, not in its middle
+  const on = (t) => { const x = g.a[0] + (g.b[0] - g.a[0]) * t, z = g.a[1] + (g.b[1] - g.a[1]) * t; return ANCH.some(p => Math.hypot(x - p[0], z - p[1]) < p[3]); };
+  g.t0 = 0; g.t1 = 1; while (g.t0 < .7 && on(g.t0)) g.t0 += .02; while (g.t1 > g.t0 + .2 && on(g.t1)) g.t1 -= .02;
+}
+function ramp(x, z) { // nearest path: distance and the ramp height there (blended where paths meet)
+  let dm = 99, s = 0, w = 0;
+  for (let i = 0; i < SEGS.length; i++) {
+    const g = SEGS[i], dx = g.b[0] - g.a[0], dz = g.b[1] - g.a[1], t = Math.min(1, Math.max(0, ((x - g.a[0]) * dx + (z - g.a[1]) * dz) / g.l2)), d = Math.hypot(x - g.a[0] - dx * t, z - g.a[1] - dz * t);
+    if (d > 5) continue; const k = 1 / (d * d * d * d + .02); s += (g.ha + (g.hb - g.ha) * Math.min(1, Math.max(0, (t - g.t0) / (g.t1 - g.t0)))) * k; w += k; if (d < dm) dm = d;
+  }
+  nearSeg.d = dm; nearSeg.h = w ? s / w : 0; return nearSeg;
+}
 export function groundHeight(x, z) {
   const d = coast(x, z), b = beachSide(x, z);
   let h = plateau(x, z);
   // rock: cliff face then plateau. North and west are sheer, the south is broken and lower.
   const sheer = z < -20 || x < -30 ? 2.2 : 5.5;
-  const inland = sm(-.6, sheer, d), rough = (1 - pad(x, z)) * (1 - pathAt(x, z) * .85);
+  const pd = pad(x, z), inland = sm(-.6, sheer, d), rough = (1 - pd) * (1 - pathAt(x, z) * .85);
   const sea = d < 0 ? -Math.min(14, .5 + -d * .55 + d * d * .012) : 0;
   let rock = d > -.6 ? h * inland - .5 * (1 - inland) : sea - .1;
   rock += ((fbm(x * .22, z * .22) - .5) * 2.2 + (fbm(x * .9 + 5, z * .9) - .5) * .7) * rough * sm(-6, 3, d);
+  if (rough > .02 && d > -7) { // ledges along tilted layers and broken faces: strong on the cliffs, low on the walkable top
+    const bare = bareAt(x, z, d), cliff = 1 - sm(3, 8, d), T = .52, q = (rock + x * .17 - z * .11 + (noise(x * .5, z * .5) - .5) * .5) / T, f = q - Math.floor(q);
+    rock += ((sm(.62, 1, f) - f) * T * (.3 + .5 * cliff) + facet(x * .62 + z * .2, z * .62 - x * .2, 11) * (.16 + .42 * cliff) + facet(x * 1.7, z * 1.7, 37) * (.07 + .12 * cliff)) * bare * rough * sm(-7, -2, d);
+  }
   // the low shelf of tide pools and the floor in front of the Throat
   const px = (x - PLACES.pools[0]) / 11.5, pz = (z - PLACES.pools[1]) / 5.4, ps = 1 - sm(.75, 1.1, Math.hypot(px, pz));
   if (ps > 0) rock = rock * (1 - ps) + (-.75 + (fbm(x * .55 + 3, z * .55) - .5) * 1.1) * ps;
   const th = 1 - sm(1.6, 3.2, Math.hypot(x - PLACES.throat[0], (z - PLACES.throat[1] - 1) * .6));
   if (th > 0) rock = rock * (1 - th) + -.55 * th;
-  // path south to the dock cuts a ramp
+  // paths cut ramps with worn shoulders
+  const rp = ramp(x, z); if (rp.d < 3.4 && d > 1) { const w = (1 - sm(1.15, 3.3, rp.d)) * (1 - sm(.9, 1, pd)) * (b > 0 ? sm(11, 14, d) * b + 1 - b : 1); rock += (rp.h + (noise(x * 1.1, z * 1.1) - .5) * .09 - rock) * w; }
   if (b <= 0) return rock;
   // beach: 1 in 9 near the water, steeper at the back, then a low rock step up to the grass
   const s = d <= 9 ? d * .115 : 9 * .115 + (d - 9) * .22;
@@ -67,7 +103,7 @@ export function groundHeight(x, z) {
   let sand = d < -10 ? -1.15 + (d + 10) * .16 : s + cusps;
   sand = Math.max(-14, sand);
   const back = sm(12.2, 17.5, d);
-  const hs = sand * (1 - back) + Math.max(rock, sand) * back;
+  const hs = sand * (1 - back) + (rock + Math.max(0, sand - rock) * (1 - sm(13, 18, d))) * back;
   return rock * (1 - b) + hs * b;
 }
 export function groundNormal(x, z, out, e = .25) {

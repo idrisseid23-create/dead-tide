@@ -4,5 +4,5 @@ export const SYSTEMS = [
   ['ocean', './env/ocean.js'], ['ground', './world/terrain.js'], ['sand', './env/sand.js'], ['tower', './world/tower.js'], ['places', './world/places.js'], ['wreck', './world/wreck.js'],
   ['lights', './render/lights.js'], ['particles', './env/particles.js'], ['humans', './actors/humans.js'], ['interact', './player/interact.js'], ['player', './player/player.js'], ['body', './player/body.js'],
   ['audio', './audio/audio.js'], ['voice', './audio/voice.js'], ['lamp', './game/lamp.js'], ['stir', './game/stir.js'], ['ships', './game/ships.js'], ['bodies', './game/bodies.js'], ['money', './game/money.js'],
-  ['enemies', './actors/enemies.js'], ['night', './story/night.js'], ['scares', './scares/director.js'], ['ui', './ui/ui.js'], ['debug', './debug/debug.js'], ['governor', './render/governor.js'], ['render', './render/renderer.js'],
+  ['enemies', './actors/enemies.js'], ['spots', './story/spots.js'], ['night', './story/night.js'], ['scares', './scares/director.js'], ['ui', './ui/ui.js'], ['debug', './debug/debug.js'], ['governor', './render/governor.js'], ['render', './render/renderer.js'],
 ];

@@ -1,0 +1,97 @@
+// 3D sound. Plays the packed effects in assets/audio/fx (fx.json: name -> [file, start, length, loop]).
+// play(name,{pos,gain,rate,bus,loop,delay,ref}) -> handle{stop(fade),gain,pos,rate}; amb(name,gain); duck(s); hush(s); playBuffer(buf,{offset,duration,pos,gain,bus,loop})
+// "step_sand" picks one of step_sand1..5, never the same twice running. With no sound device everything still returns a dummy handle.
+const BUSES = ['fx', 'amb', 'voice', 'scare', 'ui'];
+// names other systems may use -> names that exist
+const ALIAS = { footstep: 'step_rock', door_knock: 'knock_door', knock: 'knock_door', knock_floor: 'knock_cellar', cellar_knock: 'knock_cellar', bell: 'bell_beach', beach_bell: 'bell_beach', splash: 'splash_small', fuel_pour: 'pour', pour_fuel: 'pour', starter: 'starter', starter_pull: 'starter', generator_start: 'gen_start', gen_stop: 'gen_die', generator_die: 'gen_die', foghorn: 'horn_fog', fog_horn: 'horn_fog', ship_horn: 'horn_ship', echo: 'horn_echo', horn_fake: 'horn_wrong', thunder: 'thunder_far', bulb_pop: 'bulb_break', bulb_burst: 'bulb_break', bulb_change: 'bulb_screw', glass_clean: 'wipe', clean_glass: 'wipe', write: 'pen', page: 'page', shop_buy: 'coin', cash: 'coin', money: 'coin', hit: 'hit_wet', body_hit: 'hit_wet', swing: 'swing', gun: 'shotgun', drag: 'drag_sand', body_drag: 'drag_sand', climber_click: 'climb', climb_click: 'climb', climber: 'dead_moan', gull: 'gull', flashlight: 'click', lever: 'switch', lock: 'switch', unlock: 'switch', wheel: 'winch', padlock: 'chain', sheets: 'sheet', eat: 'can', heartbeat: 'heart', whale: 'deep_breath', oars: 'oar', hurt: 'gasp', lamp_switch: 'lamp_on' };
+export default function create(ctx) {
+  const { state, bus, settings, THREE } = ctx, off = !!ctx.flags.nodraw;
+  let ac = null, master, lim, ambLP, idx = {}, count = {}, bufs = {}, bus_ = {}, irs = {}, curIR = null, hushT = 0, duckT = 0, ready = false;
+  const last = {}, live = [], ambs = new Map(), unknown = new Set(), L = { p: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() }, tmp = new THREE.Vector3(); // note: the listener is the camera
+  const dummy = () => ({ stop() {}, set gain(v) {}, get gain() { return 0; }, set rate(v) {}, set pos(v) {}, dead: true });
+  const mulberry = ctx.rng; let soundSeed = 7; const rnd = () => (soundSeed = (soundSeed * 16807) % 2147483647) / 2147483647; // its own stream, so sound never changes the night
+  function start() {
+    if (ac || off) return;
+    try { ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch { ac = null; return; }
+    master = ac.createGain(); lim = ac.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .18; lim.knee.value = 6; master.connect(lim).connect(ac.destination);
+    ambLP = ac.createBiquadFilter(); ambLP.type = 'lowpass'; ambLP.frequency.value = 18000; ambLP.connect(master);
+    for (const b of BUSES) { bus_[b] = ac.createGain(); bus_[b].connect(b === 'amb' ? ambLP : master); }
+    for (const [k, d, cut, g] of [['stone', 1.5, 2600, .32], ['cellar', 2.6, 1100, .5], ['wood', .5, 4200, .2], ['small', .7, 3200, .24], ['outside', .9, 900, .05]]) { // room echoes made from noise
+      const n = Math.floor(ac.sampleRate * d), b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const a = b.getChannelData(c); let y = 0; const k1 = 1 - Math.exp(-6.283 * cut / ac.sampleRate); for (let i = 0; i < n; i++) { y += ((rnd() * 2 - 1) - y) * k1; a[i] = y * Math.exp(-6.9 * i / n) * (i < 200 ? i / 200 : 1); } }
+      const cv = ac.createConvolver(); cv.buffer = b; const o = ac.createGain(); o.gain.value = g; cv.connect(o); irs[k] = { cv, o, on: false };
+    }
+    volumes();
+  }
+  const volumes = () => { if (!ac) return; master.gain.value = settings.master; bus_.voice.gain.value = settings.voice * 1.05; bus_.scare.gain.value = settings.scareVol; bus_.fx.gain.value = .9; bus_.ui.gain.value = .5; };
+  function room(k) { if (!ac || curIR === k) return; const a = irs[curIR], b = irs[k]; if (a) { bus_.fx.disconnect(a.cv); bus_.voice.disconnect(a.cv); const o = a.o; setTimeout(() => { if (curIR !== a.k) try { o.disconnect(); } catch {} }, 3000); } bus_.fx.connect(b.cv); bus_.voice.connect(b.cv); b.o.connect(master); b.k = k; curIR = k; }
+  const resolve = (n) => { if (idx[n]) return n; let c = count[n]; if (!c && ALIAS[n]) { n = ALIAS[n]; if (idx[n]) return n; c = count[n]; } if (!c) { const b = n.replace(/\d+$/, ''); if (idx[b]) return b; if (count[b]) { n = b; c = count[b]; } else return null; } let k = 1 + Math.floor(rnd() * c); if (k === last[n] && c > 1) k = k % c + 1; last[n] = k; return n + k; };
+  const IN = (r) => r && r !== 'outside'; // inside the tower
+  function muffle(pos) { // how much the walls take off: returns a low-pass cut-off in Hz
+    const here = state.player.room, there = ctx.sys.tower?.roomAt?.(pos) ?? 'outside'; if (here === there) return 20000;
+    if (IN(here) && IN(there)) { const dy = Math.abs(pos.y - L.p.y); return dy < 5.5 ? 2600 : dy < 9 ? 1100 : 500; } // through floors and the shaft
+    if (here === 'lamp' || there === 'lamp') return 2600; return state.door.open > .3 && (here === 'kitchen' || there === 'kitchen') ? 5000 : 650;
+  }
+  function spawn(buffer, off_, dur, loop, o) {
+    const src = ac.createBufferSource(); src.buffer = buffer; const g = ac.createGain(), v = { src, g, want: o.gain ?? 1, p: null, pn: null, lp: null, until: 0, dead: false };
+    src.playbackRate.value = o.rate ?? 1; if (loop) { src.loop = true; src.loopStart = off_; src.loopEnd = off_ + dur; } src.connect(g); g.gain.value = v.want;
+    let out = g, delay = o.delay || 0; const b = bus_[o.bus || 'fx'] || bus_.fx;
+    if (o.pos) {
+      v.p = new THREE.Vector3().copy(o.pos); const pn = v.pn = ac.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = o.ref ?? 3; pn.rolloffFactor = o.roll ?? 1.1; pn.maxDistance = 4000; pn.positionX.value = v.p.x; pn.positionY.value = v.p.y; pn.positionZ.value = v.p.z;
+      const lp = v.lp = ac.createBiquadFilter(); lp.type = 'lowpass'; const d = v.p.distanceTo(L.p); lp.frequency.value = Math.min(muffle(v.p), 22000 / (1 + d / 90)); g.connect(lp); lp.connect(pn); out = pn; if (!loop && d > 15) delay += d / 343;
+    }
+    out.connect(b); const t = ac.currentTime + delay; if (loop) src.start(t, off_ + rnd() * dur * .9); else { src.start(t, off_, dur); }
+    v.end = loop ? 1e9 : t + dur / (o.rate ?? 1) + .05; src.onended = () => { v.dead = true; try { out.disconnect(); g.disconnect(); } catch {} };
+    live.push(v); if (live.length > 48) { const k = live.findIndex(x => !x.src.loop); if (k >= 0) { try { live[k].src.stop(); } catch {} live.splice(k, 1); } }
+    return {
+      stop(f = .08) { if (v.dead) return; v.dead = true; const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + f); try { src.stop(n + f + .02); } catch {} },
+      get gain() { return v.want; }, set gain(x) { v.want = x; g.gain.setTargetAtTime(x, ac.currentTime, .05); }, set rate(x) { src.playbackRate.setTargetAtTime(x, ac.currentTime, .05); }, set pos(p) { v.p?.copy(p); }, get dead() { return v.dead; },
+    };
+  }
+  const api = {
+    unknown, get context() { return ac; }, get buses() { return bus_; }, resolve,
+    async init() {
+      if (off) return; idx = (await ctx.assets.json('assets/audio/fx/fx.json')) || {};
+      for (const k in idx) { const m = k.match(/^(.*?)(\d+)$/); if (m) count[m[1]] = Math.max(count[m[1]] || 0, +m[2]); }
+      start(); if (!ac) return;
+      const load = (g) => ctx.assets.track(fetch(`assets/audio/fx/${g}.mp3`).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => { bufs[g] = b; }).catch(e => { ctx.assets.missing.push('sound ' + g); }));
+      await Promise.all(['loops', 'steps', 'a', 'b'].map(load)); ready = true;
+      const wake = () => { if (ac.state !== 'running') ac.resume().catch(() => {}); }; for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true }); wake();
+    },
+    play(name, o = {}) {
+      if (!ready) return dummy(); const n = resolve(name); if (!n) { if (!unknown.has(name)) { unknown.add(name); console.warn('[audio] no sound called', name); } return dummy(); }
+      const [f, s, d, lo] = idx[n]; if (!bufs[f]) return dummy(); const vary = o.rate ?? (/^(step|climb|drip|hit|splash|knock_door|cloth|creak)/.test(n) ? .94 + rnd() * .12 : 1); return spawn(bufs[f], s, d, o.loop ?? !!lo, { ...o, rate: vary });
+    },
+    playBuffer(buffer, o = {}) { if (!ac || !buffer) return dummy(); const q = o.offset || 0; return spawn(buffer, q, o.duration ?? buffer.duration - q, !!o.loop, o); },
+    amb(name, gain) { // a looping bed that is always running; only its loudness changes
+      let h = ambs.get(name); if (!h) { if (gain <= .002 || !ready) return; h = api.play(name, { bus: 'amb', gain: 0, loop: true }); if (h.dead) return; ambs.set(name, h); } if (Math.abs(h.gain - gain) > .004) h.gain = gain;
+    },
+    duck(s = 2) { duckT = Math.max(duckT, s); }, hush(s = 3) { hushT = Math.max(hushT, s); }, hushed: () => hushT > 0,
+    update(dt) {
+      if (!ready) return; const cam = ctx.camera, l = ac.listener, t = ac.currentTime; cam.getWorldPosition(L.p); L.f.set(0, 0, -1).applyQuaternion(cam.quaternion); L.u.set(0, 1, 0).applyQuaternion(cam.quaternion);
+      if (l.positionX) { l.positionX.value = L.p.x; l.positionY.value = L.p.y; l.positionZ.value = L.p.z; l.forwardX.value = L.f.x; l.forwardY.value = L.f.y; l.forwardZ.value = L.f.z; l.upX.value = L.u.x; l.upY.value = L.u.y; l.upZ.value = L.u.z; } else { l.setPosition(L.p.x, L.p.y, L.p.z); l.setOrientation(L.f.x, L.f.y, L.f.z, L.u.x, L.u.y, L.u.z); }
+      for (let i = live.length - 1; i >= 0; i--) { const v = live[i]; if (v.dead || t > v.end) { live.splice(i, 1); continue; } if (v.pn && (i + ctx.time.frame) % 6 === 0) { v.pn.positionX.value = v.p.x; v.pn.positionY.value = v.p.y; v.pn.positionZ.value = v.p.z; v.lp.frequency.setTargetAtTime(Math.min(muffle(v.p), 22000 / (1 + v.p.distanceTo(L.p) / 90)), t, .12); } }
+      // ---- beds follow the weather brain and where you stand
+      hushT = Math.max(0, hushT - dt); duckT = Math.max(0, duckT - dt); const w = state.weather, P = state.player, r = P.room, inT = IN(r), lampR = r === 'lamp', under = P.inWater > .9 || P.caught > 0, quiet = hushT > 0 ? .02 : duckT > 0 ? .45 : 1, paused = state.paused ? .25 : 1;
+      room(under ? 'cellar' : r === 'cellar' ? 'cellar' : r === 'boathouse' || r === 'shed' || r === 'cottage' ? 'wood' : lampR || r === 'radio' ? 'small' : inT ? 'stone' : 'outside');
+      ambLP.frequency.setTargetAtTime(under ? 240 : lampR ? 2600 : inT ? 750 : r === 'boathouse' || r === 'shed' ? 1500 : 18000, t, .15); bus_.fx.gain.setTargetAtTime((under ? .35 : .9) * (paused), t, .1);
+      const h = Math.max(0, L.p.y), near = 1 / (1 + Math.max(0, h - 4) / 22), st = w.storm, q = quiet * paused, A = api.amb, wd = Math.min(1, (w.wind + (w.gust || 0)) / 26);
+      A('sea_calm', (1 - st) * .75 * near * q); A('sea_storm', st * .95 * near * q); A('wind_low', (.12 + wd * .8) * q); A('wind_howl', Math.max(0, wd - .25) * 1.1 * (h > 12 ? 1.2 : .8) * q); A('wind_gap', inT && !lampR ? wd * .5 * q : 0);
+      A('rain_light', Math.min(1, w.rain * 2) * (1 - w.rain * .6) * (inT ? .3 : .7) * q); A('rain_heavy', w.rain ** 1.5 * (inT ? .3 : .9) * q); A('rain_glass', inT ? w.rain * (lampR ? 1 : .5) * q : 0); A('room_tone', inT ? .6 * q : 0); A('underwater', under ? .9 : 0); A('tower_groan', inT ? (.1 + st * .7) * q : 0);
+      loopAt('hum', 'lamp_hum', lampPos, state.lamp.level > .01 ? .12 + .42 * state.lamp.level : 0, .62 + .38 * state.lamp.level, 2.2); loopAt('gen', 'generator', shedPos, state.lamp.gen !== false && state.lamp.fuel > 0 && state.lamp.on ? 1 : 0, 1, 4); loopAt('fire', 'fire', firePos, state.flood.on ? 0 : .8, 1, 1.5);
+    },
+    reset() { hushT = duckT = 0; },
+  };
+  const M = ctx.map, lampPos = new THREE.Vector3(0, M.LAMP_Y, 0), shedPos = new THREE.Vector3(M.PLACES.shed[0], 7.4, M.PLACES.shed[1]), firePos = new THREE.Vector3(-2.4, M.TOP + .8, -1.6), loops = {};
+  function loopAt(k, name, pos, gain, rate, ref) { let h = loops[k]; gain *= hushT > 0 ? .05 : 1; if (!h || h.dead) { if (gain <= 0) return; h = loops[k] = api.play(name, { pos, gain: 0, loop: true, ref, rate }); if (h.dead) return; } if (Math.abs(h.gain - gain) > .005) h.gain = gain; if (Math.abs((h._r || 0) - rate) > .004) { h.rate = rate; h._r = rate; } }
+  // ---- things that always make the same sound
+  bus.on('step', (d) => { const s = d.surface, k = d.wet > .6 && s === 'sand' ? 'wetsand' : ({ sand: 'sand', shell: 'shell', rock: 'rock', grass: 'grass', wood: 'wood', metal: 'metal', grating: 'metal', stone: 'stone', water: 'water', floor: 'stone', stair: 'stone', dirt: 'grass' }[s] || 'rock'); api.play('step_' + k, { pos: d.pos, gain: d.run ? .75 : .45, ref: 1.6 }); });
+  bus.on('bell', (d) => api.play('bell_beach', { pos: tmp.set(M.PLACES.bell[0], 3.4, M.PLACES.bell[1]), gain: 1, ref: 9 }));
+  bus.on('thunder', (d) => { const n = (d?.dist ?? 2000) < 900; api.play(n ? 'thunder_near' : 'thunder_far', { gain: n ? .9 : Math.min(.8, 2500 / (d?.dist ?? 2500) * .6), bus: 'fx' }); });
+  bus.on('lamp:on', () => api.play('lamp_on', { pos: lampPos, ref: 5 })); bus.on('lamp:off', () => api.play('lamp_off', { pos: lampPos, ref: 5 })); bus.on('bulb:out', () => api.play('bulb_break', { pos: lampPos, ref: 4 }));
+  bus.on('tide:whistle', () => api.play('whistle', { pos: tmp.set(M.PLACES.dockHead[0], 3, M.PLACES.dockHead[1]), ref: 14 })); bus.on('enemy:glass', () => api.play('glass_break', { pos: lampPos, ref: 4, bus: 'scare' }));
+  bus.on('shop:buy', () => api.play('coin', { bus: 'ui' })); bus.on('gen:fault', () => api.play('gen_die', { pos: shedPos, ref: 6 }));
+  let shore = 0; const wp = new THREE.Vector3();
+  api.fixed = (dt) => { if (off || !ready) return; shore -= dt; if (shore <= 0) { shore = 2.6 + rnd() * 2.6 - state.weather.storm * 1.2; const B = M.PLACES.beach; wp.set(B[0] + 4, .2, B[1] + (rnd() - .5) * 26); if (wp.distanceTo(L.p) < 70 && hushT <= 0) api.play('wash', { pos: wp, gain: .5 + state.weather.storm * .4, ref: 6, bus: 'amb' }); } };
+  bus.on('settings', volumes); start();
+  return api;
+}

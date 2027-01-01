@@ -1,0 +1,112 @@
+"""Clothes: pick a region of the body, cut it clean, drape it, hem it, give it cloth coordinates."""
+import numpy as np
+from human_core import *
+from human_rig import IDX, S, PARENT
+from human_cloth import *
+from human_person import Part, corners, tri_normals
+from human_raster import tris
+TILE = .5                                                      # metres of cloth per texture
+
+
+class Piece:
+    """A garment being cut: points, quads, uv per corner (metres), stripe coordinate per corner, weights."""
+    def __init__(self, P, region, cuts=(), offset=.006, close=None):
+        keep = region[P.q].all(1); self.P = P; ids, inv = np.unique(P.q[keep], return_inverse=True); q = inv.reshape(-1, 4)
+        self.ids = ids; self.q = q; v = P.B[ids].copy(); raw = P.b.vt[P.t[keep]]; e3 = np.linalg.norm(v[q[:, 0]] - v[q[:, 1]], axis=1); e2 = np.linalg.norm(raw[:, 0] - raw[:, 1], axis=1); self.uv = raw * np.median(e3 / np.maximum(e2, 1e-9))
+        self.a = {'v': v + P.N[ids] * offset, 'W': P.BW[ids].copy(), 'y': P.y[ids, None].copy(), 'arm': P.arm[ids, None].copy(), 'leg': P.leg[ids, None].copy()}; self.offset = offset
+        for c in cuts: self.cut(*c)
+        self.base = self.q.copy()
+
+    @property
+    def v(self): return self.a['v']
+
+    def rim(self): return [np.array(l) for l in loops(self.q)]
+
+    def cut(self, kind, at, wob=.0):
+        """Snaps the open edge that is nearest to a given height ('y', standing) or sleeve/leg length ('arm','leg')."""
+        P = self.P
+        for L in self.rim():
+            f = self.a[kind][L, 0]
+            if kind == 'y':
+                if abs(np.median(f) - at) < .09: self.v[L, 1] += at + wob * np.sin(np.arange(len(L)) * .7) - f; self.a['y'][L, 0] = at
+            elif np.median(f) > .05 and abs(np.median(f) - at) < .25:
+                s = 'L' if self.v[L, 0].mean() < 0 else 'R'; d1, d2 = P.axis[kind + s]; d = d2 if at > 1 else d1; self.v[L] += (at - f)[:, None] * d; self.a[kind][L, 0] = at
+
+    def split_uv(self):
+        """Corner values as a flat attribute, in step with the quads."""
+        return self.uv
+
+    def dense(self, n=1):
+        for _ in range(n):
+            a, q2 = subdivide(self.a, self.q); c = self.uv; m = [(c[:, i] + c[:, (i + 1) % 4]) / 2 for i in range(4)]; f = c.mean(1)
+            self.uv = np.concatenate([np.stack([c[:, 0], m[0], f, m[3]], 1), np.stack([m[0], c[:, 1], m[1], f], 1), np.stack([f, m[1], c[:, 2], m[2]], 1), np.stack([m[3], f, m[2], c[:, 3]], 1)]); self.a, self.q = a, q2
+        return self
+
+    def skirt(self, to_y, rings=8, flare=.25, pick='low', wave=0., follow=.5):
+        """Adds cloth below the lowest open edge: coat tails, dresses."""
+        P = self.P; rim = [l for l in self.rim() if len(l) > 16]; L = min(rim, key=lambda l: self.v[l, 1].mean()); m = len(L); p0 = self.v[L].copy(); W0 = self.a['W'][L]; c = p0.mean(0); y0 = p0[:, 1].mean(); ln = y0 - to_y; out = norm((p0 - c) * [1, 0, 1]); seg = np.linalg.norm(np.roll(p0, -1, 0) - p0, axis=1); arc = np.concatenate([[0], np.cumsum(seg)]); prev = L; n0 = len(self.v)
+        left = smooth(.05, -.05, p0[:, 0] - c[0])[:, None]; tl, tr = np.zeros_like(W0), np.zeros_like(W0); tl[:, IDX['thighL']] = 1; tr[:, IDX['thighR']] = 1; leg = left * tl + (1 - left) * tr; an = np.arctan2(out[:, 0], -out[:, 2])
+        add = {k: [] for k in self.a}; Q, U = [], []
+        for r in range(1, rings + 1):
+            f = r / rings; p = p0.copy(); p[:, 1] = p0[:, 1] * (1 - f) + to_y * f; p += out * (flare * ln * f * (1 + wave * np.sin(an * 9 + 1)))[:, None]; k = np.clip(f * 1.3, 0, 1) * follow; W = W0 * (1 - k) + leg * k; W /= W.sum(1, keepdims=True); ids = n0 + (r - 1) * m + np.arange(m)
+            for kk in add: add[kk].append(p if kk == 'v' else W if kk == 'W' else (self.a['y'][L] - ln * f if kk == 'y' else np.full((m, 1), -1.)))
+            a, b = prev, np.roll(prev, -1); Q.append(np.stack([a, b, np.roll(ids, -1), ids], 1)); y1, y2 = -(r - 1) / rings * ln, -f * ln; U.append(np.stack([np.stack([arc[:-1], np.full(m, y1)], 1), np.stack([arc[1:], np.full(m, y1)], 1), np.stack([arc[1:], np.full(m, y2)], 1), np.stack([arc[:-1], np.full(m, y2)], 1)], 1)); prev = ids
+        Q, U = np.concatenate(Q), np.concatenate(U)
+        # match the winding of the piece above
+        d = {(int(a), int(b)) for f in self.q for a, b in zip(f, np.roll(f, -1))}
+        if (int(Q[0, 0]), int(Q[0, 1])) in d: Q, U = Q[:, [1, 0, 3, 2]], U[:, [1, 0, 3, 2]]
+        self.a = {k: np.concatenate([a] + add[k]) for k, a in self.a.items()}; self.q = np.concatenate([self.q, Q]); self.uv = np.concatenate([self.uv, U]); return self
+
+    def fall(self, over=(), pin=None, smoothit=1, **kw):
+        """Drapes over the body and over clothes already on."""
+        P = self.P; V, Q, o = [P.B], [P.q], NBODY
+        for g in over: V.append(g.v); Q.append(g.q + o); o += len(g.v)
+        V, Q = np.concatenate(V), np.concatenate(Q); self.a['v'] = drape(self.v, self.q, V, Q, pin, log=kw.pop('log', P.name), **kw); gap = kw.get('gap', .004) * .8
+        if smoothit: self.a['v'] = laplace(self.v, self.q, .35, smoothit)
+        self.a['v'], n = keep_out(self.v, V, Q, gap); return self
+
+    def hide(self, rings=2, keep=()):
+        """Skin well inside this garment is removed."""
+        P = self.P; m = np.zeros(NBODY, bool); m[self.ids] = True
+        for _ in range(rings):
+            bad = ~m; f = bad[P.q].any(1); m[np.unique(P.q[f])] = False
+        P.hide |= m; return self
+
+    def sew(self, name, mat='cloth', color=(1, 1, 1), stripes=False, budget=None, depth=.018, thick=.0035, lods=(0, 1, 2), dirt=None, group=None):
+        nq = len(self.q); a, q = hem(self.a, self.q, depth, thick); extra = len(q) - nq; pv = np.zeros((len(a['v']), 2)); pv[self.q.ravel()] = self.uv.reshape(-1, 2)
+        # hems copy the edge's own coordinate, pushed in a little
+        rest = a['v'][len(self.v):]; near = np.zeros((len(a['v']), 2)); near[:len(self.v)] = pv[:len(self.v)]; self._hemuv(a, q, nq, near); uv = np.concatenate([self.uv, near[q[nq:]]]) / TILE; uv1 = None
+        if stripes:
+            P = self.P; arm = a['arm'][:, 0]; aw = sum(a['W'][:, IDX[k + s]] for k in ('arm', 'fore', 'twist', 'hand') for s in S); fa = (aw[q].mean(1) > .55) & (arm[q].min(1) > 0); la = np.linalg.norm(P.axis['armL'][0]); lb = np.linalg.norm(P.axis['armL'][1]); al = np.where(arm < 1, arm * la, la + (arm - 1) * lb); h = np.where(fa[:, None], -al[q], a['y'][q][..., 0]); uv1 = np.stack([uv[..., 0] * TILE / .24, h / .24], -1)
+        i, u, u1, cq = corners(a['v'], q, uv, uv1=uv1); n = vertex_normals(a['v'], q)[i]; col = np.ones((len(i), 4)); col[:, :3] = np.array(color); v = a['v'][i]
+        if dirt is not None: col[:, :3] *= dirt(self, a, i)
+        p = Part(name, mat, v, tris(cq), u, a['W'][i] / a['W'][i].sum(1, keepdims=True), col, n, budget, lods, group, u1); self.P.parts.append(p); return self
+
+    def _hemuv(self, a, q, nq, near):
+        known = np.zeros(len(near), bool); known[:len(self.v)] = True
+        for f in q[nq:]:
+            for x, y in ((0, 3), (1, 2), (3, 0), (2, 1)):
+                if not known[f[y]] and known[f[x]]: near[f[y]] = near[f[x]] + .004; known[f[y]] = True
+
+
+def soak(low=.55, seed=3, k=.35):
+    """Darker, wetter towards the hem, with tide marks."""
+    def f(pc, a, i):
+        y = a['y'][i, 0]; v = a['v'][i]; n = fbm3(v, 7, 3, seed); return (1 - k * smooth(low + .25, low - .25, y + (n - .5) * .5))[:, None] * (.82 + .36 * fbm3(v, 14, 3, seed + 5))[:, None] * np.array([1, 1, 1.])
+    return f
+
+
+def boots(P, top=1.45, color=(.028, .027, .026), name='boots', toe=.012, sole=.028, budget=1500, shaft=.014, heel=.03, mat='oilskin'):
+    """Rubber boots: foot and shin shell with the toes melted together, then a flat sole."""
+    leg = P.w('foot', 'toe') + P.w('shin'); reg = (leg > .5) & ((P.leg > top - .12) | (P.w('foot', 'toe') > .5)); pc = Piece(P, reg, offset=0.); v = pc.v; ft = (P.w('foot', 'toe')[pc.ids] > .4); base = v.copy()
+    for s in S:
+        m = (v[:, 0] < 0) == (s == 'L'); r = P.rig; tz = v[m & ft][:, 2].min(); an = r.p['foot' + s]
+        t = m & (v[:, 2] < r.p['toe' + s][2] + .035); c = v[t].mean(0)
+        # toes: pull every toe point onto one rounded box
+        w = (v[t][:, 0].max() - v[t][:, 0].min()) / 2 + .002; zc = r.p['toe' + s][2] + .02; L = zc - tz + toe; x = v[t][:, 0] - c[0]; z = np.clip((zc - v[t][:, 2]) / (zc - tz), 0, 1); ymin = v[m][:, 1].min(); yy = v[t][:, 1] - ymin; lim = w * np.sqrt(np.clip(1 - (z * .97) ** 3.2, .04, 1)); X = np.clip(x, -lim, lim); H = .052 * P.scale * (1 - .42 * z ** 2.2) * np.sqrt(np.clip(1 - (X / (w * 1.12)) ** 4, .05, 1)); topside = P.N[pc.ids][t][:, 1] > -.1; v[t] = np.stack([c[0] + X, ymin + np.where(topside, np.maximum(H, yy * .6), 0), zc - z * L], 1)
+    v[:] = laplace(v, pc.q, .6, 14, ft * .8 + .0); n = vertex_normals(v, pc.q); sh = ~ft; v += n * np.where(ft, .006, shaft)[:, None]; v[:] = laplace(v, pc.q, .5, 5)
+    if top < 1.9: pc.cut('leg', top)
+    pc.dense(1); v = pc.v
+    for s in S:
+        m = (v[:, 0] < 0) == (s == 'L'); ymin = v[m][:, 1].min(); y = v[m][:, 1]; flat = smooth(ymin + sole + .004, ymin + sole - .006, y); v[m, 1] = y * (1 - flat) + (ymin + .002) * flat - .003; out = vertex_normals(v, pc.q)[m] * [1, 0, 1]; v[m] += out * (.0035 * smooth(ymin + sole + .008, ymin + sole - .002, y))[:, None]
+    pc.hide(1); pc.sew(name, mat, color, budget=budget, depth=.03, thick=.004); return pc
