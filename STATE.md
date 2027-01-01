@@ -1,5 +1,5 @@
 status: BUILDING
-last checkpoint (UTC): 2027-01-01T17:36:54Z
+last checkpoint (UTC): 2027-01-01T17:43:42Z
 session id: dt-session-A
 current phase: 5 to 7 (all nights play through with the bot; wave 2 fills in the remaining features)
 next three jobs: finish wave 2 (wf_882ea587-bfd) | merge Night 5 door fix, rerun campaigns and endings | judges, then update the private copy

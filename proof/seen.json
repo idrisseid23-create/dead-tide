@@ -1,1 +1,102 @@
-{}
+{
+ "sea.calm": {
+  "ok": true,
+  "text": "calm and storm side by side from one camera (looks sea-calm, sea-wind, sea-storm): flat with a moon path, then streaked, then grey hills; heights logged 0.27, 1.45 and 5.60 m"
+ },
+ "sea.break": {
+  "ok": true,
+  "text": "ten pictures over one wave (looks wash-w0 to w9): it stands up, turns over in white, runs up in lace and drains back"
+ },
+ "sea.foam": {
+  "ok": true,
+  "text": "sea-crest and wash pictures: crests break into stretched lace, and a white burst stands over the rocks at the north cliff (sea-cliffs)"
+ },
+ "shore.foam": {
+  "ok": true,
+  "text": "close pictures 1 and 6 s after a wave (wash-foam1, foam6): thick lace at first, then thin threads and clear water"
+ },
+ "sand.wind": {
+  "ok": true,
+  "text": "storm-snakesA and B: thin pale lines of sand drag low over the beach in a 17 m/s wind"
+ },
+ "sand.ring": {
+  "ok": true,
+  "text": "sand-before, during, after: the sand goes pale round the boot and darkens again"
+ },
+ "sand.groove": {
+  "ok": true,
+  "text": "sand-groove: a long groove with raised sides; sand-dent0 and dent20: a body-shaped dent at the edge that fills"
+ },
+ "wx.fogbank": {
+  "ok": true,
+  "text": "fog-bank0 to 3 from the balcony: stars and wreck clear, then grey, then nothing past the rail"
+ },
+ "wx.stormorder": {
+  "ok": true,
+  "text": "storm-shore-before and after: bare sand before, planks and weed along the tide line at dawn"
+ },
+ "surf.puddles": {
+  "ok": true,
+  "text": "rain-puddle-dry and wet: the low spot in the yard fills and shines"
+ },
+ "surf.glass": {
+  "ok": true,
+  "text": "indoor-fogged, wiped: milky pane with runs, then the shape of a sleeve wiped clear"
+ },
+ "scare.1": {
+  "ok": true,
+  "text": "s-1: a yellow coat where there was none"
+ },
+ "scare.2": {
+  "ok": true,
+  "text": "s-2: a second small light in the dark window"
+ },
+ "scare.3": {
+  "ok": true,
+  "text": "s-3b: four chairs turned to the trapdoor"
+ },
+ "scare.14": {
+  "ok": true,
+  "text": "s-14: the Patience at the dock, empty"
+ },
+ "scare.17": {
+  "ok": true,
+  "text": "s-17: black hair spread in the kitchen sink"
+ },
+ "scare.18": {
+  "ok": true,
+  "text": "s-18: a sheet hangs over the mirror"
+ },
+ "scare.21": {
+  "ok": true,
+  "text": "s-21: the window stands open at the bottom"
+ },
+ "scare.22": {
+  "ok": true,
+  "text": "s-22b: a grey face and a raised hand at the glass"
+ },
+ "scare.23": {
+  "ok": true,
+  "text": "s-23: a man in braces sits on the bed with his face to the wall"
+ },
+ "scare.27": {
+  "ok": true,
+  "text": "s-27z: somebody in yellow stands on black water in the beam"
+ },
+ "scare.30": {
+  "ok": true,
+  "text": "s-30b: the moon in the wrong place"
+ },
+ "scare.33": {
+  "ok": true,
+  "text": "s-33: the back of a head over a yellow collar, in the last frame"
+ },
+ "scare.34": {
+  "ok": true,
+  "text": "s-34: the glass is fogged before it is near him"
+ },
+ "scare.35": {
+  "ok": true,
+  "text": "s-35b: a body in the yellow coat, the tag reads KEEPER"
+ }
+}
