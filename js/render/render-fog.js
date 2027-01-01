@@ -94,6 +94,11 @@ export function patchChunks() {
   else ShaderChunk.lights_pars_begin = src
     .replace('#if NUM_SPOT_LIGHTS > 0', '#if NUM_SPOT_LIGHTS > 0\n' + FOG_GLSL + SPOT)
     .replace(call, call + '\n\t\t\tlight.color *= dtSpot( spotLight.position, geometryPosition, lVector, lightDistance, spotLight.distance );');
+  // No surface is darker than 0.02 or brighter than 0.8 of the light that falls on it, whatever its picture, tint, dirt and wetness make of it: nothing real is. The sea (DT_SEA) has its own colour of depth.
+  for (const k of ['lights_physical_fragment', 'lights_lambert_fragment', 'lights_phong_fragment']) if (ShaderChunk[k] && !ShaderChunk[k].includes('dtAlb')) ShaderChunk[k] = `#ifndef DT_SEA
+  { float dtAlb = dot( diffuseColor.rgb, vec3( .2126, .7152, .0722 ) ); diffuseColor.rgb = ( diffuseColor.rgb + max( 0., .02 - dtAlb ) ) * min( 1., .8 / max( dtAlb, .02 ) ); }
+#endif
+` + ShaderChunk[k];
   // ShaderLib took copies of the chunk text when three.js loaded only through #include, so the chunks above are enough;
   // the uniforms, though, were merged already and must be added to each.
   UniformsLib.fog.dtFog = { value: FOG }; UniformsLib.lights.dtFog = { value: FOG };

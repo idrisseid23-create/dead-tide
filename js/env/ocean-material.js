@@ -131,7 +131,7 @@ export function createSeaMaterial(ctx, strip) {
     let v = sh.vertexShader; v = put(v, 'common', '#include <common>\n' + VERT_PARS); v = put(v, 'beginnormal_vertex', 'vec3 objectNormal=vec3(0.,1.,0.);'); v = put(v, 'begin_vertex', VERT); sh.vertexShader = v;
     let f = sh.fragmentShader; f = put(f, 'common', '#include <common>\n' + FRAG_PARS); f = put(f, 'map_fragment', FRAG(WN)); f = put(f, 'roughnessmap_fragment', 'float roughnessFactor=seaRough;');
     f = put(f, 'normal_fragment_begin', 'float faceDirection=1.; vec3 normal=normalize((viewMatrix*vec4(N,0.)).xyz), nonPerturbedNormal=vec3(0.,0.,1.);'); f = put(f, 'normal_fragment_maps', '');
-    f = put(f, 'lights_physical_fragment', '#include <lights_physical_fragment>\nmaterial.specularColor=material.specularColorBlended=vec3(.02);'); f = put(f, 'lights_fragment_maps', FRAG_END); f = put(f, 'lights_fragment_end', '#include <lights_fragment_end>\n' + FRAG_ENV);
+    f = put(f, 'lights_physical_fragment', '#define DT_SEA\n#include <lights_physical_fragment>\nmaterial.specularColor=material.specularColorBlended=vec3(.02);'); f = put(f, 'lights_fragment_maps', FRAG_END); f = put(f, 'lights_fragment_end', '#include <lights_fragment_end>\n' + FRAG_ENV);
     f = put(f, 'opaque_fragment', FRAG_OUT); if (strip) f = put(f, 'fog_fragment', FOG_STRIP); sh.fragmentShader = f;
   };
   m.customProgramCacheKey = () => `sea${strip ? 's' : ''}${WN}`; return m;

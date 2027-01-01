@@ -547,7 +547,7 @@ vec3 gRun(vec2 u,float n,float amt){ float c=floor(u.x*n); vec3 h=gH3(vec2(c,vG.
     },
     update() {
       if (!mesh) return;
-      const up = P.room === "lamp" || P.room === "balcony", key = up ? "lamp" : P.room;
+      const up = P.room === "lamp" || P.room === "balcony", B = ctx.sys.tower?.mats?.U?.uBroken?.value, key = up ? "lamp" + (B ? B[0] + B[1] * 2 + B[2] * 4 + B[3] * 8 + B[4] * 16 + B[5] * 32 + B[6] * 64 + B[7] * 128 : "") : P.room;
       const on = api.wet > 0.03 && (up || glass.panes.some((q2) => q2.room === key));
       if (!on) {
         mesh.visible = false;
@@ -562,7 +562,7 @@ vec3 gRun(vec2 u,float n,float amt){ float c=floor(u.x*n); vec3 h=gH3(vec2(c,vG.
       shown = key;
       let n = 0;
       if (up) for (let k = 0; k < 8; k++) {
-        if (S.lamp.broken?.[k]) continue;
+        if (B?.[k]) continue;
         const a = k * Math.PI / 4;
         put(n++, Math.sin(a) * 2.6, TOP + 23.73, -Math.cos(a) * 2.6, Math.PI - a + Math.PI, 1.92, 2.94, k);
       }

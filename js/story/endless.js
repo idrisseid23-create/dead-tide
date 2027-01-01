@@ -8,8 +8,9 @@ import night2 from './night2.js'; import night5 from './night5.js'; import { daw
 import { freshRun } from '../core/state.js'; import { TOP, ROOMS } from '../core/map.js'; import { plan, dayOf, today, CARD, cardText } from './endless-plan.js'; import { PAGE } from './weekly-pages.js'; import { makeCards } from './endless-cards.js'; import { makeCrossing } from './ninth.js';
 const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
 export const NIGHT_S = 540, wordFor = (n) => WORDS[n] || String(n); const RATE = 1 / 72, LAMP_Y = ROOMS.find(r => r.id === 'lamp').y;
+const lent = new Map();      // what was borrowed: kept with the module, as the scripts are
 export default function create(ctx) {
-  const S = ctx.state, bus = ctx.bus, lent = new Map(); let N = null, tonight = null, wrapped = false; const D = dayOf(today()), cards = makeCards(ctx, () => api.on ? tonight : null), crossing = makeCrossing(ctx, D);
+  const S = ctx.state, bus = ctx.bus; let N = null, tonight = null, wrapped = false; const D = dayOf(today()), cards = makeCards(ctx, () => api.on ? tonight : null), crossing = makeCrossing(ctx, D);
   const run = () => S.run, E = () => S.run.endless;
   const api = {
     get on() { return !!E() && !E().over && (S.mode === 'night' || S.mode === 'dawn'); }, get open() { return Object.keys(S.perm.endings || {}).length > 0; }, get n() { return E()?.n || 0; }, get tonight() { return tonight; }, get links() { return E() ? tonight?.links ?? 28 : 28; }, day: D, get weekly() { return D.weekly; },
@@ -22,7 +23,7 @@ export default function create(ctx) {
     startDaily() { api.leave(); ctx.save.use?.('daily'); fresh(D.seed, D); night(1); return true; },
     leave() { give(); tonight = null; S.clock.rate = RATE; ctx.save.use?.('run'); cards.off(); },
     init() {
-      N = ctx.sys.night; if (!N) return; for (const k of ['toTitle', 'newRun', 'continueRun']) { const f = N[k]; if (f) N[k] = (...a) => { api.leave(); return f.apply(N, a); }; }
+      N = ctx.sys.night; if (!N) return; for (const k of ['toTitle', 'newRun', 'continueRun']) { const f = N[k]; if (f) N[k] = (...a) => { api.leave(); return f.apply(N, a); }; } const begin = N.start; N.start = (...a) => { if (!E()) give(); return begin.apply(N, a); };      // a night of the main run always has its own script
       const three = N.endingThree; N.endingThree = () => api.on ? N.lost('') : three?.();
       const B = ctx.sys.bodies; if (B?.draw && !wrapped) { wrapped = true; const draw = B.draw; B.draw = () => { const w = run().weekly; if (w && !(run().used || used()).includes(w)) return w; return draw(); }; }
       cards.init(); crossing.init();

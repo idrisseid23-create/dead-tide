@@ -49,7 +49,7 @@ export function makeParts(ctx, obj, anchorV) {
       b.x = clamp(b.x + b.vx * dt, -.7, .7); b.z = clamp(b.z + b.vz * dt, -.7, .7);
     }
     let wall = 0; for (let i = 0; i < S.enemies.length; i++) { const E = S.enemies[i]; if (!E.gone && !E.inside && E.y > TOP + .8 && E.y < DECK && Math.hypot(E.x, E.z) < 6) wall++; }
-    if (wall) for (const b of bulbs) if (b.room === 'workshop') { b.vx += Math.sin(t * 2.9) * .5 * Math.min(3, wall) * dt; b.vz += Math.cos(t * 2.3) * .42 * Math.min(3, wall) * dt; }      // weight on the wall outside: the bare bulb feels it
+    if (wall) for (const b of bulbs) if (b.room === 'workshop') { b.vx += Math.sin(t * 2.9) * .09 * Math.min(3, wall) * dt; b.vz += Math.cos(t * 2.3) * .1 * Math.min(3, wall) * dt; }      // weight on the wall outside: the bare bulb feels it
     for (const id in open) if (now[id] !== open[id]) { const d = open[id] - now[id], st = dt / (id === 'trapdoor' ? 2.2 : 1.1); now[id] = Math.abs(d) <= st ? open[id] : now[id] + Math.sign(d) * st; pose(id); }
   }
 

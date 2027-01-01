@@ -19,10 +19,10 @@ export function createRain(ctx, rng) {
       vertexShader: `${AIR_LIGHT} attribute vec4 aQ; uniform vec3 uCam,uFall,uVel; uniform vec4 uAmt; uniform float uPx,uT; varying vec4 vC; varying vec3 vQ;
 void main(){ vec4 aS=fract(aQ+position.z*vec4(.373,.617,.239,0.)); const vec3 B=vec3(${BX}.,${BY}.,${BX}.); bool wet=uAmt.z>.5; bool hail=!wet&&aS.z<uAmt.y*.5; float on=wet?step(aS.w,.3):hail?1.:step(aS.w,uAmt.x);
   vec3 f=uFall*(hail?1.45:.85+.3*aS.z); if(wet) f=uFall*.0+vec3(sin(uT*.13+aS.x*40.),sin(uT*.11+aS.y*30.)-uT*.02,cos(uT*.09+aS.z*50.))*.8;
-  vec3 r=mod(aS.xyz*B+f-uCam,B)-B*vec3(.5,.42,.5), p=uCam+r; vec3 v=hail?uVel*1.45:uVel*(.85+.3*aS.z); float d=length(r), len=wet?.004+.008*aS.y:hail?.03:(.12+.14*uAmt.x)*(.6+.8*aS.y), w=wet?len*.5:hail?.005:.0009+.0009*aS.y;
+  vec3 r=mod(aS.xyz*B+f-uCam,B)-B*vec3(.5,.42,.5), p=uCam+r; vec3 v=hail?uVel*1.45:uVel*(.85+.3*aS.z); float d=length(r), len=wet?.004+.008*aS.y:hail?.045:(.12+.14*uAmt.x)*(.6+.8*aS.y), w=wet?len*.5:hail?.0075:.0009+.0009*aS.y;
   float want=max(w,uPx*d*.62), a=w/want; w=want; vec3 dir=wet?vec3(0.,1.,0.):normalize(v), side=normalize(cross(dir,normalize(r)+1e-4)); p+=side*w*position.x-dir*len*(position.y-.5);
   on*=(wet?1.:openSky(p))*smoothstep(${(BX / 2).toFixed(1)},${(BX / 2 - 3).toFixed(1)},length(r.xz))*smoothstep(.5,2.2,d); vec4 mvPosition=viewMatrix*vec4(p,1.); gl_Position=on<.01?vec4(2.,2.,2.,1.):projectionMatrix*mvPosition;
-  float al=sqrt(a)*on*(wet?.5:hail?.9:.8); vec3 L=airLight(mvPosition.xyz); L/=1.+2.4*max(L.r,max(L.g,L.b)); vC=vec4(L*(hail?.5:wet?.5:.09+.26*aS.y*aS.y*aS.y),al); /* near drops in the torch must not burn white */ vQ=vec3(position.x,position.y*2.-1.,wet||hail?1.:0.);
+  float al=sqrt(a)*on*(wet?.5:hail?.9:.8); vec3 L=airLight(mvPosition.xyz); L/=1.+2.4*max(L.r,max(L.g,L.b)); vC=vec4(L*(hail?.8:wet?.5:.09+.26*aS.y*aS.y*aS.y),al); /* near drops in the torch must not burn white */ vQ=vec3(position.x,position.y*2.-1.,wet||hail?1.:0.);
   #include <fog_vertex>
 }`, fragmentShader: `#include <common>
 #include <fog_pars_fragment>

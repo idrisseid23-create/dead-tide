@@ -10,7 +10,7 @@ import "../core/part-M3WFDSJA.js";
 // js/actors/wick.js
 var DECK = TOP + 21.6;
 var PI = Math.PI;
-var PLACE = { north: [0, DECK, -3.2, 0, "sit"], lamp: [1.62, DECK, 0.95, -0.5, "sit"], stove: [2.2, TOP, 0.62, 1.45, "loaf"], bunk: [1.72, TOP + 10.8 + 0.5, 2.02, 2.4, "loaf"], service: [-0.95, TOP + 18, -1.45, 2.4, "sit"] };
+var PLACE = { north: [0, DECK, -3.2, 0, "sit"], lamp: [1.22, DECK, -1.44, 0.35, "sit"], stove: [2.2, TOP, 0.62, 1.45, "loaf"], bunk: [1.72, TOP + 10.8 + 0.5, 2.02, 2.4, "loaf"], service: [-1.66, TOP + 18, 0.62, 1.3, "sit"] };
 var BED = [1.7, DECK, -1, 0.6, "sleep"];
 var GONE = { 1: [[4.9, 6.05]], 2: [[7.2, 8.4]], 3: [[0.55, 1.7], [3.5, 4.5]], 4: [[1.05, 1.95]], 5: [[4.4, 8.6]] };
 var THREAT = /* @__PURE__ */ new Set(["climber", "bloated", "grabber", "passenger", "diver", "tangle", "crowe"]);
@@ -62,7 +62,7 @@ function create(ctx) {
   const ring = (a, r) => new V(Math.sin(a) * r, DECK, -Math.cos(a) * r);
   function walkIn(inward) {
     const q = spot("lamp"), to = Math.atan2(q[0], -q[2]), way = [ring(0, 3.2), ring(-0.4, 3.2), ring(-0.8, 3.2), ring(-1.2, 3.2), ring(-PI / 2, 3.15), ring(-PI / 2, 2.1)];
-    for (let a = -PI / 2 - 0.5; a > to - 2 * PI + 0.3; a -= 0.5) way.push(ring(a, 1.85));
+    for (let a = -PI / 2 + 0.45; a < to - 0.3; a += 0.45) way.push(ring(a, 1.9));
     way.push(new V(q[0], DECK, q[2]));
     if (!inward) way.reverse();
     route.length = 0;

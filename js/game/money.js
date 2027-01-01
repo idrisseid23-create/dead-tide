@@ -21,7 +21,7 @@
 //   placed[] = { kind: 'barbed'|'oil'|'boards'|'rattle'|'salt', x, y, z, room, uses, hp, lit } (enemies read it, or call trapAt)
 //   weapons[id] = { lvl: 1..3, name }   ammo = { flare, bolt, shell }   damageOf() already includes the 10% a level
 import { makeSpots } from './lamp-spots.js';
-import { makeView } from './money-view.js'; import { makeTraps } from './money-traps.js'; import { makeOdd } from './money-odd.js'; import { makeMarks } from './money-mark.js';
+import { makeView } from './money-view.js'; import { makeTraps } from './money-traps.js'; import { makeOdd } from './money-odd.js'; import { makeBrass } from './money-brass.js'; import { makeMarks } from './money-mark.js';
 export const PAY = { wage: 50, ship: 60, fake: 40, body: 35, brass: 80, count: 20, survivor: 75, ring: 100 };
 export const WEAPONS = { // damage, seconds between blows, what it does beyond that (the enemies builder reads these)
   club: { dmg: 20, every: .9, down: 8 }, bat: { dmg: 30, every: 1, push: 3 }, gloves: { dmg: 18, every: .45, breaks: true }, axe: { dmg: 45, every: 1.5, net: 3 },
@@ -58,18 +58,18 @@ export const SECTIONS = { weapons: 'Weapons', traps: 'Traps and doors', lamp: 'L
 const CARRY = {
   aid: ['First aid tin', 'Lint, a pin, something brown in a bottle.', 'Use it'], pilchards: ['Tin of pilchards', 'For Wick.', 'Open it for Wick'], barbed: ['Barbed wire', 'Put it across a stair, or on a window sill.', 'Set it down here'], oil: ['Oil pan', 'Slippery. A flare will light it.', 'Set it down here'], boards: ['Window boards', 'Stand at a window.', 'Nail them up'],
   rattle: ['Tin cans on string', 'Shin height.', 'String them here'], salt: ['Salt', 'One line. It lasts till morning.', 'Pour it here'], glassEye: ['Glass eye', 'It wants to face a door.', 'Set it down here'], photo: ['A photo of tonight', 'Blurry.', 'Look at it'], frontKey: ['Your own front door key', 'You never lost it.', null],
-  ring: ["Somebody's wedding ring", 'Inside: C.B.', null], button: ['A small yellow button', 'It was in his fist.', null], wire: ['Plain wire', 'For tying one down.', null], bulbs: ['Spare bulbs', 'In the lamp room box.', null], cans: ['Fuel cans', 'In the shed.', null], collar: ['Collar with a bell', 'He is wearing it.', null], blanket: ['Wool blanket', 'By the lamp.', null],
+  ring: ["Somebody's wedding ring", 'Inside: C.B.', null], button: ['A small yellow button', 'It was in his fist.', null], wire: ['Plain wire', 'For tying one down.', null], bulbs: ['Spare bulbs', 'In the lamp room box.', null], cans: ['Fuel cans', 'In the shed.', null], collar: ['Collar with a bell', 'He is wearing it.', null], blanket: ['Wool blanket', 'By the lamp.', null], brass: ['Brass off the wreck', 'Pell pays eighty dollars for it at dawn.', null],
 };
 const HIDE = ['cottage', 'graves', 'shed', 'pools', 'dockHead', 'horn'];
 const DOOR = [0, 400, 700, 1100], NAMES = { club: 'club', bat: 'bat', gloves: 'gloves', axe: 'axe', flare: 'flare gun', harpoon: 'harpoon gun', shotgun: 'shotgun' };
 
 export default function create(ctx) {
   const S = ctx.state, bus = ctx.bus, byId = new Map(SHOP.map(i => [i.id, i]));
-  let ledger = {}, sold = {}, view = null, tr = null, odd = null, marks = null;
+  let ledger = {}, sold = {}, view = null, tr = null, odd = null, marks = null, brass = null;
   const run = () => S.run, traps = () => run().placed || (run().placed = []);
   const api = {
-    shop: SHOP, swaps: SWAPS, names: SCRATCHED, sections: SECTIONS, get ledger() { return ledger; }, get traps() { return tr; }, get odd() { return odd; }, get marks() { return marks; },
-    async init() { if (ctx.renderer) { view = makeView(ctx); await view.init(); } makeSpots(ctx).add({ id: 'body.ring', pos: (o) => ctx.sys.bodies?.headOf?.(o) ?? o.set(0, -99, 0), label: 'Give him his ring', hold: 1, when: () => run().items.ring > 0 && ctx.sys.bodies?.current?.who === 6, use: () => api.sellRing() }); odd.init(); marks.init(); },
+    shop: SHOP, swaps: SWAPS, names: SCRATCHED, sections: SECTIONS, get ledger() { return ledger; }, get traps() { return tr; }, get odd() { return odd; }, get marks() { return marks; }, get brass() { return brass; }, PAY,
+    async init() { if (ctx.renderer) { view = makeView(ctx); await view.init(); } makeSpots(ctx).add({ id: 'body.ring', pos: (o) => ctx.sys.bodies?.headOf?.(o) ?? o.set(0, -99, 0), label: 'Give him his ring', hold: 1, when: () => run().items.ring > 0 && ctx.sys.bodies?.current?.who === 6, use: () => api.sellRing() }); odd.init(); marks.init(); brass.init(); },
     reset() { ledger = {}; run().placed = traps().filter(t => t.kind !== 'salt' || t.night === nightId()); tr.reset(); odd.reset(); const lvl = run().upgrades.door || 1; S.door.max = DOOR[lvl]; S.door.hp = S.door.max; run().flags.wickFed = false; },
     earn(n, why = 'other') { if (why === 'wage' && ledger.wage) return; /* once a night, whoever asks */ run().cash += n; ledger[why] = (ledger[why] || 0) + n; bus.emit('money', { n, why, cash: run().cash }); },
     spend(n) { if (run().cash < n) return false; run().cash -= n; bus.emit('money', { n: -n, why: 'spent', cash: run().cash }); return true; },
@@ -131,12 +131,12 @@ export default function create(ctx) {
     wearTrap(t, n = 1) { t.uses -= n; if (t.uses <= 0 && t.hp <= 0) { const a = traps(), i = a.indexOf(t); if (i >= 0) a.splice(i, 1); } },
     sellRing() { if (!(run().items.ring > 0)) return; run().items.ring = 0; api.earn(PAY.ring, 'ring'); ctx.sys.bodies?.name?.(6, 'ring'); bus.emit('ring:given'); },
     applySwap(id) { const s = SWAPS.find(q => q.id === id); if (s && S.perm.swaps.includes(id)) s.apply(run()); },
-    fixed(dt) { const a = run().placed; if (a) for (let i = a.length - 1; i >= 0; i--) { const t = a[i]; if (t.lit > 0) { t.lit = Math.max(0, t.lit - dt); if (t.lit <= 0) a.splice(i, 1); } } tr.fixed(dt); odd.fixed(dt); },   // lit: seconds an oil pan still burns, and then it is an empty pan
-    update(dt) { view?.update(dt); odd.update(dt); marks.update(dt); },
+    fixed(dt) { const a = run().placed; if (a) for (let i = a.length - 1; i >= 0; i--) { const t = a[i]; if (t.lit > 0) { t.lit = Math.max(0, t.lit - dt); if (t.lit <= 0) a.splice(i, 1); } } tr.fixed(dt); odd.fixed(dt); brass.fixed(); },   // lit: seconds an oil pan still burns, and then it is an empty pan
+    update(dt) { view?.update(dt); odd.update(dt); marks.update(dt); brass.update(dt); },
     snapshot: () => ({ ledger: { ...ledger } }), restore(o) { ledger = { ...(o?.ledger || {}) }; },
   };
   function nightId() { const e = run().endless; return e ? 'e' + e.n : run().night; }
-  tr = makeTraps(ctx, api); odd = makeOdd(ctx, api); marks = makeMarks(ctx);
+  tr = makeTraps(ctx, api); odd = makeOdd(ctx, api); marks = makeMarks(ctx); brass = makeBrass(ctx, api);
   bus.on('dawn:start', () => { sold = {}; api.earn(PAY.wage, 'wage'); });
   bus.on('night:end', () => { run().flags.noSpares = false; });
   bus.on('ending', () => { const next = SWAPS.find(s => !S.perm.swaps.includes(s.id)); if (next) S.perm.swaps.push(next.id); });

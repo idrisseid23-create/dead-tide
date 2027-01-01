@@ -309,6 +309,111 @@ function makeThin(ctx) {
   });
 }
 
+// js/render/tex-fit.js
+var SOFT = /^(cloth|fabric|oilcloth|brass|mud|ship|skin_glove|oilskin|wood|stripe)_nrm$/;
+function createTexFit(ctx) {
+  const all = /* @__PURE__ */ new Map(), wait = /* @__PURE__ */ new Set(), seen = /* @__PURE__ */ new WeakSet(), cache = /* @__PURE__ */ new Map();
+  const side = (e) => {
+    const q = ctx.quality.name, m = Math.max(e.w, e.h), n = e.name;
+    if (q === "high" || m <= 512) return m;
+    if (q === "medium") return /_orm$/.test(n) || SOFT.test(n) ? 512 : /^(skin_|tower_macro)/.test(n) ? 1024 : m;
+    return /^(tower_lm|tower_atlas$|held_col)/.test(n) ? m / 2 : /^(skin_\w+_col|tower_macro)/.test(n) ? 1024 : m / 2 > 1024 ? 1024 : m / 2;
+  };
+  async function half(im, w, h, flip) {
+    return createImageBitmap(im, { resizeWidth: w, resizeHeight: h, resizeQuality: "high", premultiplyAlpha: "none", colorSpaceConversion: "none", imageOrientation: flip ? "flipY" : "none" });
+  }
+  function put(e, im, s) {
+    if (e.now === s && e.source.data === im) return;
+    const old = e.source.data;
+    for (const t of e.texs) t.dispose();
+    e.source.data = im;
+    for (const t of e.texs) t.needsUpdate = true;
+    e.now = s;
+    if (old !== e.full && old !== im) old?.close?.();
+  }
+  async function fit(e) {
+    const m = Math.max(e.w, e.h), s = Math.min(m, side(e));
+    if (s === e.want) return;
+    e.want = s;
+    if (s === m) return put(e, e.full, m);
+    try {
+      const k = s / m, im = await half(e.full, Math.round(e.w * k), Math.round(e.h * k), [...e.texs][0].flipY);
+      if (e.want === s) put(e, im, s);
+      else im.close?.();
+    } catch {
+      if (e.want === s) e.want = e.now;
+    }
+  }
+  function take(t) {
+    const im = t.image;
+    if (!im) {
+      wait.add(t);
+      return;
+    }
+    wait.delete(t);
+    let e = all.get(t.source);
+    if (!e) {
+      if (t.userData.shrunk || !(im instanceof HTMLImageElement || im instanceof ImageBitmap)) return;
+      const m = Math.max(im.width, im.height);
+      all.set(t.source, e = { source: t.source, full: im, w: im.width, h: im.height, name: t.name || "", now: m, want: m, texs: /* @__PURE__ */ new Set() });
+    }
+    e.texs.add(t);
+    fit(e);
+  }
+  function meet(t) {
+    if (!t?.isTexture || t.isRenderTargetTexture || t.isDataTexture || t.isCubeTexture || t.isDataArrayTexture || seen.has(t)) return;
+    seen.add(t);
+    take(t);
+  }
+  const mats = /* @__PURE__ */ new WeakSet(), look = (m) => {
+    if (!m || mats.has(m)) return;
+    mats.add(m);
+    for (const k in m) if (m[k]?.isTexture) meet(m[k]);
+    if (m.uniforms) for (const k in m.uniforms) {
+      const v = m.uniforms[k]?.value;
+      if (v?.isTexture) meet(v);
+      else if (Array.isArray(v)) {
+        for (const x of v) if (x?.isTexture) meet(x);
+      }
+    }
+  };
+  const early = () => {
+    for (const t of wait) if (t.image) take(t);
+  };
+  ctx.bus.on("load", () => {
+    if (ctx.ready) api.scan();
+    else early();
+  });
+  ctx.bus.on("night:start", () => api.scan());
+  const api = {
+    scan() {
+      ctx.scene.traverse((o) => {
+        const m = o.material;
+        if (m) {
+          if (Array.isArray(m)) for (const x of m) look(x);
+          else look(m);
+        }
+      });
+      early();
+    },
+    refit() {
+      for (const e of all.values()) fit(e);
+    },
+    stats() {
+      let n = 0, s = 0;
+      for (const e of all.values()) {
+        const k = e.now / Math.max(e.w, e.h);
+        if (k < 1) {
+          n++;
+          s += e.w * e.h * (1 - k * k) * 4 * 4 / 3 / 1048576;
+        }
+      }
+      return { pictures: all.size, smaller: n, savedMB: Math.round(s) };
+    }
+  };
+  return api;
+}
+
 // js/render/render-shaders.js
 import * as THREE2 from "three";
 var VERT = (
@@ -722,7 +827,7 @@ function create(ctx) {
   renderer.setPixelRatio(1);
   scene.fog = new THREE3.FogExp2(0, 2e-3);
   scene.fog.color = fogColor;
-  const thin = api.thin = makeThin(ctx);
+  const thin = api.thin = makeThin(ctx), texFit = api.texFit = createTexFit(ctx);
   const cam = camUniforms(), noise = makeNoise3D(), tri = new THREE3.BufferGeometry();
   tri.setAttribute("position", new THREE3.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const quad = new THREE3.Mesh(tri, void 0);
@@ -930,6 +1035,7 @@ function create(ctx) {
   bus.on("ready", () => {
     adoptMaterials(scene);
     thin.scan();
+    texFit.scan();
     scene.traverse((o) => {
       const m = o.material;
       if (m) for (const x of Array.isArray(m) ? m : [m]) for (const k in x) {
@@ -946,6 +1052,7 @@ function create(ctx) {
   });
   bus.on("quality", () => {
     dirty = true;
+    texFit.refit();
   });
   bus.on("player:rescued", () => {
     snap = true;

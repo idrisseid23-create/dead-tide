@@ -2,7 +2,7 @@
 // Pictures go to out/looks/<group>-<name>.png and one sheet per group out/looks-<group>.jpg. Measurements are printed and kept in out/proof/looks-look.json.
 // Env: Q quality (medium), W width (512), ONLY=name,name
 import { open, ROOT } from './lib.mjs'; import { execSync } from 'child_process'; import fs from 'fs'; import path from 'path';
-const W = +(process.env.W || 512), H = Math.round(W * 9 / 16), Q = process.env.Q || 'medium', ONLY = process.env.ONLY?.split(','), DIR = path.join(ROOT, 'out/looks'), OUT = path.join(ROOT, 'out/proof/looks-look.json'); fs.mkdirSync(DIR, { recursive: true });
+const W = +(process.env.W || 512), H = Math.round(W * 9 / 16), Q = process.env.Q || 'medium', ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null, DIR = path.join(ROOT, 'out/looks'), OUT = path.join(ROOT, 'out/proof/looks-look.json'); fs.mkdirSync(DIR, { recursive: true });
 const PAGE = () => { // small words for the scripts below
   const D = window.DT, P = D.state.player, R = Math.PI / 180, g = (x, z) => D.sys.ground.height(x, z); const T = window.T = { D, P, g, o: D.sys.particles.out, TOP: D.map.TOP,
     cam(x, up, z, yaw, pitch = 0, abs = false) { D.dbg.camera(x, abs ? up : Math.max(g(x, z), -5) + up, z, yaw * R, pitch * R); }, eye() { D.dbg.camera(); }, at(x, z, yaw = 0, pitch = 0, y) { D.dbg.camera(); D.sys.player.teleport(x, y ?? g(x, z) + .05, z, yaw * R, pitch * R); },
@@ -12,11 +12,12 @@ const PAGE = () => { // small words for the scripts below
 const G = {
   rain: [
     ['yard-dry', 'T.w("clear"); T.at(2,14,150); T.cam(2.4,1.6,12.6,155,-24); T.go(1); T.flash(true); T.draw(12); return T.D.state.weather.wet'],
-    ['yard-wet', 'T.w("downpour"); T.go(180); T.w("drizzle"); T.go(2); T.live(5); T.draw(8); return T.D.state.weather.wet'],
+    ['yard-wet', 'T.w("downpour"); T.go(180); T.live(5); T.draw(8); return T.D.state.weather.wet'],
+    ['puddle-dry', 'T.w("clear"); T.at(-8.6,8.6,-40,-26); T.flash(true); T.go(4); T.live(4); T.draw(6); return T.D.state.weather.wet'], ['puddle-wet', 'T.w("downpour"); T.go(180); T.at(-8.6,8.6,-40,-26); T.go(1); T.live(6); T.draw(6); return [T.D.state.weather.wet, T.D.sys.terrain.puddleLevel]'],
     ['roof', 'T.w("downpour"); T.at(29.5,-4.6,118,8); T.flash(true); T.go(4); T.live(8); T.draw(4); return T.o.gusts.drops'],
     ['drizzle', 'T.w("drizzle"); T.at(30,8,92,2); T.flash(true); T.go(3); T.live(5); T.draw(5)'], ['rain', 'T.w("rain"); T.go(3); T.live(5); T.draw(5)'], ['downpour', 'T.w("downpour"); T.go(3); T.live(5); T.draw(5)'], ['gale', 'T.w("gale"); T.go(3); T.live(5); T.draw(5)'],
     ['window', 'const p=T.o.glass.of("bunk","a"), r=Math.hypot(p.at.x,p.at.z); T.w("downpour"); T.D.dbg.weather({temp:11}); for (const q of T.o.glass.panes) q.fog=0; T.at(p.at.x*(1-.75/r),p.at.z*(1-.75/r),Math.atan2(p.at.x,-p.at.z)*57.3,-4,p.at.y-1.35); T.flash(true); T.go(2); T.live(4); T.draw(5)'],
-    ['hail', 'T.D.dbg.weather(null); T.w("hail"); T.at(3.7,1.1,70,-38,T.TOP+21.65); T.flash(true); T.go(4); T.live(8); T.draw(2); return T.P.room'],
+    ['hail', 'T.D.dbg.weather(null); T.w("hail"); T.at(3,15,150,-34); T.flash(true); T.go(5); T.live(8); T.draw(2); return [T.D.state.weather.hail, T.P.room]'],
   ],
   indoor: [
     ['prints5', 'T.w("downpour"); T.at(3,17,0); T.drive(1); T.go(3); T.at(.4,2.4,-10,-48,T.TOP+.02); T.go(.05); T.go(1.3); T.drive(0); T.go(.3); T.D.dbg.camera(.2,T.TOP+1.5,2.6,-.1,-.95); T.go(3.4); T.flash(true); T.live(3); T.draw(10); return [T.o.prints.sole,T.o.prints.count]'], ['prints45', 'T.go(40); T.draw(6); return T.o.prints.count'],

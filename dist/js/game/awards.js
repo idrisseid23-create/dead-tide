@@ -2,13 +2,16 @@ import "../core/part-M3WFDSJA.js";
 
 // js/game/forty-kit.js
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-var CELLS = { white: [0, 0, 16, 16], watch: [16, 0, 128, 128], card1: [160, 0, 90, 128], card2: [256, 0, 90, 128], card3: [352, 0, 90, 128], martin: [0, 136, 250, 110], lewis: [256, 136, 250, 110], fragile: [0, 256, 250, 120], letter: [256, 256, 170, 210], board: [0, 384, 240, 120], pulse: [256, 470, 256, 40] };
+var CELLS = { white: [0, 0, 16, 16], watch: [16, 0, 128, 128], card1: [160, 0, 90, 128], card2: [256, 0, 90, 128], card3: [352, 0, 90, 128], martin: [0, 136, 250, 110], lewis: [256, 136, 250, 110], fragile: [0, 256, 250, 120], letter: [256, 256, 170, 210], board: [0, 384, 240, 120], pulse: [256, 470, 256, 40], coal: [512, 0, 512, 512] };
+var SW = 1024;
+var SH = 512;
 function makeKit(ctx) {
   const T = ctx.THREE, v = new T.Vector3(), n = new T.Vector3(), c = new T.Color(), m = new T.Matrix4(), m2 = new T.Matrix4(), m3 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), cache = /* @__PURE__ */ new Map();
-  let printed = null;
+  let printed = null, soot = null, page = null;
   function sheet() {
     const cv = document.createElement("canvas");
-    cv.width = cv.height = 512;
+    cv.width = SW;
+    cv.height = SH;
     const g = cv.getContext("2d"), R = (a) => {
       let s = a * 9301 + 7;
       return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296;
@@ -160,14 +163,44 @@ function makeKit(ctx) {
       g.textBaseline = "middle";
       g.fillText("71  64  52  38  2", 6, h / 2 + 2);
     });
+    at("coal", () => {
+      const X = (x) => 256 + x * 25.6, Y = (y) => 290 - y * 25.6, line = (w, a, ...q2) => {
+        g.strokeStyle = `rgba(9,9,10,${a})`;
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(X(q2[0]), Y(q2[1]));
+        g.quadraticCurveTo(X(q2[2]), Y(q2[3]), X(q2[4]), Y(q2[5]));
+        g.stroke();
+      };
+      for (let i = 0; i < 900; i++) {
+        const a = rnd() * 6.28, d = Math.sqrt(rnd()) * 8;
+        g.fillStyle = `rgba(12,12,13,${0.03 + rnd() * 0.06})`;
+        g.beginPath();
+        g.ellipse(X(Math.cos(a) * d * 0.9), Y(Math.sin(a) * d * 1.05 + 1), 3 + rnd() * 16, 3 + rnd() * 9, rnd() * 3, 0, 7);
+        g.fill();
+      }
+      g.lineCap = "round";
+      g.filter = "blur(1.1px)";
+      for (const k of [7.3, 8.3, 9.4]) for (let i = 0; i < 2; i++) line(3.2, 0.8, -4.2 + rnd(), k, rnd() - 0.5, k + 0.55, 4.2 - rnd(), k - 0.1);
+      for (const s of [-1, 1]) {
+        line(4, 0.85, 1.9 * s, 0.6, 2.9 * s, -1.2, 3.1 * s, -3.6);
+        line(3, 0.8, 1.6 * s, 2.9, 3 * s, 2.2, 4.7 * s, 3.1);
+        line(2.4, 0.6, 1.9 * s, 2.2, 3.2 * s, 1.4, 4.9 * s, 2.3);
+        for (const k of [-0.9, -0.2, 0.5, 1.2]) line(2.4, 0.8, 4.9 * s, 4 + k * 0.5, 5.7 * s, 4 + k, 6.5 * s, 4 + k * 1.7);
+        line(3, 0.8, 0.5 * s, 5.2, 0.75 * s, 6, 0.6 * s, 6.9);
+        line(2.4, 0.6, 4.6 * s, -0.6, 5 * s, -2.6, 4.3 * s, -4.6);
+      }
+      line(3, 0.7, -1.6, -5.2, 0, -5.9, 1.6, -5.2);
+      g.filter = "none";
+    });
     const t = new T.CanvasTexture(cv);
     t.colorSpace = T.SRGBColorSpace;
     t.anisotropy = 4;
     t.flipY = false;
     return t;
   }
-  const mat = (k) => k === "print" ? printed ||= new T.MeshStandardMaterial({ name: "print", map: sheet(), vertexColors: true, roughness: 0.62, metalness: 0, alphaTest: 0.35, side: T.DoubleSide }) : ctx.sys.humans.mats.get(k);
-  function plain(g, colour, cell, skinI) {
+  const mat = (k) => k === "soot" ? soot ||= new T.MeshStandardMaterial({ name: "soot", map: page ||= sheet(), roughness: 0.8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }) : k === "print" ? printed ||= new T.MeshStandardMaterial({ name: "print", map: page ||= sheet(), vertexColors: true, roughness: 0.62, metalness: 0, alphaTest: 0.35, side: T.DoubleSide }) : ctx.sys.humans.mats.get(k);
+  function plain(g, colour, cell, skinI, mix) {
     g = g.index ? g.toNonIndexed() : g;
     const N = g.attributes.position.count, col = new Float32Array(N * 3), uv = new Float32Array(N * 2), si = new Uint16Array(N * 4), sw = new Float32Array(N * 4), u = g.attributes.uv, [cx, cy, cw, ch] = CELLS[cell] || CELLS.white;
     c.set(colour);
@@ -177,9 +210,17 @@ function makeKit(ctx) {
       col[i * 3 + 2] = c.b;
       si[i * 4] = skinI;
       sw[i * 4] = 1;
+      if (mix) {
+        const q2 = mix(v.fromBufferAttribute(g.attributes.position, i));
+        if (q2) {
+          si[i * 4 + 1] = q2[0];
+          sw[i * 4 + 1] = q2[1];
+          sw[i * 4] = 1 - q2[1];
+        }
+      }
       if (cell) {
-        uv[i * 2] = (cx + 1 + (u ? u.getX(i) : 0.5) * (cw - 2)) / 512;
-        uv[i * 2 + 1] = (cy + 1 + (1 - (u ? u.getY(i) : 0.5)) * (ch - 2)) / 512;
+        uv[i * 2] = (cx + 1 + (u ? u.getX(i) : 0.5) * (cw - 2)) / SW;
+        uv[i * 2 + 1] = (cy + 1 + (1 - (u ? u.getY(i) : 0.5)) * (ch - 2)) / SH;
       } else {
         uv[i * 2] = u ? u.getX(i) * 0.25 : 0;
         uv[i * 2 + 1] = u ? u.getY(i) * 0.25 : 0;
@@ -223,20 +264,23 @@ function makeKit(ctx) {
         size: h.size,
         hand: Math.abs(h.bones.f2L_1.position.y) / 0.097,
         h,
-        add(k, bone, g, colour = "#fff", { at = [0, 0, 0], rot = [0, 0, 0], scale = 1, cell = null } = {}) {
+        add(k, bone, g, colour = "#fff", { at = [0, 0, 0], rot = [0, 0, 0], scale = 1, cell = null, mix = null } = {}) {
           const i = B.get(bone);
           if (i === void 0) return;
-          g = plain(g, colour, k === "print" ? cell || "white" : null, i);
+          g = plain(g, colour, k === "print" ? cell || "white" : null, i, mix && ((p) => {
+            const q2 = mix(p);
+            return q2 && [B.get(q2[0]), q2[1]];
+          }));
           m.compose(v.set(...at), q.setFromEuler(e.set(...rot)), n.setScalar(scale));
           m2.copy(src.bindMatrix).invert().multiply(m3.copy(sk.boneInverses[i]).invert()).multiply(m);
           g.applyMatrix4(m2);
           put(k, g);
         },
         // a copy of some of his own surface, grown outward: gloves, wrappings, a fur coat, an apron. Follows him wherever he bends
-        skin(k, part, { bones, grow = 2e-3, colour = "#fff", test = null, axis = null }) {
+        skin(k, part, { bones, grow = 2e-3, colour = "#fff", test = null, axis = null, uv = null }) {
           const want = new Set(bones);
           for (const o of pick(part)) {
-            const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index, W = g.attributes.skinWeight, S = g.attributes.skinIndex, keep = new Uint8Array(P.count), out = new Float32Array(P.count * 3), col = new Float32Array(P.count * 3), base = axis && m.multiplyMatrices(sk.boneInverses[B.get(axis)], o.bindMatrix).clone();
+            const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index, W = g.attributes.skinWeight, S = g.attributes.skinIndex, keep = new Uint8Array(P.count), out = new Float32Array(P.count * 3), col = new Float32Array(P.count * 3), base = axis && new T.Matrix4().multiplyMatrices(sk.boneInverses[B.get(axis)], o.bindMatrix);
             for (let i = 0; i < P.count; i++) {
               let s = 0;
               for (let j = 0; j < 4; j++) if (want.has(sk.bones[S.getComponent(i, j)]?.name)) s += W.getComponent(i, j);
@@ -268,6 +312,11 @@ function makeKit(ctx) {
               nn[i * 3 + 2] = N.getZ(i);
               uu[i * 2] = U.getX(i);
               uu[i * 2 + 1] = U.getY(i);
+              if (uv) {
+                const q2 = uv(v.fromBufferAttribute(P, i).applyMatrix4(base));
+                uu[i * 2] = q2[0];
+                uu[i * 2 + 1] = q2[1];
+              }
               for (let j = 0; j < 4; j++) {
                 si[i * 4 + j] = S.getComponent(i, j);
                 sw[i * 4 + j] = W.getComponent(i, j);
@@ -351,8 +400,8 @@ var MAKE = {
   },
   5(k) {
     for (const s of ["L", "R"]) k.skin("cloth", "skin", { bones: HAND(s), grow: 28e-4, axis: "hand" + s, colour: (v, c) => {
-      const b = Math.abs(((v.y + v.z * 0.5) / 0.017 % 1 + 1) % 1 - 0.5) * 2, soot = Math.min(1, Math.max(0, (-v.y - 0.06) / 0.09));
-      c.setRGB(0.5, 0.47, 0.38).multiplyScalar((0.42 + 0.58 * Math.sqrt(b)) * (1 - soot * 0.78));
+      const b = Math.abs(((v.y + v.z * 0.5) / 0.017 % 1 + 1) % 1 - 0.5) * 2, soot = Math.min(1, Math.max(0, (-v.y - 0.13) / 0.05));
+      c.setRGB(0.74, 0.7, 0.6).multiplyScalar((0.34 + 0.66 * Math.sqrt(b)) * (1 - soot * 0.7));
     } });
   },
   6(k, T) {
@@ -362,16 +411,16 @@ var MAKE = {
   },
   7(k, T) {
     const y = -0.03, z = k.face("head", 0, y, 0.012, "skin");
-    k.add("metal", "head", new T.CylinderGeometry(32e-4, 42e-4, 0.078, 10), STEEL, { at: [6e-3, y, z - 0.028], rot: [Math.PI / 2, 0, 0.15] });
-    k.add("metal", "head", new T.SphereGeometry(88e-4, 12, 9), STEEL, { at: [6e-3, y - 6e-3, z - 0.066] });
+    k.add("metal", "head", new T.CylinderGeometry(28e-4, 38e-4, 0.07, 10), STEEL, { at: [6e-3, y, z - 0.028], rot: [Math.PI / 2, 0, 0.15] });
+    k.add("metal", "head", new T.SphereGeometry(75e-4, 12, 9), STEEL, { at: [6e-3, y - 5e-3, z - 0.06] });
     k.add("metal", "head", new T.BoxGeometry(15e-4, 0.011, 0.05), STEEL, { at: [6e-3, y - 8e-3, z - 0.034] });
     k.add("metal", "head", new T.TorusGeometry(5e-3, 1e-3, 5, 14), STEEL, { at: [6e-3, y - 0.018, z - 0.03] });
     k.add("cloth", "head", k.tube([[6e-3, y - 0.022, z - 0.03], [0.02, y - 0.05, z - 0.012], [0.045, y - 0.075, z + 0.02], [0.07, y - 0.09, z + 0.07]], 16e-4, 20), "#b9b4a2");
   },
   8(k, T) {
     for (const s of ["L", "R"]) for (let f = 2; f < 6; f++) for (let i = 0; i < 2; i++) {
-      const g = s === "L" ? -1 : 1, l = 0.02 + noise(f, i, g) * 0.016;
-      k.add("cloth", `f${f}${s}_3`, new T.BoxGeometry(16e-4, l, 26e-4 + noise(i, f, 2) * 2e-3), i ? "#8d8256" : "#37513f", { at: [g * 68e-4, -0.019 - l * 0.28, (i - 0.5) * 5e-3], rot: [(noise(f, 3, i) - 0.5) * 0.5, 0, g * 0.16] });
+      const g = s === "L" ? -1 : 1, l = 0.03 + noise(f, i, g) * 0.024;
+      k.add("cloth", `f${f}${s}_3`, new T.BoxGeometry(18e-4, l, 32e-4 + noise(i, f, 2) * 26e-4), i ? "#a89a68" : "#4a6a53", { at: [g * 68e-4, -0.019 - l * 0.32, (i - 0.5) * 5e-3], rot: [(noise(f, 3, i) - 0.5) * 0.5, 0, g * 0.16] });
     }
   },
   9(k, T) {
@@ -382,8 +431,19 @@ var MAKE = {
     k.add("metal", "handR", new T.TorusGeometry(0.043, 16e-4, 5, 26), STEEL, { at: [-0.012, -0.085, -0.262], rot: [Math.PI / 2, 1.2, 0] });
   },
   10(k, T) {
-    k.skin("cloth", "cloth", { bones: ["hips", "spine", "thighL", "thighR", "chest"], axis: "hips", grow: 65e-4, test: (v) => v.z < 0.012 && v.y > -0.46 && v.y < 0.17 && Math.abs(v.x) < 0.17, colour: (v, c) => c.set("#a8a595").multiplyScalar(v.y > 0.135 ? 0.6 : 0.82 + 0.18 * noise(Math.round(v.x * 30), Math.round(v.y * 9), 1)) });
-    const r = k.round("hips", 0.14, 0.02, "cloth", 0.24), z = r.z1 + 8e-3, tie = (p, w = 42e-4) => k.add("cloth", "hips", k.tube(p, w, 26), "#b5b1a0");
+    const nx = 14, ny = 16, g = new T.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position, low = (x, y) => k.face("hips", x, y, 0.03, "cloth");
+    for (let j = 0; j <= ny; j++) {
+      const y = 0.165 - j / ny * 0.56, w = 0.105 + Math.min(1, j / 5) * 0.05, zs = [];
+      for (let i = 0; i <= nx; i++) zs.push(Math.abs(i / nx - 0.5) > 0.47 ? 0 : low((i / nx - 0.5) * 2 * w, y));
+      const f = Math.min(...zs.slice(3, -3));
+      for (let i = 0; i <= nx; i++) {
+        const u = (i / nx - 0.5) * 2, own = zs[i] || zs[i ? i - 1 : 1] + 0.02, fall = j > 6 ? f + 5e-3 + 0.05 * u * u : own;
+        p.setXYZ(j * (nx + 1) + i, u * w, y, Math.min(own, fall) - (Math.abs(u) > 0.6 ? 0.028 : 0.011) - Math.sin(u * 9 + j * 0.3) * 35e-4 * Math.min(1, j / 8));
+      }
+    }
+    g.computeVertexNormals();
+    k.add("cloth", "hips", g, "#c9c6b6", { mix: (v) => v.y < -0.02 ? [v.x < 0 ? "thighL" : "thighR", Math.min(0.7, (-0.02 - v.y) * 3) * Math.min(1, Math.abs(v.x) * 14)] : null });
+    const r = k.round("hips", 0.14, 0.02, "cloth", 0.24), z = r.z1 + 8e-3, tie = (p2, w = 42e-4) => k.add("cloth", "hips", k.tube(p2, w, 26), "#b5b1a0");
     tie([[r.x0 - 3e-3, 0.14, 0], [r.x0 * 0.7, 0.142, z * 0.8], [0, 0.14, z], [r.x1 * 0.7, 0.142, z * 0.8], [r.x1 + 3e-3, 0.14, 0]]);
     for (const s of [-1, 1]) {
       tie([[0, 0.14, z + 6e-3], [s * 0.05, 0.168, z + 0.02], [s * 0.088, 0.15, z + 0.012], [s * 0.05, 0.128, z + 0.016], [0, 0.14, z + 8e-3]], 5e-3);
@@ -393,7 +453,7 @@ var MAKE = {
   },
   11(k, T) {
     for (const s of ["L", "R"]) {
-      k.skin("cloth", "skin", { bones: HAND(s), grow: 19e-4, axis: "hand" + s, test: (v) => v.y < 0.035, colour: (v, c) => c.setRGB(1.5, 1.5, 1.42) });
+      k.skin("cloth", "skin", { bones: HAND(s), grow: 19e-4, axis: "hand" + s, test: (v) => v.y < 0.035, colour: (v, c) => c.setRGB(1.15, 1.15, 1.1) });
     }
   },
   19() {
@@ -401,7 +461,7 @@ var MAKE = {
   20() {
   },
   21(k) {
-    k.skin("cloth", "skin", { bones: ["head", "jaw", "neck"], axis: "head", grow: 7e-4, test: (v) => v.z < 0.02 && coal(v.x, v.y) > 0.28, colour: (v, c) => c.setRGB(0.05, 0.05, 0.055) });
+    k.skin("soot", "skin", { bones: ["head", "jaw", "neck"], axis: "head", grow: 9e-4, test: (v) => v.z < 5e-3 && Math.abs(v.x) < 0.095 && v.y > -0.085 && v.y < 0.112, uv: (v) => [(512 + 256 + v.x * 2560) / 1024, (290 - v.y * 2560) / 512] });
   },
   22(k, T) {
     const w = k.round("shinL", -0.2, 0.03, "all", 0.12), z = w.z0 - 2e-3, g = new T.PlaneGeometry(0.085, 0.11, 6, 6), p = g.attributes.position;
@@ -412,8 +472,11 @@ var MAKE = {
   23(k, T) {
     for (let i = 0; i < 3; i++) {
       const g = new T.PlaneGeometry(0.058, 0.084);
-      g.translate(0, 0.05, 0);
-      k.add("print", "handR", g, "#fff", { at: [-0.034 - i * 12e-4, -0.095, -0.01], rot: [0, -Math.PI / 2, (1 - i) * 0.3], cell: "card" + (i + 1) });
+      g.translate(0, 0.034, 0);
+      g.rotateZ((1 - i) * 0.34);
+      g.rotateX(-Math.PI / 2);
+      g.rotateZ(-Math.PI / 2);
+      k.add("print", "handR", g, "#fff", { at: [-4e-3 - i * 14e-4, -0.085 - i * 4e-3, -0.028], rot: [0, -0.28, 0], cell: "card" + (i + 1) });
     }
   },
   24(k, T) {
@@ -428,9 +491,9 @@ var MAKE = {
   25() {
   },
   26(k, T) {
-    k.add("metal", "handR", new T.TorusGeometry(0.036, 24e-4, 7, 34), "#5d5a52", { at: [-0.02, -0.13, -0.01], rot: [0, Math.PI / 2, 0] });
+    k.add("metal", "handR", new T.TorusGeometry(0.026, 22e-4, 7, 30), "#5d5a52", { at: [-0.02, -0.12, -0.01], rot: [0, Math.PI / 2, 0] });
     for (let i = 0; i < 8; i++) {
-      const a = -2.5 + i * 0.33, y = -0.13 + Math.sin(a) * 0.036, z = -0.01 + Math.cos(a) * 0.036, b = 0.012 + noise(i, 2, 2) * 0.018, s = i % 2 ? 1 : -1, l = 0.05 + noise(i, 1, 4) * 0.02, dy = Math.sin(a), dz = Math.cos(a), P = (t, o) => [-0.02 - i * 16e-4 + o, y + dy * t * l, z + dz * t * l];
+      const a = -2.6 + i * 0.15, y = -0.12 + Math.sin(a) * 0.026, z = -0.01 + Math.cos(a) * 0.026, b = 8e-3 + noise(i, 2, 2) * 0.014, s = i % 2 ? 1 : -1, l = 0.042 + noise(i, 1, 4) * 0.016, dy = Math.sin(a), dz = Math.cos(a), P = (t, o) => [-0.02 - i * 16e-4 + o, y + dy * t * l + o * 0.6, z + dz * t * l - o * 0.5];
       k.add("metal", "handR", k.tube([P(0.05, 0), P(0.45, 0), P(0.72, s * b * 0.6), P(1, s * b * 1.7)], 26e-4, 12), i % 3 ? "#6a6250" : BRASS);
       k.add("metal", "handR", new T.TorusGeometry(68e-4, 18e-4, 5, 12), i % 3 ? "#6a6250" : BRASS, { at: P(0, 0), rot: [0, Math.PI / 2, 0] });
       k.add("metal", "handR", new T.BoxGeometry(22e-4, 8e-3, 0.011), i % 3 ? "#6a6250" : BRASS, { at: P(0.92, s * b * 1.4) });
@@ -446,10 +509,12 @@ var MAKE = {
     k.add("metal", "hips", new T.CylinderGeometry(5e-3, 6e-3, 0.06, 10), "#8b8d8c", { at: [0.1, 0.081, z - 0.066], rot: [-0.12, 0, 0] });
   },
   29(k, T) {
-    const w = k.round("handL", 0.03, 0.012, "skin"), R = (w.z1 - w.z0) / 2 + 12e-4, g = new T.CylinderGeometry(1, 1, 0.0185, 20, 1, true, 0.25, Math.PI - 0.5);
-    g.scale(w.x1 * 1 + 12e-4, 1, R);
-    k.add("print", "handL", g, "#fff", { at: [0, 0.03, (w.z0 + w.z1) / 2], cell: "pulse" });
+    const w = k.round("handL", 0.04, 0.035, "skin", 0.06), g = new T.CylinderGeometry(1, 1, 0.078, 10, 1, true, 0.95 - 0.36, 0.72), u = g.attributes.uv;
+    for (let i = 0; i < u.count; i++) u.setXY(i, u.getY(i), 1 - u.getX(i));
+    g.scale((w.x1 - w.x0) / 2 + 18e-4, 1, (w.z1 - w.z0) / 2 + 18e-4);
+    k.add("print", "handL", g, "#fff", { at: [(w.x0 + w.x1) / 2, 0.045, (w.z0 + w.z1) / 2], cell: "pulse" });
   },
+  // along the inside of the wrist
   30(k, T) {
     const g = round(T, 0.115, 0.165, 0.046, 0.012), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -514,19 +579,19 @@ var MAKE = {
     let n = 0;
     for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) {
       const x = (i - 2) * 0.054, d = (j - 1) * 0.056, r = low(x, 0.02, d);
-      k.add("oilskin", "hips", new T.TorusGeometry(0.016, 25e-4, 5, 18), "#2c1114", { at: r.at, scale: 0.8 });
+      k.add("oilskin", "hips", new T.TorusGeometry(0.016, 25e-4, 4, 14), "#2c1114", { at: r.at, scale: 0.8 });
       if ([1, 4, 7, 9, 13].includes(n++)) continue;
       const e = low(x, 0.026, d);
-      k.add("print", "hips", new T.SphereGeometry(0.0145, 16, 12), "#e4e2d8", { at: e.at, scale: 0.8 });
+      k.add("print", "hips", new T.SphereGeometry(0.0145, 12, 8), "#e4e2d8", { at: e.at, scale: 0.8 });
       const c = ["#3d5a63", "#5a4a2c", "#4c6152"][(i + j) % 3], q = (noise(i, j, 1) - 0.5) * 0.5;
-      k.add("print", "hips", new T.SphereGeometry(75e-4, 12, 8), c, { at: [e.at[0] + q * 8e-3, e.at[1] + q * 6e-3, e.at[2] - 66e-4], scale: 0.8 });
-      k.add("print", "hips", new T.SphereGeometry(36e-4, 10, 7), "#070707", { at: [e.at[0] + q * 0.01, e.at[1] + q * 8e-3, e.at[2] - 0.0106], scale: 0.8 });
+      k.add("print", "hips", new T.SphereGeometry(75e-4, 9, 5), c, { at: [e.at[0] + q * 8e-3, e.at[1] + q * 6e-3, e.at[2] - 66e-4], scale: 0.8 });
+      k.add("print", "hips", new T.SphereGeometry(36e-4, 7, 5), "#070707", { at: [e.at[0] + q * 0.01, e.at[1] + q * 8e-3, e.at[2] - 0.0106], scale: 0.8 });
     }
     const lid = new T.BoxGeometry(W * 0.8, D * 0.8, 0.012);
     k.add("oilskin", "hips", lid, "#2a1d14", { at: [0, 0.16 + D * 0.8 - 2e-3, zf - 0.03], rot: [-0.5, 0, 0] });
   },
   34(k) {
-    k.skin("cloth", "skin", { bones: ["f2L_3", "f3L_3", "f4L_3", "f5L_3"], axis: "handL", grow: 8e-4, colour: (v, c) => c.setRGB(0.62, 0.6, 0.55) });
+    k.skin("cloth", "skin", { bones: ["f2L_3", "f3L_3", "f4L_3", "f5L_3"], axis: "handL", grow: 8e-4, colour: (v, c) => c.setRGB(0.5, 0.47, 0.43) });
   },
   35(k, T) {
     tag(k, T, "martin");
@@ -567,8 +632,8 @@ var MAKE = {
     for (const s of [-1, 1]) {
       const line = [];
       for (let i = 0; i <= 6; i++) {
-        const x = s * (0.055 + i * 0.0135), y = -0.02 - i * 6e-3;
-        line.push([x, y, k.face("hips", x, y, 0.016, "cloth") - 2e-3]);
+        const x = s * (0.055 + i * 0.0135), y = 0.045 - i * 6e-3;
+        line.push([x, y, k.face("hips", x, y, 0.032, "cloth") - 3e-3]);
       }
       k.add("cloth", "hips", k.tube(line, 36e-4, 24), "#0d0d0e");
       for (let i = 0; i < 6; i++) {
@@ -600,11 +665,7 @@ function tag(k, T, cell, w = 0.098, h = 0.046) {
   const e = x + w * 0.42;
   k.add("cloth", "chest", k.tube([[e, y + 4e-3, z - 2e-3], [e - 0.012, y + 0.05, z - 4e-3], [4e-3, y + 0.085, k.face("chest", 0, y + 0.085) - 4e-3], [e - 0.022, y + 0.045, z - 1e-3], [e - 2e-3, y - 2e-3, z - 2e-3]], 14e-4, 26), CORD);
 }
-function coal(x, y) {
-  const a = Math.abs(x), l = (v, c, w) => Math.max(0, 1 - Math.abs(v - c) / w), b = [0.072, 0.085, 0.098].reduce((s, c) => Math.max(s, l(y, c + Math.cos(x * 40) * 3e-3, 32e-4) * (a < 0.045 ? 1 : 0)), 0);
-  return Math.max(b, l(a, 0.02 - y * 0.55, 45e-4) * (y < 0.012 && y > -0.045 ? 1 : 0), l(y, 0.026 - (a - 0.03) * 0.25, 36e-4) * (a > 0.014 && a < 0.058 ? 1 : 0), a > 0.046 && a < 0.066 ? Math.max(l(y, 0.044 + (a - 0.046) * 0.5, 28e-4), l(y, 0.034 - (a - 0.046) * 0.5, 28e-4)) : 0, l(a, 0, 3e-3) * (y > 0.048 && y < 0.064 ? 1 : 0), l(y, -0.055, 4e-3) * (a < 0.02 ? 1 : 0));
-}
-var HOLD = { 9: ["R", "grip", 1], 23: ["R", "grip", 0.55], 26: ["R", "grip", 0.8], 30: ["LR", "flat", 1], 32: ["R", "grip", 0.6], 37: ["LR", "flat", 1] };
+var HOLD = { 2: ["L", "dead", 0.8], 9: ["R", "grip", 1], 23: ["R", "grip", 0.55], 26: ["R", "grip", 0.8], 30: ["LR", "flat", 1], 19: ["LR", "grip", 0.7], 25: ["R", "flat", 0.8], 32: ["R", "grip", 0.6], 37: ["LR", "flat", 1] };
 function makeThings(ctx) {
   const S = ctx.state, kit = makeKit(ctx), on = /* @__PURE__ */ new Map();
   let t = 0, busy = false;
@@ -628,15 +689,7 @@ function makeThings(ctx) {
     if (q && up) {
       arms(h, q[0]);
       for (const s of q[0]) h.A.hand(s, q[1], q[2]);
-    } else if (q) h.A.hand("R", q[1] === "flat" ? "dead" : q[1], q[2]);
-    if (n === 19) {
-      if (up) for (const s of ["L", "R"]) {
-        h.A.limb("arm", s, 34, -12, 14);
-        h.A.limb("fore", s, 62, 0, 0);
-        h.A.limb("hand", s, -12, 30, 0);
-      }
-      for (const s of ["L", "R"]) h.A.hand(s, "grip", 0.74);
-    }
+    } else if (q) for (const s of q[0]) h.A.hand(s, q[1] === "flat" ? "dead" : q[1], q[2]);
     if (n === 20) h.lids(-0.22);
     if (n === 29 && up) {
       h.A.limb("arm", "L", 2, 40, 52);

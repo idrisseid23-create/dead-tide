@@ -15,7 +15,7 @@
 // Optional inputs from other systems: state.env.horizon [r,g,b] linear (replaces my own fog colour), state.env.exposure
 // (multiplier, 1 = normal), state.weather {fog, fogTop, rain, wind, windDir, fogX, fogZ}.
 import * as THREE from 'three';
-import { FOG, patchChunks, adoptMaterials } from './render-fog.js'; import { makeThin } from './thin.js';
+import { FOG, patchChunks, adoptMaterials } from './render-fog.js'; import { makeThin } from './thin.js'; import { createTexFit } from './tex-fit.js';
 import { camUniforms, makeVolume, makeBloom, makeEye, makeFinal, makeNoise3D, makeSkyHaze } from './render-shaders.js';
 
 const OPEN = 1.5, CLOSE = .4; // seconds for the eye to get 95 % used to dark and to light
@@ -44,7 +44,7 @@ export default function create(ctx) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.info.autoReset = false; renderer.setPixelRatio(1);
   scene.fog = new THREE.FogExp2(0x000000, .002); scene.fog.color = fogColor;
 
-  const thin = api.thin = makeThin(ctx);
+  const thin = api.thin = makeThin(ctx), texFit = api.texFit = createTexFit(ctx);
   const cam = camUniforms(), noise = makeNoise3D(), tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const quad = new THREE.Mesh(tri, undefined); quad.frustumCulled = false; const qScene = new THREE.Scene(); qScene.add(quad); qScene.matrixWorldAutoUpdate = false; const qCam = new THREE.Camera();
   const haze = new THREE.Mesh(tri, makeSkyHaze(fogColor)); haze.name = 'sky haze'; haze.frustumCulled = false; haze.renderOrder = -1; scene.add(haze); // see-through sky parts (stars, clouds) need renderOrder -2 or lower
@@ -115,8 +115,8 @@ export default function create(ctx) {
   api.read = () => { renderer.readRenderTargetPixels(rtEye[eyeI], 0, 0, 1, 1, px); return { exposure: h2f(px[0]), want: h2f(px[1]), meter: h2f(px[2]) }; };
   api.targets = () => [rtScene, ...rtVol, rtBloom, ...rtEye].filter(Boolean);
   api.init = () => { const L = ctx.sys.lights; if (L) { thin.wrap(L.beam, 'beam'); thin.wrap(L.flash, 'flash'); thin.wrap(L.moon, 'moon'); } build(); adoptMaterials(scene); for (const m of [vol, bloomM, eyeM, finalM]) { quad.material = m; renderer.compile(qScene, qCam); } };
-  bus.on('ready', () => { adoptMaterials(scene); thin.scan(); scene.traverse(o => { const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) for (const k in x) { const t = x[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) try { renderer.initTexture(t); } catch {} } }); });
-  bus.on('night:start', () => { snap = true; }); bus.on('quality', () => { dirty = true; }); bus.on('player:rescued', () => { snap = true; });
+  bus.on('ready', () => { adoptMaterials(scene); thin.scan(); texFit.scan(); scene.traverse(o => { const m = o.material; if (m) for (const x of Array.isArray(m) ? m : [m]) for (const k in x) { const t = x[k]; if (t?.isTexture && t.image && !t.isRenderTargetTexture) try { renderer.initTexture(t); } catch {} } }); });
+  bus.on('night:start', () => { snap = true; }); bus.on('quality', () => { dirty = true; texFit.refit(); }); bus.on('player:rescued', () => { snap = true; });
   bus.on('settings', ({ key: k, value }) => { if (k === 'fov') { camera.fov = value; camera.updateProjectionMatrix(); } });
   return api;
 }

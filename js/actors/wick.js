@@ -8,7 +8,7 @@
 import { TOP } from '../core/map.js'; import { makeSpots, note } from '../game/lamp-spots.js';
 const DECK = TOP + 21.6, PI = Math.PI;
 // x, y, z, yaw, what he does there
-const PLACE = { north: [0, DECK, -3.2, 0, 'sit'], lamp: [1.62, DECK, .95, -.5, 'sit'], stove: [2.2, TOP, .62, 1.45, 'loaf'], bunk: [1.72, TOP + 10.8 + .5, 2.02, 2.4, 'loaf'], service: [-.95, TOP + 18, -1.45, 2.4, 'sit'] };
+const PLACE = { north: [0, DECK, -3.2, 0, 'sit'], lamp: [1.22, DECK, -1.44, .35, 'sit'], stove: [2.2, TOP, .62, 1.45, 'loaf'], bunk: [1.72, TOP + 10.8 + .5, 2.02, 2.4, 'loaf'], service: [-1.66, TOP + 18, .62, 1.3, 'sit'] };
 const BED = [1.7, DECK, -1.0, .6, 'sleep'];                                                       // on his blanket, by the lamp
 const GONE = { 1: [[4.9, 6.05]], 2: [[7.2, 8.4]], 3: [[.55, 1.7], [3.5, 4.5]], 4: [[1.05, 1.95]], 5: [[4.4, 8.6]] };   // the hours when nobody can find him: just before the worst of each night
 const THREAT = new Set(['climber', 'bloated', 'grabber', 'passenger', 'diver', 'tangle', 'crowe']), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -29,7 +29,8 @@ export default function create(ctx) {
   }
   const ring = (a, r) => new V(Math.sin(a) * r, DECK, -Math.cos(a) * r);
   function walkIn(inward) { // round the gallery to the west door, over the sill, and along the glass to his place. Or the same way out
-    const q = spot('lamp'), to = Math.atan2(q[0], -q[2]), way = [ring(0, 3.2), ring(-.4, 3.2), ring(-.8, 3.2), ring(-1.2, 3.2), ring(-PI / 2, 3.15), ring(-PI / 2, 2.1)]; for (let a = -PI / 2 - .5; a > to - 2 * PI + .3; a -= .5) way.push(ring(a, 1.85)); way.push(new V(q[0], DECK, q[2])); if (!inward) way.reverse(); route.length = 0; route.push(...way); api.at = inward ? 'lamp' : 'north';
+    const q = spot('lamp'), to = Math.atan2(q[0], -q[2]), way = [ring(0, 3.2), ring(-.4, 3.2), ring(-.8, 3.2), ring(-1.2, 3.2), ring(-PI / 2, 3.15), ring(-PI / 2, 2.1)]; for (let a = -PI / 2 + .45; a < to - .3; a += .45) way.push(ring(a, 1.9));      // the north side: the stairs come up through the south-east
+    way.push(new V(q[0], DECK, q[2])); if (!inward) way.reverse(); route.length = 0; route.push(...way); api.at = inward ? 'lamp' : 'north';
   }
   function step(to, sp, dt) { const dx = to.x - api.pos.x, dy = to.y - api.pos.y, dz = to.z - api.pos.z, d = Math.hypot(dx, dz), k = d > 1e-4 ? Math.min(1, sp * dt / d) : 1; api.pos.x += dx * k; api.pos.z += dz * k; api.pos.y += dy * k; if (d > .02) api.yaw += wrap(Math.atan2(dx, -dz) - api.yaw) * Math.min(1, dt * 8); steps += sp * dt; if (steps > .42) { steps = 0; if (S.run.items?.collar) snd('coin', { gain: .1, rate: 2.1 + .2 * Math.sin(n++), ref: 3 }); } api.pose = sp > 1.8 ? 'run' : 'walk'; return d * (1 - k) < .03; }
 

@@ -56,7 +56,7 @@ function create(ctx) {
     add(o) {
       const old = map.get(o.id);
       if (old) drop(old);
-      const it = { ...o, off: false };
+      const it = { ...o, off: false, scene: o.scene ?? o.id.startsWith("open.") };
       list.push(it);
       map.set(o.id, it);
       return () => drop(it);
@@ -122,7 +122,8 @@ function create(ctx) {
         for (let i = 0; i < list.length; i++) {
           const it2 = list[i];
           if (forced && it2.id !== forced) continue;
-          const s = score(it2, it2 === cur ? 0.12 : 0);
+          let s = score(it2, it2 === cur ? 0.12 : 0);
+          if (s >= 0 && it2.scene) s = Math.max(0, s - 0.02);
           if (s < 0 || s >= bs || !ok(it2)) continue;
           if (it2.needLook !== false && !forced && !clear(it2)) continue;
           bs = s;

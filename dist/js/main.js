@@ -297,7 +297,7 @@ function createAssets(bus2) {
         }
         return t;
       };
-      const orm = g("orm");
+      const orm = ["roughnessMap", "metalnessMap", "aoMap"].every((k) => k in o) ? null : g("orm");
       return new THREE.MeshStandardMaterial({ name, map: g("col", true), normalMap: g("nrm"), roughnessMap: orm, metalnessMap: orm, aoMap: orm, metalness: 1, roughness: 1, ...o });
     },
     async settled(ms = 2e4) {

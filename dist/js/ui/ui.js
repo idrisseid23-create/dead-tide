@@ -859,6 +859,7 @@ function create(ctx) {
         resolver = res;
         screenName = state.menu = name;
         lockOff();
+        if (name === "dead" || name === "ending") toasts = toasts.filter((q) => q.t || !q.e.classList.contains("saved"));
         screen = el("div", "screen");
         screen.dataset.name = name;
         screen.setAttribute("role", "dialog");

@@ -1224,7 +1224,8 @@ function outEvents(ctx, D, K, X, add) {
         if (q2) b = Math.atan2(q2.n.x, -q2.n.z);
       }
       let found = false;
-      for (const da of [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2]) {
+      const out = high() && Math.abs(Math.sin((b - ang(P)) / 2)) < 0.15;
+      for (const da of out ? [0.36, -0.36, 0.6, -0.6, 0.9, -0.9, 1.3, -1.3] : [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2]) {
         const a = b + da;
         r = 24;
         while (r < 120 && coast(Math.sin(a) * r, -Math.cos(a) * r) > -2) r++;
@@ -1251,7 +1252,7 @@ function outEvents(ctx, D, K, X, add) {
         let d = ang(q) - S.lamp.beam.yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         const k = S.lamp.on ? S.lamp.level * Math.exp(-((d / 0.17) ** 2)) : 0;
-        if (glow) glow.intensity = 190 * k;
+        if (glow) glow.intensity = 420 * k;
         if (k > 0.4) n += D.seen(q, 200) ? 1 / 30 : 0;
         if (n > 0.25 && k < 0.03) break;
       }
@@ -1263,14 +1264,15 @@ function outEvents(ctx, D, K, X, add) {
     } });
   }
   add(30, 3, 0.03, { once: true, big: true, bg: true, can: () => (P.room === "outside" || P.room === "balcony") && S.weather.cloud < 0.6 && S.weather.fog < 0.4 && !!ctx.sys.sky?.moonBlink, *run() {
+    const M = S.env.moonDir, x = M[0], y = M[1], z = M[2], off = () => M[0] * x + M[1] * y + M[2] * z < 0.85, sees = () => {
+      K.dir(v);
+      return v.x * M[0] + v.y * M[1] + v.z * M[2] > 0.62;
+    };
     ctx.sys.sky.moonBlink();
-    const lid = () => ctx.sys.sky.uniforms?.uLid?.value ?? 0;
-    const ok = yield* K.wait(() => lid() > 0.5, 110);
-    if (ok) {
-      yield* K.wait(() => lid() < 0.05, 6);
-      yield 1.4;
-      cap("the moon is in the wrong place");
-    }
+    if (!(yield* K.wait(() => off() && sees(), 130))) return;
+    yield 4.6;
+    if (sees()) cap("the moon is in the wrong place");
+    yield* K.wait(() => !off(), 80);
   } });
 }
 

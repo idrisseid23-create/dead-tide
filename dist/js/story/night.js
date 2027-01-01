@@ -523,7 +523,7 @@ function* ten(api, again = false) {
   yield api.say("june.n3.wind");
   yield () => state.clock.h >= 7;
   bellRun.stop();
-  const got = state.bodies.filter((b) => b.until && b.phase === "logged").length;
+  const got = state.bodies.filter((b) => b.until && ["slab", "logged"].includes(b.phase)).length;
   api.log(got ? `Ten on the sand. I brought in ${["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "all ten"][got]}.` : "Ten on the sand. I did not get to any of them.");
 }
 function* marigold(api) {

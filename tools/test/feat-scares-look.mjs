@@ -64,7 +64,7 @@ for (const n of list) {
   const s = S[n]; if (!s) { console.log('no shot', n); continue; }
   const r = await g.page.evaluate(async ([n, night, h, js, wx, dark]) => {
     const P = DT.state.player; H.fov = 0; H.hold = false; DT.sys.scares.sweep(); D.played.clear(); await H.night(night, h); DT.sys.render?.fade?.(0, 0); H.caps.length = 0; DT.state.lamp.beam.locked = false; P.flash = !dark; if (wx ?? (night === 2)) DT.dbg?.weather?.(wx || 'mist');   // Night 2 is thick fog until two: the pictures are taken in the thin hour
- await H.adv(1); H.caps.length = 0; try { await (0, eval)(`(async () => { ${js} })()`); } catch (e) { return { threw: e.stack }; }
+ await H.adv(4); H.caps.length = 0; try { await (0, eval)(`(async () => { ${js} })()`); } catch (e) { return { threw: e.stack }; }
     await new Promise(r => setTimeout(r, 1500)); DT.state.clock.running = false; const y = P.yaw, q = P.pitch, c = DT.camera; for (let i = 0; i < 13; i++) { P.yaw = y; P.pitch = q; if (H.hold) DT.sys.input.drive?.({ use: true }); if (i < 12) DT.advance(1 / 60); await null; if (H.fov) { c.fov = H.fov; c.updateProjectionMatrix(); } if (i === 10) for (let j = 0; j < 4; j++) DT.sys.render.render(.5); DT.draw(1 / 60); } DT.state.clock.running = true; for (const e of document.querySelectorAll('div,span')) if (!e.children.length && /^Click to look|^\d+(:\d+)? [ap]m$/.test(e.textContent)) e.style.visibility = 'hidden'; const k = DT.renderer.info.render; return { at: [P.x, P.y, P.z].map(v => +v.toFixed(2)), room: P.room, caps: H.caps.map(c => c.x), tris: k.triangles, calls: k.calls };
   }, [n, ...s]); console.log(n, JSON.stringify(r).slice(0, 500)); await g.shot(`scares/s-${n}`); files.push(`out/scares/s-${n}.png`);
 }

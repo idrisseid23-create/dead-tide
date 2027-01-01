@@ -2,13 +2,13 @@
 const TOP = 7.2, DEAD = ['joss', 'maud', 'sailor1', 'sailor2', 'sailor3', 'sailor4', 'sailor5', 'sailor6'], D2 = 57.2958;
 // A whole night with the lamp held at a given strength and nobody to fight them: what is sent, when, and how many are up at once
 async function night(T, n, cap, until = 10) {
-  const { D, S, P, E } = T, r = T.r, sent = [], two = {}; D.bot ??= { choose: () => 0 }; D.dbg.night(n, 0); T.clear(); T.god = true; let most = 0, at = 0, who = '', max = 0; S.run.laid = [];
+  const { D, S, P, E } = T, r = T.r, sent = [], two = {}; D.bot ??= { choose: () => 0 }; D.dbg.night(n, 0); T.clear(); T.god = true; let most = 0, at = 0, who = ''; S.run.laid = []; const off = D.bus.on('enemy:spawn', ({ e }) => { if (e.o?.planned) sent.push({ h: S.clock.h, type: e.type }); });
   for (let i = 0; i < 60 * 740; i++) {
     const L = S.lamp; L.fuel = 50; L.fault = false; L.cap = cap; for (let k = 0; k < 3; k++) L.bulbs[k] = 1; for (let k = 0; k < 8; k++) L.panes[k] = 0; if (n === 4) L.on = S.clock.h < 2.9 || S.clock.h > 5.5; else L.on = true; if (S.stir > 60) S.stir = 0; S.door.hp = Math.max(S.door.hp, 200);
     if (i % 30 === 0 && P.caught <= 0) D.sys.player.teleport(-26, D.sys.physics.terrain(-26, -12), -12, 0, 0); P.hp = 100; P.coat = false; D.advance(1 / 60); if (i % 8 === 0) { await null; await null; }
     let c = 0; for (const e of S.enemies) if (!e.gone && !['down', 'hide', 'leave', 'flee', 'away', 'guest'].includes(e.state) && e.type !== 'castaway') c++; if (c > most) { most = c; at = S.clock.h; who = S.enemies.filter(e => !e.gone).map(e => e.type + ':' + e.state).join(' '); } if (S.mode !== 'night' || S.clock.h >= until) break;
   }
-  for (const x of T.ev('enemy:spawn')) { const e = x.d.e; if (e.o?.planned) sent.push({ t: x.t, type: e.type }); } const t0 = T.LOG.find(x => x.n === 'night:start')?.t ?? sent[0]?.t ?? 0, groups = []; for (const s of sent) { const g = groups.at(-1); if (g && s.t - g.t < 14) { g.n++; if (s.type === 'bloated') g.b++; } else groups.push({ t: s.t, h: 0, n: 1, b: s.type === 'bloated' ? 1 : 0 }); } const hours = T.LOG.filter(x => x.n === 'night:hour'); for (const g of groups) { const h = hours.filter(x => x.t <= g.t).at(-1); g.h = h ? h.d.h + (g.t - h.t) / 72 : (g.t - t0) / 72; }
+  off?.(); const groups = []; for (const q of sent) { const g = groups.at(-1); if (g && q.h - g.h < .2) { g.n++; if (q.type === 'bloated') g.b++; } else groups.push({ h: q.h, n: 1, b: q.type === 'bloated' ? 1 : 0 }); }
   return { groups, most, at, who, h: S.clock.h, mode: S.mode, own: T.ev('enemy:spawn').filter(x => !x.d.e.o?.planned && x.d.e.type === 'climber').length };
 }
 const clock = (h) => `${Math.floor(h)}:${String(Math.round(h * 60 % 60)).padStart(2, '0')}`;
@@ -21,8 +21,7 @@ async function pushes(T, list) {
     const weak = await night(T, n, .25, n === 5 ? 4 : 10); top = Math.max(top, weak.most); ok &&= weak.most <= 5; rows.push(`the same night at a quarter of the light: ${weak.own} more on their own, most at once ${weak.most}${weak.most > 5 ? ' ' + weak.who : ''}`);
   } return [ok, rows.join('; ')];
 }
-export const nights = { 'enemy.pushes': (T) => pushes(T, [1, 2, 3]) };
-export const nights45 = { 'enemy.pushes': (T) => pushes(T, [4, 5]) };
+const one = (n) => ({ 'enemy.pushes': (T) => pushes(T, [n]) }); export const night1 = one(1), night2 = one(2), night3 = one(3), night4 = one(4), night5 = one(5);      // about a minute each in plain node
 
 const frame = (T, dt = 1 / 60) => { const s = T.D.sys; T.D.advance(dt); s.physics.update?.(dt); s.enemies.update(dt); s.bodies.update(dt); s.humans.update(dt); };
 const skinPts = (D, h, re, mesh = /skin/) => { const out = [], V = D.THREE.Vector3; for (const m of h.levels[0]) { if (!mesh.test(m.name + m.parent?.name)) continue; const g = m.geometry.attributes, p = g.position, j = g.skinIndex, w = g.skinWeight; for (let i = 0; i < p.count; i += 1) { let b = 0, bw = 0; for (let k = 0; k < 4; k++) { const x = w.getComponent(i, k); if (x > bw) { bw = x; b = j.getComponent(i, k); } } const bn = m.skeleton.bones[b].name; if (re.test(bn)) out.push(new V().fromBufferAttribute(p, i).applyMatrix4(m.bindMatrix)); } } return out; };

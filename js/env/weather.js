@@ -41,7 +41,7 @@ export default function create(ctx) {
     const veer = to[7] > .5 ? .9 : to[7] < from[7] - .4 ? .6 : .25; dir1 = (DIRS[night] ?? .75) + (ctx.rng() - .5) * veer * 2 + (to[7] > .5 ? -.5 : 0);
     dir1 = dir0 + ((dir1 - dir0 + Math.PI) % TAU + TAU) % TAU - Math.PI;
     if (to[7] > .5 && from[7] < .3) { cell = 0; bear = dir1 + Math.PI + (ctx.rng() - .5) * .8; }          // the storm starts low on the upwind horizon
-    if (seconds <= 0) { p = 1; for (let i = 0; i < NK; i++) cur[i] = to[i]; W.windDir = dir1; W.wet = Math.max(to[2] * 1.2, to[3] * .5, .3); write(0); ctx.bus.emit('weather:jump', { name }); }
+    if (seconds <= 0) { p = 1; for (let i = 0; i < NK; i++) cur[i] = to[i]; W.windDir = dir1; W.wet = clamp(Math.max(to[2] * 1.2, to[3] * .5), .3, 1); write(0); ctx.bus.emit('weather:jump', { name }); }
   }
   function write(dt) {
     const t = ctx.time.now; W.cloud = cur[1]; W.rain = cur[2]; W.fogTop = cur[4]; W.temp = cur[5]; W.pressure = cur[6]; W.storm = cur[7]; W.hail = cur[8];
