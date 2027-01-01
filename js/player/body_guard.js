@@ -29,7 +29,7 @@ export function createGuard(ctx, rig) {
       w0.copy(p); elbow(s, p, pole, e0); a.at[0].copy(e0); for (let i = 1; i < a.n; i++) a.at[i].copy(p).add(a.off[i]); if (a.n !== was || !a.fresh) for (let i = 0; i < a.n; i++) { if (!a.fresh || i >= was) { a.wall[N + i].on = false; feel(a, i, false); } } a.used = true;
       let any = false; for (let i = 0; i < a.n; i++) any ||= a.wall[i].on || a.wall[N + i].on; w.copy(w0); e.copy(e0);
       if (any && held !== 2) for (let it = 0; it < 6; it++) {
-        pushed = false;         out(e, R_ELBOW, a, e, 0); t.addVectors(e, w).multiplyScalar(.5); d.set(0, 0, 0); out(t, R_ARM, a, d, -1); e.add(d); if (!held) { w.add(d); t.copy(w); out(t, R_CUFF, a, w, -1); t.copy(w).add(a.off[1]); out(t, R_HAND, a, w, 1); for (let i = 2; i < a.n; i++) { o.copy(w).add(a.off[i]); out(o, R_END, a, w, i); } }
+        pushed = false; out(e, R_ELBOW, a, e, 0); t.addVectors(e, w).multiplyScalar(.5); d.set(0, 0, 0); out(t, R_ARM, a, d, -1); e.add(d); if (!held) { w.add(d); t.copy(w); out(t, R_CUFF, a, w, -1); t.copy(w).add(a.off[1]); out(t, R_HAND, a, w, 1); for (let i = 2; i < a.n; i++) { o.copy(w).add(a.off[i]); out(o, R_END, a, w, i); } }
         if (!pushed) break; if (!held) { d.subVectors(w, S); const l = d.length(), m = (la + lb) * .99; if (l > m) w.copy(S).addScaledVector(d, m / l); }
         d.subVectors(e, S); e.copy(S).addScaledVector(d, la / (d.length() || 1)); d.subVectors(w, e); const l = d.length() || 1, c = (l - lb) / l; if (held) e.addScaledVector(d, c); else { e.addScaledVector(d, c * .5); w.addScaledVector(d, -c * .5); } d.subVectors(e, S); e.copy(S).addScaledVector(d, la / (d.length() || 1));
       }

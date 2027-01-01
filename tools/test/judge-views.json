@@ -1,0 +1,22 @@
+[
+{"n":"01-title","night":1,"h":0.5,"js":"DT.sys.night.toTitle(); await DT.advanceA(3)","frames":20,"free":true,"restart":true},
+{"n":"02-kitchen","night":1,"h":0.5,"restart":true,"at":[1.9,7.25,1.9],"yaw":-46,"pitch":-8},
+{"n":"03-stairs","night":1,"h":0.5,"at":[2.2,11.0,0.6],"yaw":-70,"pitch":2},
+{"n":"04-bunk","night":1,"h":0.5,"at":[-1.2,18.05,1],"yaw":52,"pitch":-10},
+{"n":"05-lamp","night":1,"h":0.5,"at":[1.9,28.85,0.9],"yaw":-60,"pitch":4},
+{"n":"06-balcony","night":1,"h":0.5,"at":[3.3,28.9,0],"yaw":90,"pitch":-16},
+{"n":"07-path","night":1,"h":0.5,"at":[12,6.6,13],"yaw":100,"pitch":-5},
+{"n":"08-tower-from-path","night":1,"h":0.5,"at":[20,5.5,14],"yaw":-58,"pitch":22},
+{"n":"09-beach","night":1,"h":0.5,"at":[37,1.5,14],"yaw":60,"pitch":-12},
+{"n":"10-sand-close","night":1,"h":0.5,"at":[38,1.4,13],"yaw":80,"pitch":-58},
+{"n":"11-feet","night":1,"h":0.5,"at":[38,1.4,11],"yaw":0,"pitch":-80},
+{"n":"12-dock","night":1,"h":0.5,"at":[-6,1.9,34],"yaw":180,"pitch":-8},
+{"n":"13-boathouse","night":1,"h":0.5,"at":[35,1.85,-5.8],"yaw":0,"pitch":-12},
+{"n":"14-body","night":1,"h":1.6,"js":"const b=DT.state.bodies.find(b=>b.phase==='ashore'||b.phase==='open'); if(b){ DT.sys.player.teleport(b.x-1.5,b.y+.05,b.z+.4,0,0); window.J=b; DT.sys.player.look?.(b.x,b.y,b.z); const P=DT.state.player; P.yaw=Math.atan2(b.x-P.x,-(b.z-P.z)); P.pitch=-.72; }","free":true},
+{"n":"15-fog-beach","night":2,"h":2.4,"restart":true,"at":[36,1.5,12],"yaw":70,"pitch":-4},
+{"n":"16-graves","night":2,"h":2,"at":[-16,7.9,-19],"yaw":-43,"pitch":-8},
+{"n":"17-storm-beach","night":3,"h":2.8,"restart":true,"at":[33.5,2.1,16],"yaw":40,"pitch":-4},
+{"n":"18-storm-tower","night":3,"h":2.8,"at":[24,5.2,24],"yaw":-45,"pitch":24},
+{"n":"19-wreck","night":4,"h":4.2,"restart":true,"at":[88,1.2,100],"yaw":75,"pitch":4},
+{"n":"20-ship","night":5,"h":2.6,"restart":true,"at":[3.3,28.9,0],"yaw":90,"pitch":-10}
+]
