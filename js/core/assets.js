@@ -1,7 +1,7 @@
 // Loads models, textures and JSON with progress. Missing files never stop the game: they are listed in assets.missing.
 import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'; import { clone } from 'three/addons/utils/SkeletonUtils.js';
 export function createAssets(bus) {
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); const tl = new THREE.TextureLoader();
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); gl.register(p => { p.textureLoader = new THREE.TextureLoader(gl.manager); return { name: 'img_textures' }; });   /* pictures inside models load as <img>: the published page may not fetch blob: links */ const tl = new THREE.TextureLoader();
   const models = new Map(), tex = new Map(); let total = 0, done = 0, busy = 0;
   const A = {
     missing: [], clone,
