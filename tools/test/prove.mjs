@@ -1,0 +1,23 @@
+// Gathers what every area's tests and picture checks found into one file that is saved with the game, then marks the checklist from it.
+//   node tools/test/prove.mjs            builds proof/checklist.json and says what is open        --mark   also writes passes/proof into features.json
+// A feature passes only when its measured half passed AND, where it asks for a picture, somebody looked at one and found it right. Nothing here measures anything itself.
+// Sources: out/proof/<area>.json [{id,pass,proof}] from the areas; the groups below for areas that print groups; proof/seen.json {id:{ok,text}} for pictures looked at.
+import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { fileURLToPath } from 'url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), at = (...p) => path.join(ROOT, ...p), read = (f, d = null) => { try { return JSON.parse(fs.readFileSync(at(f), 'utf8')); } catch { return d; } }, text = (f) => { try { return fs.readFileSync(at(f), 'utf8'); } catch { return ''; } };
+const list = read('features.json'), need = new Map(list.map(o => [o.id, o])), got = new Map(), put = (id, pass, how, from) => { if (!need.has(id)) return; const o = got.get(id); if (o && o.from !== from && o.pass && !pass) { o.pass = false; o.how += ' // ' + how; return; } if (!o || pass || !o.pass) got.set(id, { pass: !!pass, how: String(how).slice(0, 900), from }); };
+for (const a of ['body', 'outside', 'story', 'tower', 'dead']) for (const r of [].concat(read(`out/proof/${a}.json`, [])).flatMap(x => Array.isArray(x) || x.id ? x : Object.values(x))) put(r.id, r.pass, r.proof, a);
+const GROUPS = read('proof/groups.json', {}), seen = read('proof/seen.json', {});     // groups: id -> [[log file, 'group' | {key, file}]...]
+for (const [id, parts] of Object.entries(GROUPS)) {
+  let ok = true; const how = []; for (const [file, key] of parts) {
+    if (file.endsWith('.json')) { const d = read(file), v = d?.[key]; const p = Array.isArray(v) ? v[0] : v?.ok ?? v?.pass; ok &&= !!p; how.push(`${key}: ${v === undefined ? 'not run' : Array.isArray(v) ? v[1] : JSON.stringify(v)}`); }
+    else { const t = text(file), line = t.split('\n').reverse().find(l => new RegExp(`^(pass|FAIL|PASS|ok)\\s+${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$)`).test(l.trim())); ok &&= !!line && /^(pass|PASS|ok)/.test(line.trim()); how.push(line ? line.trim() : `${key}: not run`); }
+  } put(id, ok, how.join(' // '), 'groups');
+}
+for (const f of fs.readdirSync(at('out/w3')).filter(f => f.endsWith('.log')).sort()) for (const l of text('out/w3/' + f).split('\n')) { const m = /^(PASS|FAIL) ([a-z]+\.[\w.]+) \| (.*)$/.exec(l.trim()); if (m) put(m[2], m[1] === 'PASS', m[3], f); }
+{ const mem = read('out/scares/memory.json', {}).rows || [], T = new Map(); for (const f of fs.existsSync(at('out/scares')) ? fs.readdirSync(at('out/scares')).filter(f => /^events-[\d_]+\.json$/.test(f)) : []) for (const e of read('out/scares/' + f, [])) if (!T.has(e.n) || e.ok) T.set(e.n, e);
+  for (const [n, e] of T) { const r = mem.find(m => m[0] === n); put('scare.' + n, e.ok && !e.err?.length && (n > 34 || !!r && Math.abs(r[1] - r[2]) < .03), `started from the test menu: ${e.ok ? 'ran' : 'did not run'} in the ${e.log?.room || 'open'}, ${JSON.stringify(e.f || {}).slice(0, 220)}${r ? `; asked for ${r[1]}, came ${r[2]} of the time over the simulated nights, ${r[3]} when it had been seen lately` : ''}`, 'scares'); } }
+for (const [id, v] of Object.entries(seen)) { const o = got.get(id); if (v.measured) put(id, v.ok, v.text, 'seen'); else if (!o) got.set(id, { pass: false, how: 'picture: ' + v.text + ' // nothing measured', from: 'seen' }); else { o.how += ` // picture ${v.ok ? 'right' : 'WRONG'}: ${v.text}`; if (!v.ok) o.pass = false; } }
+const rows = list.map(o => ({ id: o.id, pass: false, how: 'not tested', from: '', ...got.get(o.id) })); fs.mkdirSync(at('proof'), { recursive: true });
+fs.writeFileSync(at('proof/checklist.json'), '[\n' + rows.map(r => JSON.stringify(r)).join(',\n') + '\n]\n');
+const open = rows.filter(r => !r.pass); for (const r of open) console.log(`${r.id} | ${r.how.slice(-230)}`); console.log(`${rows.length - open.length} of ${rows.length} proven, ${open.length} open`);
+if (process.argv.includes('--mark')) { const by = new Map(rows.map(r => [r.id, r])); for (const o of list) { const r = by.get(o.id); o.passes = r.pass; o.proof = r.pass ? 'proof/checklist.json' : null; } fs.writeFileSync(at('features.json'), '[\n' + list.map(o => JSON.stringify(o)).join(',\n') + '\n]\n'); console.log(execFileSync('node', [at('tools/test/features.mjs')], { cwd: ROOT }).toString().trim().split('\n').slice(-3).join('\n')); }
