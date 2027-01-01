@@ -4,7 +4,7 @@ import { createRunner } from './script.js'; import { createSay } from './say.js'
 import { opening } from './opening.js'; import { dawn } from './dawn.js'; import { createTitle } from './title.js';
 import night1 from './night1.js'; import night2 from './night2.js'; import night3 from './night3.js'; import night4 from './night4.js'; import night5 from './night5.js';
 const NIGHTS = [null, night1, night2, night3, night4, night5], WORD = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
-const KEEP = ['tide', 'lamp', 'stir', 'ships', 'bodies', 'money', 'enemies', 'spots']; // systems that can be saved half way through a night
+const KEEP = ['tide', 'lamp', 'stir', 'ships', 'bodies', 'money', 'enemies', 'spots', 'flood', 'scares']; // systems that can be saved half way through a night
 export default function create(ctx) {
   const { state, bus, save } = ctx, R = createRunner(ctx), C = state.clock; let def = null, done = new Set(), lastHour = -1, over = false, title = null, cleanups = [];
   const api = {
@@ -22,7 +22,7 @@ export default function create(ctx) {
       def = NIGHTS[n]; if (!def) return api.toTitle(); state.run.night = n; ctx.rng.seed((state.run.seed ^ (n * 7919) ^ Math.round(at * 100)) >>> 0); C.h = at; api.clear(); def = NIGHTS[n]; C.h = at; C.checkpoint = at > 0; state.mode = 'night';
       if (at > 0 && cp) for (const k of KEEP) if (cp[k] !== undefined) try { ctx.sys[k]?.restore?.(structuredClone(cp[k])); } catch (e) { console.warn('restore', k, e); }
       for (const e of def.events) if (e.h < at) { done.add(e.id); e.skip?.(api); }
-      const w = def.weather.filter(x => x[0] <= at).pop(); ctx.sys.weather?.set?.(w ? w[1] : 'calm', 0);
+      if (def.weather) { const w = def.weather.filter(x => x[0] <= at).pop(); ctx.sys.weather?.set?.(w ? w[1] : 'calm', 0); } // normally env/weather.js runs each night's own plan
       const s = def.spawn?.(at) || [0, ctx.map.TOP, 5.9, 0]; ctx.sys.player?.teleport?.(s[0], s[1], s[2], s[3]); ctx.sys.player?.freeze?.(false); if (!ctx.sys.player) Object.assign(state.player, { x: s[0], y: s[1], z: s[2] });
       def.setup?.(api, at); C.running = true; api.fade(1, 0); api.fade(0, 2.5); ctx.sys.ui?.card?.(at ? ctx.sys.ui.screens.clock(at) : 'Night ' + WORD[n], at ? '' : def.title, 4); bus.emit('night:start', { n, at });
     },
@@ -30,7 +30,7 @@ export default function create(ctx) {
     fixed(dt) {
       title?.fixed(dt); R.step(dt); if (state.mode !== 'night' || !C.running || over) return;
       const a = C.h; C.h += dt * C.rate; if (Math.floor(C.h) !== lastHour) { lastHour = Math.floor(C.h); bus.emit('night:hour', { h: lastHour }); }
-      for (const w of def.weather) if (w[0] > a && w[0] <= C.h) ctx.sys.weather?.set?.(w[1], w[2] ?? 60);
+      for (const w of def.weather || []) if (w[0] > a && w[0] <= C.h) ctx.sys.weather?.set?.(w[1], w[2] ?? 60);
       for (const e of def.events) if (e.h <= C.h && !done.has(e.id)) { done.add(e.id); bus.emit('big', { id: `n${state.run.night}.${e.id}` }); R.run(e.run(api), e.id); }
       const cp = def.checkpoint ?? 5; if (!C.checkpoint && C.h >= cp) { C.checkpoint = true; api.checkpoint(); }
       if (C.h >= 10) { C.h = 10; C.running = false; bus.emit('night:end', { n: state.run.night }); state.mode = 'dawn'; R.run(def.dawn ? def.dawn(api) : dawn(api), 'dawn'); }

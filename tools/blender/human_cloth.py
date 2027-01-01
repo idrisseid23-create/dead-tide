@@ -1,8 +1,8 @@
 """Garments: cut from the body mesh, made denser, let fall with Blender's cloth solver, given hems.
 Run only under the Blender lock. Returns plain numpy meshes that keep the body's weights."""
-import numpy as np, bpy, time
+import numpy as np, bpy, time, os, hashlib
 from mathutils.bvhtree import BVHTree
-from human_core import norm, vertex_normals, fbm3, smooth
+from human_core import norm, vertex_normals, fbm3, smooth, ROOT
 
 
 def sub(quads, keep):
@@ -51,6 +51,8 @@ def _mesh(name, v, q):
 
 def drape(v, q, body_v, body_q, pin=None, frames=26, slack=.08, mass=.35, bend=.4, stiff=12., gap=.004, gravity=1., wind=None, pressure=0, selfc=False, log=''):
     """Lets cloth fall on the body. slack .08 = cut 8% too big. pin: 0..1 per point."""
+    h = hashlib.sha1(); [h.update(np.round(np.asarray(a, float), 5).tobytes()) for a in (v, q, body_v, body_q, pin if pin is not None else [0], [frames, slack, mass, bend, stiff, gap, gravity, pressure, selfc])]; cf = os.path.join(ROOT, '.cache/humans', 'cloth_' + h.hexdigest()[:16] + '.npy')
+    if os.path.exists(cf): return np.load(cf)
     t = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.gravity = (0, 0, -9.81 * gravity); sc.frame_start = 1; sc.frame_end = frames
     bo = _mesh('body', body_v, body_q); cm = bo.modifiers.new('c', 'COLLISION'); bo.collision.thickness_outer = gap; bo.collision.thickness_inner = .02; bo.collision.cloth_friction = 12; bo.collision.damping = .6
     o = _mesh('cloth', v, q); g = o.vertex_groups.new(name='pin')
@@ -65,7 +67,7 @@ def drape(v, q, body_v, body_q, pin=None, frames=26, slack=.08, mass=.35, bend=.
     m.point_cache.frame_start = 1; m.point_cache.frame_end = frames
     for f in range(1, frames + 1): sc.frame_set(f)
     ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); a = np.zeros(len(v) * 3, np.float32); ev.data.vertices.foreach_get('co', a); a = a.reshape(-1, 3).astype(float); r = np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1)
-    print(f'  drape {log}: {len(v)} points, {frames} frames, {time.time() - t:.1f} s, moved {np.linalg.norm(r - v, axis=1).mean() * 100:.1f} cm'); return r
+    print(f'  drape {log}: {len(v)} points, {frames} frames, {time.time() - t:.1f} s, moved {np.linalg.norm(r - v, axis=1).mean() * 100:.1f} cm'); os.makedirs(os.path.dirname(cf), exist_ok=True); np.save(cf, r); return r
 
 
 def keep_out(v, body_v, body_q, gap=.003):

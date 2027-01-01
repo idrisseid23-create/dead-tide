@@ -1,0 +1,2 @@
+// quick.mjs "<query>" "<js expression, async ok>" : boots, evaluates, prints result, errors and console
+import { open } from './lib.mjs'; const g = await open({ query: process.argv[2], width: 320, height: 180 }); const r = await g.page.evaluate(async (c) => { try { return await (0, eval)(`(async()=>{${c}})()`); } catch (e) { return 'THREW ' + e.stack; } }, process.argv[3]); console.log(JSON.stringify(r, null, 1)); console.log('errors', JSON.stringify(await g.errors())); console.log(g.log.slice(0, 15).join('\n')); await g.close();

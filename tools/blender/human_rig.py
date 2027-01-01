@@ -18,12 +18,12 @@ IDX = {b: i for i, b in enumerate(BONES)}
 
 def mh_to_mine():
     m = {'root': {'hips': 1}, 'spine05': {'hips': .7, 'spine': .3}, 'spine04': {'hips': .25, 'spine': .75}, 'spine03': {'spine': .85, 'chest': .15}, 'spine02': {'chest': .8, 'spine': .2}, 'spine01': {'chest': 1},
-         'neck01': {'neck': .75, 'chest': .25}, 'neck02': {'neck': 1}, 'neck03': {'neck': .6, 'head': .4}, 'head': {'head': 1}, 'jaw': {'jaw': 1}, 'special04': {'jaw': 1}}
+         'neck01': {'neck': .75, 'chest': .25}, 'neck02': {'neck': 1}, 'neck03': {'neck': .6, 'head': .4}, 'head': {'head': 1}, 'jaw': {'jaw': 1}, 'special04': {'jaw': 1}, 'oris01': {'jaw': 1}}
     for s in S:
         d = '.' + s
         m |= {'breast' + d: {'chest': 1}, 'pelvis' + d: {'hips': 1}, 'clavicle' + d: {'shoulder' + s: .6, 'chest': .4}, 'shoulder01' + d: {'shoulder' + s: .8, 'arm' + s: .2}, 'upperarm01' + d: {'arm' + s: 1}, 'upperarm02' + d: {'arm' + s: 1},
               'lowerarm01' + d: {'fore' + s: 1}, 'lowerarm02' + d: {'twist' + s: 1}, 'wrist' + d: {'hand' + s: 1}, 'upperleg01' + d: {'thigh' + s: .8, 'hips': .2}, 'upperleg02' + d: {'thigh' + s: 1}, 'lowerleg01' + d: {'shin' + s: 1}, 'lowerleg02' + d: {'shin' + s: 1},
-              'foot' + d: {'foot' + s: 1}, 'eye' + d: {'eye' + s: 1}, 'special05' + d: {'head': 1}, 'orbicularis03' + d: {'lid' + s: .9, 'head': .1}, 'orbicularis04' + d: {'head': 1}}
+              'foot' + d: {'foot' + s: 1}, 'oris07' + d: {'jaw': .8, 'head': .2}, 'eye' + d: {'eye' + s: 1}, 'special05' + d: {'head': 1}, 'orbicularis03' + d: {'lid' + s: .9, 'head': .1}, 'orbicularis04' + d: {'head': 1}}
         for f in range(1, 6):
             for k in range(1, 4): m[f'finger{f}-{k}{d}'] = {f'f{f}{s}_{k}': 1}
         for k in range(1, 5): m[f'metacarpal{k}{d}'] = {'hand' + s: 1}
@@ -40,6 +40,9 @@ def weights():
         if t is None: t = {'jaw': 1} if k.startswith('tongue') else {'head': 1}
         for n, f in t.items(): np.add.at(W[:, IDX[n]], i, w * f)
     s = W.sum(1); W[s < 1e-6, IDX['head']] = 1; W /= W.sum(1, keepdims=True)
+    # lips part cleanly: the lower lip goes with the jaw, the upper lip stays
+    from human_uv import islands, seam
+    isl, _ = islands(); g = b.v; L = g[seam(isl, 13336, 12962)]; d = np.sqrt(((g[:NBODY, None] - L[None]) ** 2).sum(-1)).min(1) * .1; near = np.exp(-(d / .012) ** 2); J, H = W[:NBODY, IDX['jaw']].copy(), IDX['head']; t = np.clip((J - .12) / .5, 0, 1); t = t * t * (3 - 2 * t) * .96; n = J + (t - J) * near; W[:NBODY, H] += J - n; W[:NBODY, IDX['jaw']] = n; W = np.clip(W, 0, 1); W /= W.sum(1, keepdims=True)
     return W
 
 

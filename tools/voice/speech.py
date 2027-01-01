@@ -56,7 +56,7 @@ def dry(line, r):
             x = shift(x, pitch); x = shake(x, st['q'] if st['q'] is not None else s.get('shake', 0), r)
             x = whisper(x, st['w'] if st['w'] is not None else s.get('whisper', 0), r)
             out = np.concatenate([out, fade(x)])
-    return out.astype(np.float32)
+    return filt(out, 'high', 48, 2)
 
 def cues(line, marks, pre, total):
     """Short subtitles: phrases are joined while they stay readable, and a long silence starts a new one."""

@@ -236,7 +236,7 @@ void main() {
     if (hi - lo > max(.012, hi * .11)) {
       vec2 dir = vec2(-((l.x + l.y) - (l.z + l.w)), (l.x + l.z) - (l.y + l.w)); dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((l.x + l.y + l.z + l.w) * .03, .008)), -6., 6.) * t;
       vec3 p = .5 * (scn(uv + dir * (1. / 3. - .5)) + scn(uv + dir * (2. / 3. - .5))), q = p * .5 + .25 * (scn(uv - dir * .5) + scn(uv + dir * .5)); float lq = luma(q) * e; lq /= 1. + lq;
-      vec3 s = lq < lo || lq > hi ? p : q; col += s - m;
+      vec3 s = lq < lo || lq > hi ? p : q; col = max(col + s - m, min(col, s)); // the max keeps small bright points (stars) from turning black
     }
   }
   col = clamp(col, vec3(0.), vec3(2000.));

@@ -11,7 +11,7 @@ def paint_base():
     web = np.maximum(cracks(N, 7, 21, .03, 14, .42), cracks(N, 24, 22, .05, 5, .4) * sstep(.4, .7, low))
     # paint lifts off where the noise is high, along cracks first, in flakes with crisp edges
     flake = low * .55 + mid * .4 + web * .045 + (worley(N, 34, 23)[2] - .5) * .05 + (fine - .5) * .04
-    gone = sstep(.655, .662, flake)
+    gone = sstep(.685, .692, flake)
     edge = np.clip(blur(gone, 3) - gone * .999, 0, 1) * (1 - gone)      # curled lip round each hole
     brush = fbm(N, 5, 6, 14, stretch=(14, 1))
     height = .45 + .05 * low + .05 * brush + .03 * fine + .22 * edge * 2 - .3 * gone * (.8 + .4 * mid) - .1 * web * (1 - gone)

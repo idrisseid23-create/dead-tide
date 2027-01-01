@@ -25,22 +25,24 @@ export function jonswap(w, U, F) {
 }
 export const waves = {
   amp: new Float64Array(NG), target: new Float64Array(NG), kx: new Float64Array(NG), kz: new Float64Array(NG), ph: new Float64Array(NG),
-  seaDir: 4, swellDir: 4.3, blow: 0, hs: .3, chop: 1, mss: 0, maps: null, boil: new THREE.Vector4(0, 0, 1, 0), near: .5,
+  seaDir: 4, swellDir: 4.3, blow: 0, hs: .3, chop: 1, mss: 0, brk0: .5, brk1: .4, maps: null, boil: new THREE.Vector4(0, 0, 1, 0), near: .5,
   // U wind, dir heading the wind blows TOWARDS. rate 0 = jump there at once
   wind(U, dir, dt, jump = false) {
     const long = clamp((U - 7) * 16, 0, 240); this.blow = jump ? long : this.blow < long ? Math.min(long, this.blow + dt) : Math.max(long, this.blow - dt * .6);
-    const F = (25 + this.blow * .5) * 1e3, u = Math.max(.6, U); let e = 0, ka = 0, mss = 0;
+    const F = (25 + this.blow * .5) * 1e3, u = Math.max(.6, U); let e = 0, ka = 0, mss = 0, fold = 0;
     for (let i = 0; i < NG; i++) {
       let E = jonswap(om[i], u, F) * dw[i]; if (i < NSWELL) { const q = .049 * [.45, .9, 1, .8, .4][i]; E += q * q * .5; }   // the swell that never stops
       const a = Math.sqrt(2 * E); this.target[i] = a;
       const up = a > this.amp[i], big = 1 - i / NG, tau = up ? 8 + 55 * big * big : 10 + 120 * big;                        // long waves build and die slowly
       this.amp[i] += (a - this.amp[i]) * (jump ? 1 : 1 - Math.exp(-dt / tau));
-      e += this.amp[i] ** 2 / 2; ka += kn[i] * this.amp[i]; mss += (kn[i] * this.amp[i]) ** 2 / 2;
+      e += this.amp[i] ** 2 / 2; ka += kn[i] * this.amp[i]; mss += (kn[i] * this.amp[i]) ** 2 / 2; if (i < 24) fold += (kn[i] * this.amp[i]) ** 2 / 2;
     }
     const turn = (from, rate) => { let d = ((dir - from + Math.PI) % TAU + TAU) % TAU - Math.PI; return from + (jump ? d : clamp(d, -rate * dt, rate * dt)); };
     this.seaDir = turn(this.seaDir, .006); this.swellDir = turn(this.swellDir, .0012);
-    this.hs = 4 * Math.sqrt(e); this.chop = Math.min(1, 1.05 / (ka + .01)); this.mss = mss; SEA.hs = this.hs;
+    this.hs = 4 * Math.sqrt(e); this.chop = Math.min(1 + .3 * sm(8, 20, U), 1.55 / (ka + .01)); this.mss = mss; SEA.hs = this.hs;
     this.near = .32 + .5 * this.hs;                                          // height of an average wave as it reaches the shallows
+    // a crest breaks when it is squeezed more than z times the usual amount; more of them in more wind (about 1% at 10 m/s, 5% in a storm)
+    const sd = this.chop * Math.sqrt(fold), z = 2.3 - 1.3 * sm(7, 23, U); this.brk0 = 1 - z * sd; this.brk1 = this.brk0 - 1.7 * sd - .01;
     for (let i = 0; i < NG; i++) { const mix = i < NSWELL ? 0 : clamp((i - NSWELL) / 8, 0, 1), a = this.swellDir + Math.atan2(Math.sin(this.seaDir - this.swellDir), Math.cos(this.seaDir - this.swellDir)) * mix + off[i]; this.kx[i] = Math.sin(a) * kn[i]; this.kz[i] = -Math.cos(a) * kn[i]; }
   },
   time(t) { for (let i = 0; i < NG; i++) this.ph[i] = (om[i] * t + ph0[i]) % TAU; SEA.now = t; },
@@ -81,14 +83,14 @@ export function heightAt(x, z) {
   return y;
 }
 
-export const WAVE_UNIFORMS = { uWave: { value: Array.from({ length: NG }, () => new THREE.Vector4()) }, uSea: { value: new THREE.Vector4() }, uSea2: { value: new THREE.Vector4() }, uMapA: { value: null }, uMapB: { value: null }, uBoil: { value: waves.boil }, uBig: { value: 0 }, ...SWASH_UNIFORMS };
+export const WAVE_UNIFORMS = { uWave: { value: Array.from({ length: NG }, () => new THREE.Vector4()) }, uSea: { value: new THREE.Vector4() }, uSea2: { value: new THREE.Vector4() }, uMapA: { value: null }, uMapB: { value: null }, uBoil: { value: waves.boil }, uBreak: { value: new THREE.Vector2(.5, .4) }, ...SWASH_UNIFORMS };
 export function uploadWaves() {
   const a = WAVE_UNIFORMS.uWave.value; for (let i = 0; i < NG; i++) a[i].set(waves.kx[i], waves.kz[i], waves.amp[i], waves.ph[i]);
-  WAVE_UNIFORMS.uSea.value.set(SEA.level, waves.hs, waves.chop, waves.near);
+  WAVE_UNIFORMS.uBreak.value.set(waves.brk0, waves.brk1); WAVE_UNIFORMS.uSea.value.set(SEA.level, waves.hs, waves.chop, waves.near);
 }
 export const SEA_GLSL = /* glsl */`
 ${SWASH_GLSL}
-uniform vec4 uWave[${NG}]; uniform vec4 uSea; uniform sampler2D uMapA, uMapB; uniform vec4 uBoil;
+uniform vec4 uWave[${NG}]; uniform vec4 uSea; uniform vec2 uBreak; uniform sampler2D uMapA, uMapB; uniform vec4 uBoil;
 float sst(float a,float b,float v){ float t=clamp((v-a)/(b-a),0.,1.); return t*t*(3.-2.*t); }
 float seaMapped(vec2 p){ return sst(${HALF.toFixed(1)},${(HALF - 12).toFixed(1)},max(abs(p.x),abs(p.y))); }
 vec2 seaUV(vec2 p){ return (p+${HALF.toFixed(1)})/${(HALF * 2).toFixed(1)}; }

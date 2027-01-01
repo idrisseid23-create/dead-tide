@@ -32,4 +32,16 @@ r = await g.page.evaluate(async () => {
   return { out, wrong, started, wait, errors: DT.errors, missing: DT.assets.missing };
 });
 ok('sprites decode in Chromium', r.out.length > 10, r.out.map(o => `${o[0]} ${o[1]} lines ${o[2]} s`).join(', ')); ok('every line is at its place', !r.wrong.length, r.wrong.slice(0, 8).join(', ')); ok('a line starts with real sound', !!r.started, `after ${r.wait?.toFixed(2)} s of game time`); ok('no errors', !r.errors.length && !r.missing.length, r.errors.concat(r.missing).join()); await g.close();
+// 3. with the real audio system: the sound goes through playBuffer at the right offset, and the pause menu stops and resumes it
+g = await open({ query: 'debug&manual&only=audio,voice', width: 320, height: 180 }); await g.page.mouse.click(100, 100);
+r = await g.page.evaluate(async () => {
+  const v = DT.sys.voice, a = DT.sys.audio, calls = []; if (!a?.playBuffer) return { none: true }; const old = a.playBuffer.bind(a); a.playBuffer = (b, o) => { calls.push([b?.duration, { ...o }]); const h = old(b, o), st = h?.stop; if (st) h.stop = (...x) => { calls.push(['stop']); return st.apply(h, x); }; return h; };
+  const l = v.line('silas.n4.roll'), run = async (n) => { for (let i = 0; i < n; i++) { DT.step(); if (i % 30 === 0) await new Promise(r => setTimeout(r, 15)); } }; let res = null; v.say('silas.n4.roll').then(x => { res = x; });
+  await v.preload(4); await run(90); DT.bus.emit('paused', { on: true }); DT.bus.emit('paused', { on: false }); const mid = v.current; await run(Math.ceil(l.dur * 60) + 10); await 0; return { calls, at: l.at, dur: l.dur, mid, res, errors: DT.errors, ctx: a.context?.state };
+});
+if (r.none) console.log('skip the audio system has no playBuffer yet'); else {
+  const p = r.calls.filter(c => c[0] !== 'stop'); ok('plays through the audio system', p.length === 2 && Math.abs(p[0][1].offset - r.at) < .02 && p[0][1].bus === 'voice', `context ${r.ctx}, offset ${p[0]?.[1].offset.toFixed(2)} of ${r.at.toFixed(2)}`);
+  ok('pause stops it and picks it up later in the line', r.calls.some(c => c[0] === 'stop') && p[1][1].offset > r.at + .5 && p[1][1].offset < r.at + r.dur, `resumed ${(p[1]?.[1].offset - r.at).toFixed(2)} s in`); ok('still finishes', r.res === true); ok('no errors', !r.errors.length, r.errors.join());
+}
+await g.close();
 console.log(bad ? bad + ' FAILED' : 'all passed'); process.exit(bad ? 1 : 0);

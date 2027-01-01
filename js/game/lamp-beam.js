@@ -1,15 +1,15 @@
 // The beam: where it points, how fast it turns, what it touches. Reads and writes state.lamp.beam only.
 //
-// beam = { yaw, pitch, locked, held, mirror, mirrorK 0..1, strip, shaft, shaftT, half (metres wide /2 at the lens), spread (half width gained per metre),
-//          ox,oy,oz (where the light leaves the tower), dx,dy,dz (unit direction), gx,gz (where it meets the sea, y = 0), target }
-//   plain     pitch above -30: straight from the lens.
-//   mirror    under -30 the brass mirror on the rail swings in. -30 to -40 is still a round spot (this is how the beach is lit).
-//   strip     under -40 the mirror lays a strip about 5 m wide down the wall on that side and over the ground out to 35 m.
+// beam = { yaw, pitch, locked, held, mirror, mirrorK 0..1, shaft, shaftT, half (metres wide /2 at the lens), spread (half width gained per metre),
+//          dx,dy,dz (unit direction), gx,gz (where it meets the sea, y = 0), target }
+//   plain     straight from the lens, a round spot. The beach lies 33 to 39 degrees down, so the mirror waits until -40, not the -30 of the plan:
+//             at -30 the near edge of the light would already be out past the sand.
+//   mirror    under -40 the brass mirror on the rail swings in and lays a strip about 5 m wide down the wall on that side and over the ground out to 35 m.
 //   shaft     'down' = aimed down the weight shaft, or a floor id while that floor's mirror throws it.
 import { LAMP_Y, TOP, ROOMS, outerRadius, MIRROR_FLOORS } from '../core/map.js';
 import { LAMP } from './lamp-rules.js';
-const D = Math.PI / 180, LAMP_FLOOR = TOP + 21.6, RAIL = 4.45;
-export const MIRROR_AT = -30 * D, STRIP_AT = -40 * D, STRIP_OUT = 35;
+const D = Math.PI / 180, LAMP_FLOOR = TOP + 21.6;
+export const MIRROR_AT = -40 * D, STRIP_OUT = 35;
 const W0 = .7, SPREAD = .036, STRIP_HALF = 2.5;   // 0.7 m at the lens, 2.5 m (5 m across) at the beach, 50 m away
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -19,24 +19,21 @@ export function makeBeam(ctx) {
   const S = ctx.state, L = S.lamp, B = L.beam;
   const cmd = { on: false, yaw: 0, pitch: 0 }; let idle = 0;
   const wide = () => S.run.upgrades.wideLens ? 1.4 : 1;
-  Object.assign(B, { held: false, mirrorK: 0, strip: false, shaftT: 0, half: W0, spread: SPREAD, ox: 0, oy: LAMP_Y, oz: 0, dx: 1, dy: 0, dz: 0, gx: 0, gz: 0 });
+  Object.assign(B, { held: false, mirrorK: 0, shaftT: 0, half: W0, spread: SPREAD, dx: 1, dy: 0, dz: 0, gx: 0, gz: 0 });
 
   function setMirror() {
     const was = B.mirror; B.mirror = B.pitch < MIRROR_AT - (was ? -.4 * D : 0);
-    B.strip = B.pitch < STRIP_AT;
     if (B.mirror !== was) ctx.bus.emit('beam:mirror', { on: B.mirror });
   }
   function derive() { // everything other systems draw or test with
     const cy = Math.cos(B.yaw), sy = Math.sin(B.yaw), cp = Math.cos(B.pitch), sp = Math.sin(B.pitch);
     B.dx = sy * cp; B.dy = sp; B.dz = -cy * cp; B.half = W0 * wide(); B.spread = SPREAD * wide();
-    if (B.mirror && !B.shaft) { const k = B.strip ? RAIL : Math.min(RAIL, 2.2 / Math.max(.05, -Math.tan(B.pitch))); B.ox = sy * k; B.oz = -cy * k; B.oy = B.strip ? LAMP_Y - .9 : LAMP_Y + Math.tan(B.pitch) * k; }
-    else { B.ox = 0; B.oz = 0; B.oy = LAMP_Y; }
     const far = B.pitch < -.6 * D ? Math.min(3000, LAMP_Y / -Math.tan(B.pitch)) : 3000;
     B.gx = sy * far; B.gz = -cy * far; B.target = classify(far);
   }
   function classify(far) {
     if (B.shaft) return 'inside';
-    if (B.strip) return 'wall';
+    if (B.mirror) return 'wall';
     if (onDeep() > .3) return 'deep';
     if (Math.hypot(B.gx - 39, B.gz - 12) < 16) return 'beach';
     if (Math.hypot(B.gx + 6, B.gz - 42) < 12) return 'dock';
@@ -45,19 +42,19 @@ export function makeBeam(ctx) {
   }
   // The deep: the sea over the animal's neck, north of the cliffs, 55 to 260 m out.
   function onDeep() {
-    if (B.shaft || B.pitch > -6.4 * D || B.pitch < MIRROR_AT) return 0;
+    if (B.shaft || B.pitch > -6.4 * D || B.pitch < -30 * D) return 0;
     const far = LAMP_Y / -Math.tan(B.pitch), a = Math.abs(wrap(B.yaw));
     return (1 - sm(38 * D, 46 * D, a)) * sm(48, 58, far) * (1 - sm(240, 275, far));
   }
   return {
-    reset() { cmd.on = false; idle = 0; Object.assign(B, { yaw: 1.57, pitch: -6 * D, locked: false, held: false, mirror: false, mirrorK: 0, strip: false, shaft: null, shaftT: 0 }); derive(); },
+    reset() { cmd.on = false; idle = 0; Object.assign(B, { yaw: 1.57, pitch: -6 * D, locked: false, held: false, mirror: false, mirrorK: 0, shaft: null, shaftT: 0 }); derive(); },
     cmd, derive,
     get turn() { return (S.run.upgrades.gearing ? LAMP.turnGeared : LAMP.turn) * D; },
     aim(yaw, pitch) { cmd.on = true; cmd.yaw = yaw; cmd.pitch = clamp(pitch, -88 * D, 12 * D); B.locked = false; },
     // Point at a place in the world. Near ground and the walls are reached by the mirror strip.
     aimAt(x, y, z) {
       const h = Math.hypot(x, z), yaw = Math.atan2(x, -z); let p = Math.atan2(y - LAMP_Y, h);
-      if (y < LAMP_Y - 2 && h < STRIP_OUT && p < MIRROR_AT) p = Math.min(p, -45 * D);
+      if (y < LAMP_Y - 2 && h < STRIP_OUT && p < -30 * D) p = Math.min(p, -45 * D);
       this.aim(yaw, p); return p;
     },
     get settled() { return !cmd.on; },
@@ -90,15 +87,14 @@ export function makeBeam(ctx) {
       }
       if (inside) return 0;                                   // stone stops it
       const sy = Math.sin(B.yaw), cy = Math.cos(B.yaw);
-      if (B.strip) {
+      if (B.mirror) {
         if (B.mirrorK < .6 || y > LAMP_Y - 1.2) return 0;
         const f = x * sy - z * cy, w = STRIP_HALF * wide(); if (f <= 0) return 0;
         return L.level * (1 - sm(w * .9, w * 1.1 + r, Math.abs(x * cy + z * sy))) * (1 - sm(STRIP_OUT, STRIP_OUT + 2 + r, f));
       }
-      if (B.mirror && B.mirrorK < .6) return 0;
       const dy = y - LAMP_Y, t = x * B.dx + dy * B.dy + z * B.dz;
       if (t <= 0) return 0;
-      if (!B.mirror && dy < -1.9 && dy / h < -.66) return 0;  // the gallery floor and the tower's own shoulder hide the near ground
+      if (dy < -1.9 && dy / h < -.9) return 0;                // the gallery floor and the tower's own shoulder hide what is close below
       const px = x - t * B.dx, py = dy - t * B.dy, pz = z - t * B.dz, w = B.half + t * B.spread;
       return L.level * (1 - sm(w * .9, w * 1.1 + r, Math.sqrt(px * px + py * py + pz * pz)));
     },

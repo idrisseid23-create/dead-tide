@@ -15,19 +15,19 @@ class Strips:
     """Collects tapered ribbons with a raised middle."""
     def __init__(self): self.V, self.T, self.U, self.C, self.o = [], [], [], [], 0
 
-    def add(self, pts, nrm, width, col, lift=.3, vlen=.25, u0=0., tipcol=None):
+    def add(self, pts, nrm, width, col, lift=.3, vlen=.07, u0=0., tipcol=None):
         m = len(pts); pts = np.asarray(pts); t = norm(np.gradient(pts, axis=0)); s = norm(np.cross(t, nrm)); L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); width = np.broadcast_to(width, (m,))
         for i in range(m):
             w = width[i]; c = np.array(col) * (1 if tipcol is None else 1); f = i / (m - 1)
-            self.V += [pts[i] - s[i] * w / 2, pts[i] + nrm[i] * w * lift, pts[i] + s[i] * w / 2]; uw = w / .06
-            self.U += [[u0, L[i] / vlen], [u0 + uw / 2, L[i] / vlen], [u0 + uw, L[i] / vlen]]; cc = np.array(c) if tipcol is None else np.array(c) * (1 - f) + np.array(tipcol) * f; self.C += [[*(cc * .72), 1], [*cc, 1], [*(cc * .72), 1]]
+            self.V += [pts[i] - s[i] * w / 2, pts[i] + nrm[i] * w * lift, pts[i] + s[i] * w / 2]; uw = w / .045
+            self.U += [[u0, L[i] / vlen], [u0 + uw / 2, L[i] / vlen], [u0 + uw, L[i] / vlen]]; cc = np.array(c) if tipcol is None else np.array(c) * (1 - f) + np.array(tipcol) * f; self.C += [[*(cc * .6), .55], [*cc, 1], [*(cc * .6), .55]]
         for i in range(m - 1):
             a = self.o + i * 3
             for k in (0, 1): self.T += [[a + k, a + k + 1, a + k + 4], [a + k, a + k + 4, a + k + 3]]
         self.o += m * 3
 
     def part(self, P, name, lods, W=None, budget=None, group=None, morph=False, mat='hair'):
-        V = np.array(self.V); w, ids = P.nearest(V) if W is None else (W(V), None); p = Part(name, mat, V, self.T, np.array(self.U), w, np.array(self.C), lods=lods, group=group, budget=budget)
+        V = np.array(self.V); w, ids = P.nearest(V) if W is None else (W(V), None); p = Part(name, mat, V, self.T, np.array(self.U), w, np.array(self.C), lods=lods, group=group, budget=budget, ao=False)
         # make sure faces point outward: flip by comparing with the body normal
         if ids is not None:
             n = np.cross(V[p.tri[:, 1]] - V[p.tri[:, 0]], V[p.tri[:, 2]] - V[p.tri[:, 0]]); f = (n * P.N[ids[p.tri[:, 0]]]).sum(1) < 0; p.tri[f] = p.tri[f][:, ::-1]; from human_person import tri_normals; p.n = tri_normals(V, p.tri)
@@ -47,32 +47,32 @@ def walk(tree, p, d, length, n, lift, grav=(0, -1, 0), stick=1., wob=None):
     return np.array(pts), np.array(nr)
 
 
-def hair(P, color=(.030, .026, .022), length=(.05, .09), count=150, front=.060, width=(.005, .011), part_side=.25, fringe=.5, lods=True, group=None, side=.012, nape=-.052, cap=.0035, grey=0., bald=0., spread=1., back=0.):
+def hair(P, color=(.030, .026, .022), length=(.05, .09), count=150, front=.060, width=(.0035, .0085), part_side=.25, fringe=.5, lods=True, group=None, side=.012, nape=-.052, cap=.0035, grey=0., bald=0., spread=1., back=0.):
     """Scalp cap plus clumps. Also darkens the scalp skin under it."""
     rng = P.rng; h = scalp_line(P, P.B, front, side, nape); on = (P.headw > .5) & (h > 0) & (np.abs(P.B[:, 0]) < .085 * P.scale * P.headk + .002); inear = (P.headw > .5) & P.ear; on &= ~inear; top = P.B[P.headw > .5][:, 1].max(); crown = np.array([0, top, P.rig.p['head'][2] + .035 * P.scale])
     if bald: on &= ~(np.linalg.norm((P.B - crown - [0, 0, -.02]) * [1, .6, 1], axis=1) < bald)
     col = np.array(color); k = smooth(-.004, .006, h + (noise3(P.B, 260, 5) - .5) * .008) * on; P.tint = P.tint * (1 - k[:, None] * .78) + k[:, None] * .78 * np.array(color) * 3.0
-    keep = on[P.q].all(1); q = P.q[keep]; ids, inv = np.unique(q, return_inverse=True); q = inv.reshape(q.shape); v = P.B[ids]; lift = cap * smooth(0, .018, h[ids]); d = v - crown; az = np.arctan2(d[:, 0], -d[:, 2]); pol = np.linalg.norm(d, axis=1); uv = np.stack([az * .085 / .06, pol / .25], 1)
+    keep = on[P.q].all(1); q = P.q[keep]; ids, inv = np.unique(q, return_inverse=True); q = inv.reshape(q.shape); v = P.B[ids]; lift = cap * smooth(0, .018, h[ids]); d = v - crown; az = np.arctan2(d[:, 0], -d[:, 2]); pol = np.linalg.norm(d, axis=1); cy = crown[1] - .085 * P.headk * P.scale; roll = np.arctan2(v[:, 0], v[:, 1] - cy); uv = np.stack([roll * .085 / .045, np.arctan2(v[:, 2] - crown[2], np.hypot(v[:, 0], v[:, 1] - cy)) * .09 / .07], 1)
     # split where the angle wraps at the back of the head
     from human_person import corners; from human_raster import tris
-    cu = uv[q].copy(); span = cu[..., 0].max(1) - cu[..., 0].min(1) > 3; per = 2 * np.pi * .085 / .06; m = span[:, None] & (cu[..., 0] < 0); cu[..., 0][m] += per; i, u, _, cq = corners(v, q, cu); gcol = np.repeat(np.append(col * .8, 1)[None], len(i), 0); gcol[:, :3] *= (.75 + .5 * noise3(v[i], 90, 7))[:, None]
+    cu = uv[q].copy(); span = cu[..., 0].max(1) - cu[..., 0].min(1) > 5; per = 2 * np.pi * .085 / .045; m = span[:, None] & (cu[..., 0] < 0); cu[..., 0][m] += per; i, u, _, cq = corners(v, q, cu); gcol = np.repeat(np.append(col * .8, 1)[None], len(i), 0); gcol[:, :3] *= (.75 + .5 * noise3(v[i], 90, 7))[:, None]
     P.parts.append(Part('haircap', 'hair', v[i] + P.N[ids][i] * lift[i][:, None], tris(cq), u, P.BW[ids][i], gcol, lods=(0, 1, 2), group=group))
     cand = np.nonzero(on & (h > .002))[0]; wts = 1 / (1 + 30 * np.maximum(h[cand] - .05, 0)); wts *= 1 + fringe * 3 * (P.B[cand, 2] < P.rig.p['head'][2] - .05 * P.scale) * (h[cand] < .03); wts /= wts.sum(); st, st1 = Strips(), Strips()
     for c in range(count):
-        i = rng.choice(cand, p=wts); p = P.B[i] + rng.normal(0, .002, 3); out = P.B[i] - crown - np.array([part_side * .03, 0, 0]); out[1] *= .4; d = norm(out + rng.normal(0, .018 * spread, 3) + np.array([0, -.01, back * .05])); L = rng.uniform(*length) * (1.15 if h[i] > .03 else .85); n = 7 if L < .13 else 10; w0 = rng.uniform(*width)
-        wob = rng.normal(0, .16 * spread, (n, 3)); pts, nr = walk(P.tree, p, d, L, n, .0045, wob=wob); f = np.linspace(0, 1, n); w = w0 * (np.minimum(1, f * 5 + .45)) * (1 - f ** 1.6 * .88); cc = col * rng.uniform(.6, 1.5); cc = cc + (np.array([.30, .31, .30]) - cc) * (grey * rng.uniform(.3, 1)); st.add(pts, nr, w, cc, u0=rng.uniform(0, 1))
+        i = rng.choice(cand, p=wts); p = P.B[i] + rng.normal(0, .002, 3); out = P.B[i] - crown - np.array([part_side * .03, 0, 0]); out[1] *= .4; d = norm(out + rng.normal(0, .009 * spread, 3) + np.array([0, -.01, back * .05])); L = rng.uniform(*length) * (1.15 if h[i] > .03 else .85); n = 7 if L < .13 else 10; w0 = rng.uniform(*width)
+        wob = np.cumsum(rng.normal(0, .035 * spread, (n, 3)), 0); pts, nr = walk(P.tree, p, d, L, n, .0045, wob=wob); f = np.linspace(0, 1, n); w = w0 * (np.minimum(1, f * 5 + .45)) * (1 - f ** 1.6 * .88); cc = col * rng.uniform(.6, 1.5); cc = cc + (np.array([.30, .31, .30]) - cc) * (grey * rng.uniform(.3, 1)); st.add(pts, nr, w, cc, u0=rng.uniform(0, 1))
         if c % 3 == 0: st1.add(pts[::2], nr[::2], w[::2] * 1.9, cc, u0=rng.uniform(0, 1))
     st.part(P, 'hair', (0,), group=group); st1.part(P, 'hair1', (1,), group=group)
 
 
-def brows(P, color=(.03, .026, .022), n=46, thick=1., group=None, morph=False, grey=0., up=0.):
+def brows(P, color=(.03, .026, .022), n=90, thick=1., group=None, morph=False, grey=0., up=0.):
     st = Strips(); r = P.rig; k = P.scale * P.headk; rng = P.rng
     for s, sg in (('L', -1), ('R', 1)):
         e = r.p['eye' + s]
         for i in range(n):
             f = (i + rng.uniform(-.4, .4)) / n; x = sg * (-.014 + .038 * f) * k; y = (.0175 + up + .0055 * np.sin(min(1, f * 1.25) * np.pi * .75) - .002 * f) * k + rng.normal(0, .0016 * thick) * k; o = e + np.array([x, y, -.05]); h = P.tree.ray_cast(o, (0, 0, 1))
             if h[0] is None: continue
-            p = np.array(h[0]); nn = np.array(h[1]); d = norm(np.array([sg * (.5 + f), .75 - 1.25 * f + rng.normal(0, .2), 0])); L = rng.uniform(.0055, .009) * k; pts = np.array([p + d * L * t + nn * (.0003 + .0006 * t) for t in (0, .5, 1)]); pts = np.array([np.array(P.tree.find_nearest(a)[0]) + nn * (.0004 + .0005 * t) for a, t in zip(pts, (0, .5, 1))]); c = np.array(color) * rng.uniform(.7, 1.5); c = c + (.33 - c) * grey * rng.uniform(.4, 1); st.add(pts, np.repeat(nn[None], 3, 0), np.array([.0011, .0013, .0003]) * k * thick, c, lift=.15)
+            p = np.array(h[0]); nn = np.array(h[1]); d = norm(np.array([sg * (.5 + f), .75 - 1.25 * f + rng.normal(0, .2), 0])); L = rng.uniform(.005, .0085) * k; pts = np.array([p + d * L * t + nn * (.0003 + .0006 * t) for t in (0, .5, 1)]); pts = np.array([np.array(P.tree.find_nearest(a)[0]) + nn * (.0004 + .0005 * t) for a, t in zip(pts, (0, .5, 1))]); c = np.array(color) * rng.uniform(.7, 1.5); c = c + (.33 - c) * grey * rng.uniform(.4, 1); st.add(pts, np.repeat(nn[None], 3, 0), np.array([.0006, .0007, .0002]) * k * thick, c, lift=.15)
     st.part(P, 'brows', (0,), group=group, morph=morph)
 
 
@@ -83,8 +83,8 @@ def lashes(P, color=(.02, .018, .016), group=None):
         ids = seam(P.isl, 13336, isl); pts = P.B[ids]; e = P.rig.p['eye' + s]; mid = pts[:, 1].mean()
         for i, p in zip(ids, pts):
             if abs(p[0] - e[0]) > .0155 * k: continue
-            upr = p[1] > e[1] - .0005; out = norm(np.array([(p[0] - e[0]) * 22, .55 if upr else -.5, -1.])); L = (.0078 if upr else .0045) * k
-            for j in range(2 if upr else 1): a = p + P.rng.normal(0, .0006, 3); st.add(np.array([a, a + out * L * .55, a + out * L + np.array([0, .0022 if upr else -.001, 0])]), np.repeat(np.array([[0, 1., 0]]), 3, 0), np.array([.0009, .0007, .0002]) * k, color, lift=.05)
+            upr = p[1] > e[1] - .0005 * k; dx = (p[0] - e[0]) * .22
+            for j in range(3 if upr else 1): a = p + P.rng.normal(0, .0007, 3) * [1, .3, .3] + np.array([0, 0, -.0022]) * k; L = k * P.rng.uniform(.8, 1.15); st.add(np.array([a, a + np.array([dx * .5, -.0006 if upr else -.0006, -.0034]) * L, a + np.array([dx * 1.2, .0009 if upr else -.0022, -.0066 if upr else -.0046]) * L]), np.repeat(np.array([[0, 1., 0]]), 3, 0), np.array([.0006, .0005, .0001]) * k, color, lift=.05)
     st.part(P, 'lashes', (0,), group=group)
 
 

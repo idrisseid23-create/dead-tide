@@ -39,11 +39,16 @@ save(np.dstack([lace, bub / bub.max(), rank(patch)]), 'foam_msk.webp', 78)
 
 H = 256; y, x = np.mgrid[0:H, 0:H] / (H / 2) - 1 + 1 / H; r = np.hypot(x, y); edge = np.clip((1 - r) / .35, 0, 1); edge = edge * edge * (3 - 2 * edge)
 n1 = fbm(4, H, 6, .62); puff = edge * np.clip(n1 * 1.9 - .55 - r * .25, 0, 1) ** 1.2 * .9
-drops = np.zeros((H, H)); d = np.zeros((H, H))
-for k in range(420):                                             # thrown drops: big ones few, small ones many, stretched outwards
-    a = rng.random() * 6.283; q = rng.random() ** .7 * .9; cx, cy = np.cos(a) * q, np.sin(a) * q; s = .007 + .03 * rng.random() ** 6; u = (x - cx) * np.cos(a) + (y - cy) * np.sin(a); v = -(x - cx) * np.sin(a) + (y - cy) * np.cos(a)
-    d = np.maximum(d, np.exp(-((u / (s * (1.4 + 1.6 * q))) ** 2 + (v / s) ** 2)) * (.45 + .55 * rng.random()))
-drops = np.clip(d * edge ** .3 + puff * .18, 0, 1)
+d = np.zeros((H, H)); n2 = fbm(5, H, 5)
+for k in range(1500):                                            # thrown water: torn clumps and loose drops, all falling their own way
+    cx, cy = rng.normal(0, .34, 2); q = np.hypot(cx, cy)
+    if q > .9: continue
+    den = n2[int((cy * .5 + .5) * (H - 1)), int((cx * .5 + .5) * (H - 1))]
+    if rng.random() > np.clip((den - .36) * 4.2, .04, 1): continue
+    s = .006 + .034 * rng.random() ** 7; a = 1.57 + rng.normal(0, .5); st = 1 + 1.6 * rng.random() ** 2; i0, i1 = [int(np.clip((cy + t) * H / 2 + H / 2, 0, H)) for t in (-.2, .2)]; j0, j1 = [int(np.clip((cx + t) * H / 2 + H / 2, 0, H)) for t in (-.2, .2)]; xx, yy = x[i0:i1, j0:j1], y[i0:i1, j0:j1]
+    u = (xx - cx) * np.cos(a) + (yy - cy) * np.sin(a); v = -(xx - cx) * np.sin(a) + (yy - cy) * np.cos(a); d[i0:i1, j0:j1] = np.maximum(d[i0:i1, j0:j1], np.exp(-((u / (s * st)) ** 2 + (v / s) ** 2)) * (.35 + .65 * rng.random()))
+body = np.clip((n2 - .44) * 4.5, 0, 1) * np.clip(1 - r * 1.25, 0, 1) ** .8
+drops = np.clip(d * np.clip((1 - r) * 5, 0, 1) + body * .55, 0, 1)
 ang = np.arctan2(y, x); rim = np.exp(-((r - .8) / .055) ** 2) * (.35 + .65 * np.clip(np.cos(ang + 2.2), 0, 1) ** 2) + np.exp(-(((x + .34) ** 2 + (y + .38) ** 2) / .014)) * .9 + (r < .8) * .05; bubble = np.clip(rim, 0, 1)
 sx = (fbm(5, H, 5) - .5) * .9; yy = np.clip(((y * .5 + .5) * H).astype(int), 0, H - 1); col = fbm(20, H, 4)[40, np.clip(((x * .5 + .5 + sx * .16) % 1 * H).astype(int), 0, H - 1)]; col2 = fbm(44, H, 3)[90, np.clip(((x * .5 + .5 + sx * .1) % 1 * H).astype(int), 0, H - 1)]
 body = np.clip(1.25 - np.abs(x + sx * .5) * 1.9, 0, 1) * np.clip((1 - np.abs(y)) * 2.2, 0, 1); sheet = np.clip((col * 1.5 + col2 * .9 - .95 - .35 * np.maximum(0, -y)) * 1.5 * (.35 + n1), 0, 1) * body + d * .5 * edge

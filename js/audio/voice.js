@@ -8,16 +8,16 @@
 //         now      true: cuts whoever is talking and clears the queue
 //         gain     loudness, default 1
 // Added here: queue(ids, opts) says several in a row. stop() cuts everything. busy, current, has(id), text(id), dur(id), line(id),
-//   preload(night). Ships and June's lists are data in voice-ships.js.
+//   preload(night). The ships, June's lists and the five-note tune are data in voice-ships.js.
 // Lines whose id starts with reply., question. or copy. are the keeper's own voice. It is only ever heard when something copies him.
 // Events: voice:start {line,speaker}, voice:end {line,speaker,done}, subtitle {speaker,text,dur}. Long lines send several subtitles.
-const RATE = 20, MAX_SPRITES = 9, LATE = 2.5, ASIDES = 5;
+const RATE = 20, MAX_SPRITES = 8, LATE = 2.5, ASIDES = 5;
 const LEVEL = new Float32Array(128); for (let i = 0; i < 36; i++) LEVEL[i.toString(36).charCodeAt(0)] = i / 35;
 
 export default function create(ctx) {
   const { bus, state } = ctx, lines = new Map(), waiting = [], sprites = new Map();   // sprites: file -> {buffer, used, promise}
   const silent = ctx.flags.nodraw || ctx.flags.speed > 1; let levels = {}, own = null, useTick = 0;
-  const channel = () => ({ on: false, row: null, opts: null, t: 0, dur: 0, cue: 0, env: '', handle: null, started: false, late: 0, done: null });
+  const channel = () => ({ on: false, row: null, opts: null, t: 0, dur: 0, cue: 0, env: '', handle: null, started: false, late: 0, hush: 0, done: null });
   const main = channel(), asides = Array.from({ length: ASIDES }, channel);
 
   // ---- files: each sprite holds many lines; only the last few used are kept decoded (24 kHz, so about 0.1 MB a second)
@@ -36,8 +36,9 @@ export default function create(ctx) {
   }
   const inUse = (f) => main.on && main.row.file === f || asides.some(c => c.on && c.row.file === f);
   async function preload(night) { // one after another, so the page is never choked
-    if (silent) return; const files = new Set(); for (const r of lines.values()) if (r.night === night && !/^(reply|question)\./.test(r.id)) files.add(r.file);
-    let n = 0; for (const f of files) { if (n++ >= MAX_SPRITES - 2) break; await load(f).promise; }
+    if (silent) return; const files = new Set([...lines.values()].filter(r => r.speaker === 'june' && (r.night === night || r.id.startsWith('june.sys'))).map(r => r.file));
+    for (const r of lines.values()) if (r.night === night && r.speaker !== 'keeper') files.add(r.file);
+    let n = 0; for (const f of files) { if (n++ >= MAX_SPRITES - 1) break; await load(f).promise; }
   }
 
   // ---- sound out: the audio system if it is there, else a small path of our own
@@ -72,13 +73,16 @@ export default function create(ctx) {
     if (!c.on) return; const { row, done: res } = c; c.on = false; if (!done) try { c.handle?.stop?.(); } catch {} c.handle = null; c.row = null; c.done = null; c.env = '';
     if (c.started) bus.emit('voice:end', { line: row.id, speaker: row.speaker, done }); res(done);
   }
+  function hold(c, on) { // pause menu: stop the sound, then pick it up at the same word
+    if (!c.on || !c.started || silent) return; if (on) { try { c.handle?.stop?.(); } catch {} c.handle = null; } else if (!c.handle) { const b = load(c.row.file).buffer; if (b) c.handle = play(c, b); }
+  }
   const guess = (t) => 1 + t.length * .07;
 
   const api = {
     async init() {
       const [list, lv] = await Promise.all([ctx.assets.json('voices.json'), ctx.assets.json('assets/audio/voices/levels.json')]); levels = lv || {};
       for (const r of list || []) { if (!r.cues?.length) r.cues = [[0, r.text]]; if (r.at == null) r.at = 0; lines.set(r.id, r); }
-      bus.on('night:start', ({ n }) => preload(n)); bus.on('paused', ({ on }) => { if (own) on ? own.a.suspend() : own.a.resume(); });
+      bus.on('ready', () => preload(state.run.night)); bus.on('night:start', ({ n }) => preload(n)); bus.on('paused', ({ on }) => { hold(main, on); asides.forEach(c => hold(c, on)); });
     },
     say(id, opts = {}) {
       const row = lines.get(id); if (!row) { console.warn('[voice] no line', id); (ctx.missingLines ??= new Set()).add(id); return Promise.resolve(false); }

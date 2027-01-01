@@ -12,7 +12,7 @@
 //   size {w,h,sw,sh}           canvas and scene size in pixels
 //   read() -> {exposure,want,meter}   slow, stalls: tests and debug only
 // Optional inputs from other systems: state.env.horizon [r,g,b] linear (replaces my own fog colour), state.env.exposure
-// (multiplier, 1 = normal), state.weather {fog, fogTop, rain, wind, windDir}.
+// (multiplier, 1 = normal), state.weather {fog, fogTop, rain, wind, windDir, fogX, fogZ}.
 import * as THREE from 'three';
 import { FOG, patchChunks, adoptMaterials } from './render-fog.js';
 import { camUniforms, makeVolume, makeBloom, makeEye, makeFinal, makeNoise3D, makeSkyHaze } from './render-shaders.js';
@@ -64,7 +64,7 @@ export default function create(ctx) {
     camera.aspect = w / h; camera.updateProjectionMatrix(); fresh = true; snap = true;
   }
 
-  const wind = new THREE.Vector3(.13, .41, .77), prevVP = new THREE.Matrix4(), VP = new THREE.Matrix4(), v = new THREE.Vector3(), moon = new THREE.Vector3(), zero = new THREE.Vector3(); let fall = 0, clearAir = 0;
+  const wind = new THREE.Vector3(.13, .41, .77), prevVP = new THREE.Matrix4(), VP = new THREE.Matrix4(), v = new THREE.Vector3(), moon = new THREE.Vector3(), lastPos = new THREE.Vector3(1e6, 0, 0), lastF = new THREE.Vector3(0, 0, -1); let fall = 0, clearAir = 0;
   function updateFog(dt) {
     const W = state.weather, E = state.env, L = ctx.sys.lights, f = Math.min(1, Math.max(0, W.fog || 0)), rain = Math.min(1, W.rain || 0);
     FOG[0] = .2 * Math.pow(f, 1.7); FOG[1] = .0006 + rain * .007 + f * .0012; FOG[2] = W.fogTop ?? 30; FOG[3] = Math.max(2.5, FOG[2] * .35);
@@ -75,7 +75,7 @@ export default function create(ctx) {
     if (L?.beam) { tmpC.copy(L.beam.color).multiplyScalar(L.beamNear(camera.position) * f * .05); fogColor.add(tmpC); tmpC.copy(L.moon.color).multiplyScalar(L.flash01 * .22 * (.25 + .75 * Math.max(f, rain, W.cloud || 0))); fogColor.add(tmpC); }
     const gl = L?.moonGlow ?? 0; if (L) moon.copy(L.moonDir); FOG[8] = moon.x; FOG[9] = moon.y; FOG[10] = moon.z;
     FOG[12] = .55 * gl; FOG[13] = .8 * gl; FOG[14] = .95 * gl;
-    const wd = W.windDir || 0, sp = (W.wind || 0) * .5 + .25; wind.x -= Math.sin(wd) * sp * dt * .035; wind.z += Math.cos(wd) * sp * dt * .035; wind.y += dt * .004; fall = (fall + dt * .47) % 32;
+    if (W.fogX !== undefined) { wind.x = .13 - W.fogX * .035; wind.z = .77 - W.fogZ * .035; } else { const wd = W.windDir || 0, sp = (W.wind || 0) * .5 + .25; wind.x -= Math.sin(wd) * sp * dt * .035; wind.z += Math.cos(wd) * sp * dt * .035; } wind.y += dt * .004; // windDir is where the wind blows to fall = (fall + dt * .47) % 32;
     renderer.setClearColor(tmpC.copy(fogColor).multiplyScalar(.4), 1);
   }
 
@@ -91,7 +91,8 @@ export default function create(ctx) {
     const sc = Math.min(1, q.scale / allocScale); size.sw = Math.max(2, Math.round(rtScene.width * sc)); size.sh = Math.max(2, Math.round(rtScene.height * sc)); rtScene.viewport.set(0, 0, size.sw, size.sh);
     camera.updateMatrixWorld(); L?.sync?.(dt); updateFog(dt);
     r.setRenderTarget(rtScene); r.clear(true, true, false); r.render(scene, camera);
-    setCamera(); VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (fresh) prevVP.copy(VP);
+    setCamera(); if (snap || lastPos.distanceToSquared(cam.camPos.value) > 4 || lastF.dot(cam.camF.value) < .8) fresh = true; lastPos.copy(cam.camPos.value); lastF.copy(cam.camF.value); // a cut or a teleport: the old frames belong to another place
+    VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (fresh) prevVP.copy(VP);
     // 1 volumetrics
     const a = rtVol[volI], b = rtVol[volI ^= 1], U = vol.uniforms; U.tHist.value = a.texture; U.tNoise.value = noise; U.prevVP.value.copy(prevVP); U.texel.value.set(1 / b.width, 1 / b.height); U.wind.value.copy(wind); U.fall.value = fall; U.clearAir.value = clearAir; U.fogCol.value.set(fogColor.r, fogColor.g, fogColor.b);
     U.opts.value.set(q.vol, fresh ? 0 : L ? L.keep : .85, Math.min(1, state.weather.rain || 0), frameN % 1024); L?.fillVolume?.(U);

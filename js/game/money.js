@@ -62,7 +62,7 @@ export default function create(ctx) {
     shop: SHOP, swaps: SWAPS, names: SCRATCHED, get ledger() { return ledger; },
     init() { makeSpots(ctx).add({ id: 'body.ring', pos: (o) => ctx.sys.bodies?.headOf?.(o) ?? o.set(0, -99, 0), label: 'Give him his ring', hold: 1, when: () => run().items.ring > 0 && ctx.sys.bodies?.current?.who === 6, use: () => api.sellRing() }); },
     reset() { ledger = {}; run().placed = traps().filter(t => t.kind !== 'salt'); const lvl = run().upgrades.door || 1; S.door.max = DOOR[lvl]; S.door.hp = S.door.max; run().flags.wickFed = false; },
-    earn(n, why = 'other') { run().cash += n; ledger[why] = (ledger[why] || 0) + n; bus.emit('money', { n, why, cash: run().cash }); },
+    earn(n, why = 'other') { if (why === 'wage' && ledger.wage) return; /* once a night, whoever asks */ run().cash += n; ledger[why] = (ledger[why] || 0) + n; bus.emit('money', { n, why, cash: run().cash }); },
     spend(n) { if (run().cash < n) return false; run().cash -= n; bus.emit('money', { n: -n, why: 'spent', cash: run().cash }); return true; },
 
     // ---- the fish crate

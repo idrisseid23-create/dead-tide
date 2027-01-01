@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { WAVE_UNIFORMS, SEA_GLSL, waves } from './ocean-waves.js';
 import { waveNumber, G } from './ocean-bake.js';
-export const RIP = 12.7, FW = 150;           // metres covered by the ripple tile and by the foam map
-const NR = 26, TAU = Math.PI * 2;
+export const RIP = 17.3, FW = 150;           // metres covered by the ripple tile and by the foam map
+const NR = 40, TAU = Math.PI * 2;
 export const SIM_UNIFORMS = { uRip: { value: null }, uRipAmt: { value: new THREE.Vector4(1, 0, 0, 0) }, uFoamMap: { value: null }, uFoamAt: { value: new THREE.Vector3(0, 0, 1 / FW) }, uBursts: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)) }, uWind: { value: new THREE.Vector4(1, 0, 0, 0) } };
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 
@@ -16,7 +16,7 @@ export function createSim(ctx, rng) {
   const rip = new THREE.WebGLRenderTarget(rs, rs, { ...opt, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: high ? 8 : 4 });
   let fa = new THREE.WebGLRenderTarget(fs, fs, { ...opt, minFilter: THREE.LinearFilter }), fb = fa.clone();
   // ripple waves: whole numbers of waves per tile so it repeats without a seam. 0.13 m to 2.5 m long.
-  const rw = Array.from({ length: NR }, () => new THREE.Vector4()), base = []; for (let i = 0; i < NR; i++) { const n = 5 * Math.pow(18, i / (NR - 1)), a = (rng() + rng() + rng() - 1.5) * 1.5; base.push({ n, a, ph: rng() * TAU, w: 0, amp: 0, last: -9 }); }
+  const rw = Array.from({ length: NR }, () => new THREE.Vector4()), base = []; for (let i = 0; i < NR; i++) { const n = (5.3 + rng() * .8) * Math.pow(20, i / (NR - 1)), a = (rng() + rng() + rng() - 1.5) * 2.3; base.push({ n, a, ph: rng() * TAU, w: 0, amp: 0, last: -9 }); }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), cam = new THREE.Camera(); quad.frustumCulled = false;
   const ripM = new THREE.ShaderMaterial({ uniforms: { uR: { value: rw } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS, fragmentShader: `uniform vec4 uR[${NR}]; varying vec2 vUv; void main(){ vec4 o=vec4(0.); for(int i=0;i<${NR};i++){ vec4 w=uR[i]; float t=dot(w.xy,vUv)-w.w, s=sin(t), c=cos(t); o.xy-=w.xy*${(1 / RIP).toFixed(5)}*w.z*s; o.w+=w.z*c; } o.z=dot(o.xy,o.xy); gl_FragColor=o; }` });
   const shift = new THREE.Vector2(), fu = { ...WAVE_UNIFORMS, ...SIM_UNIFORMS, uOld: { value: null }, uShift: { value: shift }, uDt: { value: 0 }, uFoamTex: { value: ctx.assets.texture('foam_msk') }, uKeep: { value: 1 } };
@@ -26,14 +26,14 @@ void main(){ vec2 p=(vUv-.5)*${FW.toFixed(1)}+uFoamAt.xy; SeaLocal s=seaLocal(p)
   float cxx=0.,czz=0.,cxz=0.; for(int i=0;i<24;i++){ vec4 w=uWave[i]; float m=uSea.z*inversesqrt(dot(w.xy,w.xy))*w.z*cos(dot(w.xy,p)-w.w); cxx+=w.x*w.x*m; czz+=w.y*w.y*m; cxz+=w.x*w.y*m; }
   cxx*=s.f; czz*=s.f; cxz*=s.f; float J=(1.-cxx)*(1.-czz)-cxz*cxz; vec4 t=texture2D(uFoamTex,p*.043);
   // a crest breaks where it folds; gusty wind tears more of them open
-  float lim=mix(.46,.66,uWind.w), br=sst(lim,lim-.26,J+(.5-t.b)*.18)*sst(.9,2.2,uSea.y);
+  vec4 t2=texture2D(uFoamTex,p*.171+.3); float nz=.5-(t.b*.45+t2.b*.3+t2.r*.25), br=sst(uBreak.x,uBreak.y,J+nz*(uBreak.x-uBreak.y)*1.1)*sst(.5,1.2,uSea.y)*s.f;
   float shallow=(1.-s.beach)*sst(1.6,.5,s.dep/(.25*uSea.y+.2))*step(.02,s.dep)*sst(.1,.7,uSea.y);               // water torn up against rock
-  br=max(br,s.brk*sst(.15,.6,t.b+.25)); br=max(br,shallow*(.25+.55*t.b));
+  br=max(br,s.brk*(.38+.62*sst(.25,.75,t2.r*.6+t.b*.4))); br=max(br,shallow*(.25+.55*t.b));
   for(int i=0;i<8;i++){ vec4 b=uBursts[i]; if(b.w>0.){ float q=length(p-b.xy)/b.z; br=max(br,b.w*sst(1.,.35,q+(.5-t.b)*.7)); } }
   float boil=uBoil.w>0.?uBoil.w*sst(1.15,.5,length(p-uBoil.xy)/uBoil.z+(.5-t.b)*.4):0.; br=max(br,boil*.8);
   vec2 drift=uWind.xy*(.012*uWind.z)*uDt, u=vUv+uShift-drift*${(1 / FW).toFixed(6)}; vec4 o=texture2D(uOld,u); float in1=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.)*uKeep; o*=in1;
   vec2 e=vec2(.35/${FW.toFixed(1)}); vec4 bl=(texture2D(uOld,u+e)+texture2D(uOld,u-e)+texture2D(uOld,u+vec2(e.x,-e.y))+texture2D(uOld,u+vec2(-e.x,e.y)))*.25*in1; o=mix(o,bl,min(1.,uDt*1.3));
-  vec4 n; n.r=max(o.r*exp(-uDt*.75),br); n.g=max(o.g*exp(-uDt*.085)-uDt*.006,min(1.,br*1.05)*.92); n.b=max(o.b*exp(-uDt*.28),br*.95); n.a=1.;
+  vec4 n; n.r=max(o.r*exp(-uDt*.95),br); n.g=max(o.g*exp(-uDt*.085)-uDt*.006,min(1.,br*1.5)*.9); n.b=max(o.b*exp(-uDt*.28),br*.95); n.a=1.;
   gl_FragColor=vec4(clamp(n.rgb,0.,1.),1.); }` });
   let last = -1, px = 1e9, pz = 1e9; const cellF = FW / fs;
   const pass = (mat, target) => { quad.material = mat; r.setRenderTarget(target); r.render(quad, cam); };

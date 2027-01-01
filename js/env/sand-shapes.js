@@ -38,6 +38,6 @@ const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
 export const sinkDepth = (w, vary = .5) => { const a = sm(.30, .42, w), b = sm(.86, .95, w); return ((.03 + .02 * vary) * (1 - a) + (.008 + .004 * vary) * a) * (1 - b) + (.06 + .04 * vary) * b; };
 // Steepest slope that holds (as a tangent). Dry 34 degrees; damp sand stands almost upright; soaked sand flows.
 export const TAN34 = Math.tan(34 * Math.PI / 180);
-export const holdTan = (w) => { const a = sm(.30, .46, w), b = sm(.86, .97, w); return (TAN34 * (1 - a) + 2.6 * a) * (1 - b) + .42 * b; };
+export const holdTan = (w) => { const a = sm(.30, .46, w), b = sm(.86, .97, w); return (TAN34 * (1 - a) + 2.6 * a) * (1 - b) + .8 * b; };
 export const HOLD_GLSL = /* glsl */`
-float holdTan(float w){ float a=smoothstep(.30,.46,w), b=smoothstep(.86,.97,w); return mix(mix(${TAN34.toFixed(5)},2.6,a),.42,b); }`;
+float holdTan(float w){ float a=smoothstep(.30,.46,w), b=smoothstep(.86,.97,w); return mix(mix(${TAN34.toFixed(5)},2.6,a),.8,b); }`;

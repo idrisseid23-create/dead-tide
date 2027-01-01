@@ -31,7 +31,6 @@ function* jossFinger(api) { // one finger curls at the edge of your eye. Turn ba
 }
 export default {
   title: 'First Watch',
-  weather: [[0, 'calm', 0], [6.5, 'mist', 120], [8.8, 'calm', 60]],
   setup(api) { const f = api.state.run.flags; f.soup = false; f.asked = false; },
   events: [
     { h: .03, id: 'greeting', *run(api) { yield 3; yield* talk(api, 'june.n1.greeting', [['a', 'Good evening, June.'], ['b', 'Who is this?'], ['c', 'Where’s Elias?']], ['june.n1.re.a', 'june.n1.re.b', 'june.n1.re.c']); yield 2; yield api.say('june.n1.list'); api.log('June’s list: Ardent Star about eleven. Kittiwake after four.'); yield 6; yield api.say('june.n1.forecast'); } },

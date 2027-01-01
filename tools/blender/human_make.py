@@ -69,13 +69,13 @@ def raise_collar(P, pc, L, h, lean=.25, rings=2):
 
 
 # ---- people ------------------------------------------------------------------------------------------------------------
-GAUNT = [('lr:cheek/cheek-volume-deflate', .55), ('lr:cheek/cheek-bones-out', .35), ('lr:eyes/eye-bag-in', .5), ('lr:eyes/eye-bag-max', .25)]
+GAUNT = [('lr:cheek/cheek-volume-decr', .55), ('lr:cheek/cheek-bones-incr', .35), ('lr:eyes/eye-bag-in', .5), ('lr:eyes/eye-bag-incr', .25)]
 
 
 def joss():
-    P = Person('joss', 23, 1, .25, -.35, .25, [('head/head-oval', .35), ('head/head-rectangular', .25), ('chin/chin-prominent-more', .25), ('nose/nose-hump-morehump', .3), ('nose/nose-scale-vert-incr', .25), ('mouth/mouth-scale-horiz-incr', .25), ('asym/asym-nose-1-l', .4), ('asym/asym-mouth-1-r', .35), ('asym/asym-eye-3-l', .3), ('lr:eyes/eye-size-big', .15), ('chin/chin-width-max', .2)] + GAUNT, seed=13)
-    tr = trousers(P, (.040, .042, .046)); top(P, (1, 1, 1), stripes=True, over=(tr,), sleeve=1.86, slack=.12, frames=24, budget=7600, neck=.45); hair(P, (.022, .017, .013), (.055, .105), 170, fringe=1.2); brows(P, (.022, .018, .014), morph=True); P.skin(morph=True); P.eyes(0); P.teeth(); lashes(P)
-    e = P.rig.p['eyeL']; weed(P, [(e + [.02, .08, .01], (-.4, -.5, .5), .30, .014), ((.11, P.rig.p['chest'][1] + .22, -.06), (-.6, -.8, 0), .42, .018), ((-.05, P.rig.p['chest'][1] + .25, .1), (.4, -1, 0), .36, .012)]); finish(P)
+    P = Person('joss', 23, 1, .25, -.35, .25, [('head/head-oval', .35), ('head/head-rectangular', .25), ('chin/chin-prominent-incr', .25), ('nose/nose-hump-incr', .3), ('nose/nose-scale-vert-incr', .25), ('mouth/mouth-scale-horiz-incr', .25), ('asym/asym-nose-1-l', .4), ('asym/asym-mouth-1-r', .35), ('asym/asym-eye-3-l', .3), ('lr:eyes/eye-scale-incr', .15), ('chin/chin-width-incr', .2)] + GAUNT, seed=13)
+    tr = trousers(P, (.040, .042, .046), budget=2600); top(P, (1, 1, 1), stripes=True, over=(tr,), sleeve=1.86, slack=.12, frames=24, budget=6000, neck=.74); hair(P, (.022, .017, .013), (.055, .105), 170, fringe=1.2); brows(P, (.022, .018, .014), morph=True); P.skin(morph=True, head_budget=7000, budget=5600); P.eyes(0); P.teeth(); lashes(P)
+    c = P.rig.p['chest'][1]; e = P.rig.p['eyeL']; weed(P, [(e + [.05, .11, .03], (-.6, -.2, .8), .24, .012), ((.13, c + .24, -.02), (-.8, -.2, .5), .38, .017), ((-.03, c + .2, .12), (.5, -1, 0), .34, .012)]); finish(P)
 
 
 if __name__ == '__main__':

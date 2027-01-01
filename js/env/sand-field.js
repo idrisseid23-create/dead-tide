@@ -3,7 +3,7 @@
 // Only tiles that were touched, and the strip the waves wash, are worked on. Nothing is allocated after the constructor.
 import { groundHeight, coast, beachAt, noise } from '../world/ground.js';
 import { SHAPES, evalShape, sinkDepth, holdTan } from './sand-shapes.js';
-export const CELL = .04, X0 = 29, Z0 = -5.6, NX = 656, NZ = 848, TILE = 16, TX = NX / TILE, TZ = NZ / TILE, BCELL = .16, BX = NX / 4 + 1, BZ = NZ / 4 + 1;
+export const CELL = .04, X0 = 27, Z0 = -5.6, NX = 704, NZ = 848, TILE = 16, TX = NX / TILE, TZ = NZ / TILE, BCELL = .16, BX = NX / 4 + 1, BZ = NZ / 4 + 1;
 const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const DH = 0, WET = 1, MESS = 2, WATER = 3, o = { d: 0, k: 0 };
 
@@ -25,7 +25,7 @@ export class SandField {
   height(x, z) { return this.baseVal(x, z, 0) + this.cell(x, z, DH); }
   waterDepth(x, z) { return this.cell(x, z, WATER); }
   // how deep below the sand the ground water stands, in metres, for a point d metres up from the resting edge of the sea
-  table(up) { return .004 + .024 * Math.max(0, up); }
+  table(up) { return .004 + .013 * Math.max(0, up); }
   // 0 dry .. 1 soaked. Includes rain and the last few seconds of waves.
   wetness(x, z) {
     let w = this.cell(x, z, WET); const d = this.baseVal(x, z, 1), e = this.env; if (e.rain > w) w = e.rain;
@@ -115,7 +115,7 @@ export class SandField {
     }
     if (hi >= 0) this.touch(lo - 1, hi + 1, b * TILE, (b + 1) * TILE - 1, 0);
   }
-  rested(up, z) { return clamp(1.02 - .11 * Math.max(0, up) - .45 * sm(2.6, 4.2, up + (noise(z * .8, 3) - .5) * 1.1), .12, .84); } // wetness a spot falls back to, `up` metres above the resting edge
+  rested(up, z) { return clamp(.98 - .075 * Math.max(0, up) - .5 * sm(3.9, 6.2, up + (noise(z * .8, 3) - .5) * 1.3), .14, .84); } // wetness a spot falls back to, `up` metres above the resting edge
   dry(b, dt) {
     const A = this.data, C = this.C, k = 1 - Math.exp(-dt / 420), rest = this.env.rest; let lo = NX, hi = -1;
     for (let j = b * TILE; j < (b + 1) * TILE; j++) { const z = Z0 + j * CELL, z2 = noise(z * .8, 3); void z2; for (let i = 0; i < NX; i++) { const q = j * NX + i, c = q * 4, up = C[q] - rest; if (up > 9 && A[c + WET] < .14) continue; if (up < -1) break; const w = this.rested(up, z), v = A[c + WET], n = v + (w - v) * k; if (Math.abs(n - v) > .004) { A[c + WET] = n; if (i < lo) lo = i; if (i > hi) hi = i; } } }

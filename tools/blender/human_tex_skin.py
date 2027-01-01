@@ -9,7 +9,7 @@ from human_rig import Rig, weights, IDX, S
 from human_uv import islands, seam, TEETH, TONGUE
 from human_raster import raster, tris, dilate
 
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 2048
+N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 2048
 OUT = os.path.join(ROOT, 'assets/tex')
 lin = lambda h: np.array([((c / 255 + .055) / 1.055) ** 2.4 if c > 10 else c / 255 / 12.92 for c in bytes.fromhex(h)], np.float32)
 def srgb(a): a = np.clip(a, 0, 1); return np.where(a < .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
@@ -86,7 +86,7 @@ def main():
     f1, f2, f3, f4 = fbm3(P, 11, 4, 101), fbm3(P, 19, 4, 105), fbm3(P, 31, 3, 109), fbm3(P, 75, 3, 113); mix = lambda a, c, k: a + (c - a) * (k[:, None] if np.ndim(k) else k)
     side = sm(.1, -.7, NN[:, 2]) ; under = np.exp(-((dist(E['L']) / .021) ** 2)) + np.exp(-((dist(E['R']) / .021) ** 2)); socket = np.clip(np.maximum(np.exp(-(dist(E['L'] + [.002, -.003, -.012]) / .0195) ** 2), np.exp(-(dist(E['R'] + [-.002, -.003, -.012]) / .0195) ** 2)) * 1.25, 0, 1)
     ear = head * sm(.066, .074, np.abs(P[:, 0])) * np.exp(-((P[:, 1] - E['L'][1] + .012) / .035) ** 2); lipmask = lip
-    dead = np.repeat(lin('7C8781')[None], len(P), 0); dead = mix(dead, lin('5f757c'), sm(.45, .75, f1) * .6); dead = mix(dead, lin('6f7f66'), sm(.5, .78, f2) * .55); dead = mix(dead, lin('6d6274'), sm(.5, .8, fbm3(P, 14, 3, 117)) * .5); dead = mix(dead, lin('a3aaa0'), sm(.52, .8, f3) * .45)
+    dead = np.repeat(lin('818884')[None], len(P), 0); dead = mix(dead, lin('687980'), sm(.45, .75, f1) * .6); dead = mix(dead, lin('74806e'), sm(.5, .78, f2) * .5); dead = mix(dead, lin('71677a'), sm(.5, .8, fbm3(P, 14, 3, 117)) * .6); dead = mix(dead, lin('a3aaa0'), sm(.52, .8, f3) * .45)
     marble = np.clip(v1 * .75 + v2 * .5 + v3 * .22, 0, 1) * sm(.3, .62, fbm3(P, 9, 2, 121)); dead = mix(dead, lin('39484f'), marble * .62); dead = mix(dead, lin('4b3f52'), marble * sm(.5, .7, f2) * .4)
     dead = mix(dead, lin('564a5c'), (ear * .55 + nose * .35 + pad * .25)); dead = mix(dead, lin('2c3034'), socket * .80); dead = mix(dead, lin('3a2f3d'), np.exp(-(F['lid'] / .0028) ** 2) * head * .6)
     dead = mix(dead, lin('474552'), lipmask * .78); dead = mix(dead, lin('2b2a33'), np.exp(-(F['lip'] / .0022) ** 2) * head * .7); dead = mix(dead, lin('b9beb2'), soak * .5); dead = mix(dead, lin('5b6468'), ridge * soak * .55)
@@ -95,9 +95,9 @@ def main():
     spots = sm(.16, .08, worley3(P, 85, 130)[0]) * (fbm3(P, 20, 2, 131) > .55); dead = mix(dead, lin('47403f'), spots * .4)
     # sand stuck on the side he lay on: left cheek and jaw, chest, palms, knees, feet; and salt where it dried
     lay = np.clip(sm(-.005, -.05, P[:, 0]) * head * sm(.9, .2, socket) * sm(E['L'][1] + .045, E['L'][1] - .03, P[:, 1]) + (I == 14469) * sm(.0, -.6, NN[:, 2]) * .9 + palm_ * .7 + foot * .6 + hand * .28, 0, 1)
-    gd, _ = worley3(P, 1050, 141); gd2, _ = worley3(P, 620, 142); clump = fbm3(P, 48, 3, 143); amt = sm(.50, .70, clump + lay * .2 - .12) * lay; grain = np.maximum(sm(.5, .28, gd) * (_h3(P, 1050, 7) < amt * .95), sm(.45, .25, gd2) * (_h3(P, 620, 9) < amt * .5)) * (1 - nail * .7)
+    gd, _ = worley3(P, 1050, 141); gd2, _ = worley3(P, 620, 142); clump = fbm3(P, 48, 3, 143); amt = sm(.50, .70, clump + lay * .2 - .12) * lay * np.where(I == 14469, .25, 1); grain = (I != 14469) * np.maximum(sm(.5, .28, gd) * (_h3(P, 1050, 7) < amt * .95), sm(.45, .25, gd2) * (_h3(P, 620, 9) < amt * .5)) * (1 - nail * .7)
     gcol = mix(np.repeat(lin('6B6152')[None], len(P), 0), lin('a59a84'), _h3(P, 1050, 11)); gcol = mix(gcol, lin('2e2b27'), (_h3(P, 1050, 13) > .82) * 1.); dead = mix(dead, lin('5c564b'), amt * .35); dead = mix(dead, gcol, grain * .92)
-    salt = sm(.58, .78, fbm3(P, 42, 4, 151)) * sm(.45, .9, noise3(P, 1400, 152)) * sm(.3, .7, noise3(P, 420, 153)) * (1 - lay) * (head * .8 + .35); dead = mix(dead, lin('c9cdc6'), salt * .30)
+    salt = sm(.58, .78, fbm3(P, 42, 4, 151)) * sm(.45, .9, noise3(P, 1400, 152)) * sm(.3, .7, noise3(P, 420, 153)) * (1 - lay) * (head * .8 + .35); dead = mix(dead, lin('c9cdc6'), salt * .15)
     dh = young + grain * 2.6e-4 - ridge * soak * 2.4e-4 + marble * 3e-5
     live = np.repeat(lin('a8826f')[None], len(P), 0); live = mix(live, lin('b58f7c'), sm(.45, .75, f1) * .5); live = mix(live, lin('94705f'), sm(.5, .78, f2) * .5); live = mix(live, lin('8f7a70'), sm(.5, .8, f3) * .35)
     live = mix(live, lin('99534a'), np.clip(nose * .5 + cheek * .38 + ear * .55 + np.abs(kn) * .5 + pad * .28, 0, 1) * (.6 + .6 * f4)); live = mix(live, lin('6f7a80'), np.clip(v1 + v2 * .5, 0, 1) * (limb * .32 + .09)); live = mix(live, lin('75585a'), socket * .42); live = mix(live, lin('8c5350'), lipmask * .62); live = mix(live, lin('4a2a2a'), np.exp(-(F['lip'] / .002) ** 2) * head * .6)

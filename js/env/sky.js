@@ -24,8 +24,8 @@ export default function create(ctx) {
   function solve() {
     const h = ctx.state.clock.h, step = Math.round(h / .04); if (step !== lastStep) { lastStep = step; const q = step * .04; dirOf(E.moonDir, 128 + q * 15.5, 20 + 30 * Math.sin((q + 2.2) / 12.5 * Math.PI)); dirOf(E.sunDir, 116 + Math.max(0, q - 9) * 6, -9 + 15 * sm(8.9, 10.15, q)); }
     const dawn = E.dawn = sm(8.95, 10, h), c = W.cloud, murk = sm(.35, .95, c), st = W.storm, day = dawn * dawn * .55 + dawn * .45;
-    cloud.x = 1.02 - c * 1.12; cloud.y = lerp(.3, .46, st); cloud.w = 1;
-    const occ = cloudAt(E.moonDir[0], E.moonDir[1], E.moonDir[2]), clear = Math.exp(-occ * 3.2) * (1 - .55 * sm(.1, 1, W.fog)) * (1 - .7 * W.rain); E.moon += (clear - E.moon) * .08; W.moon = E.moon;
+    cloud.x = 1.02 - c * 1.12; cloud.y = .3 + .75 * c * c; cloud.z = 3.5 * sm(.72, 1, c); cloud.w = 1;
+    const occ = cloudAt(E.moonDir[0], E.moonDir[1], E.moonDir[2]), clear = Math.exp(-occ * 3.2 - cloud.z) * (1 - .55 * sm(.1, 1, W.fog)) * (1 - .7 * W.rain); E.moon += (clear - E.moon) * .08; W.moon = E.moon;
     const open = 1 - murk * .75; E.sun = sm(9.25, 9.95, h) * (1 - .8 * murk) * (1 - .6 * W.fog);
     for (let i = 0; i < 3; i++) { const nz = lerp(CLEAR[i], MURK[i], murk) * (1 - .45 * st), nh = lerp(CLEAR[i + 3], MURK[i + 3], murk) * (1 - .4 * st); E.zenith[i] = lerp(nz, lerp(DAWN[i], DAWNMURK[i], murk), day); E.horizon[i] = lerp(nh, lerp(DAWN[i + 3], DAWNMURK[i + 3], murk), day); E.ambientColor[i] = (E.zenith[i] * .6 + E.horizon[i] * .4) * 2.6 + [.006, .0075, .0085][i] * E.moon * (1 - day); }
     E.ambient = E.ambientColor[1] / .037;
@@ -56,7 +56,7 @@ export default function create(ctx) {
       dome = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 20), mk({})); dome.name = 'sky'; dome.frustumCulled = false; dome.renderOrder = -1000; dome.castShadow = dome.receiveShadow = false; ctx.scene.add(dome);
       envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), mk({ SKY_ENV: 1 }))); pmrem = new THREE.PMREMGenerator(ctx.renderer); bolt = createBolt(ctx.scene); ctx.cfg.sky = { dome };
     },
-    reset() { lastStep = -1; fl.t = -9; E.flash = 0; solve(); E.moon = W.moon = Math.exp(-cloudAt(E.moonDir[0], E.moonDir[1], E.moonDir[2]) * 3.2); envAge = 99; },
+    reset() { lastStep = -1; fl.t = -9; E.flash = 0; solve(); E.moon = W.moon = Math.exp(-cloudAt(E.moonDir[0], E.moonDir[1], E.moonDir[2]) * 3.2 - cloud.z); envAge = 99; },
     fixed(dt) { // clouds ride a wind faster and steadier than the one on the ground
       const s = (5 + W.wind * .9) * .000045 * dt * 1.6, x = Math.sin(W.windDir) * s, z = -Math.cos(W.windDir) * s; drift.x -= x; drift.y -= z; drift.z -= x * 4.1; drift.w -= z * 4.1; flash(); if (tick++ % 6 === 0) solve();
     },

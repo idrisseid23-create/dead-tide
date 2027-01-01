@@ -18,8 +18,8 @@ import * as THREE from 'three';
 import { FOG, fogBetween } from './render-fog.js';
 import { LAMP_Y, ROOMS } from '../core/map.js';
 
-const LAMP = '#FFF1C9', BEAM_CD = 54000, MIRROR_CD = 2600, ROOM_CD = 420, FLASH_CD = 80, POOL = { low: 2, medium: 3, high: 4 };
-const LENS_R = .45, BEAM_TAN = (2.5 - LENS_R) / 48, BACK = LENS_R / BEAM_TAN; // 0.9 m wide at the lens, 5 m on the beach; the cone's tip lies BACK metres behind the lens
+const LAMP = '#FFF1C9', BEAM_CD = 76000, MIRROR_CD = 2600, ROOM_CD = 420, FLASH_CD = 80, POOL = { low: 2, medium: 3, high: 4 };
+const LENS_R = .7, SPREAD = .036; // half width at the lens and how much it grows per metre: 5 m across on the beach. Same numbers as game/lamp-beam.js, which may overrule them
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = (t) => t * t * (3 - 2 * t);
 const wob = (t, s) => Math.sin(t * 7.3 + s) * .5 + Math.sin(t * 17.9 + s * 2.1) * .3 + Math.sin(t * 41.7 + s * .7) * .2; // repeatable flicker
 
@@ -41,7 +41,7 @@ function makeCookie(n = 256) {
 
 export default function create(ctx) {
   const { state, bus, scene, settings, renderer } = ctx, S = state, aim = (t) => { scene.add(t); return t; };
-  const beam = new THREE.SpotLight(LAMP, 0, 900, Math.atan(BEAM_TAN), .38, 2), flash = new THREE.SpotLight('#EFF6FF', 0, 60, 25 * Math.PI / 180, .12, 2), moon = new THREE.DirectionalLight('#93C3EE', 0), hemi = new THREE.HemisphereLight('#5E989F', '#1B2A2A', .13);
+  const beam = new THREE.SpotLight(LAMP, 0, 900, Math.atan(SPREAD), .38, 2), flash = new THREE.SpotLight('#EFF6FF', 0, 60, 25 * Math.PI / 180, .12, 2), moon = new THREE.DirectionalLight('#93C3EE', 0), hemi = new THREE.HemisphereLight('#5E989F', '#1B2A2A', .13);
   beam.name = 'beam'; flash.name = 'flashlight'; moon.name = 'moon'; aim(beam.target); aim(flash.target); aim(moon.target); scene.add(beam, flash, moon, hemi);
   beam.castShadow = flash.castShadow = true;
   beam.shadow.bias = -.00006; beam.shadow.normalBias = .03; beam.shadow.radius = 1.6; flash.shadow.bias = -.00035; flash.shadow.normalBias = .012; flash.shadow.radius = 2.2; flash.shadow.camera.near = .3;
@@ -66,8 +66,8 @@ export default function create(ctx) {
     return 1 - f * (.3 + .35 * wob(t, s)); };
 
   // ---- shared little vectors
-  const v = new THREE.Vector3(), f = new THREE.Vector3(), up = new THREE.Vector3(), right = new THREE.Vector3(), fdir = new THREE.Vector3(0, 0, -1), lastBeam = new THREE.Vector3(), lastMoon = new THREE.Vector3(), lastAt = new THREE.Vector3(1e9, 0, 0), moonDir = new THREE.Vector3(.3, .7, -.5).normalize(), strikeDir = new THREE.Vector3(0, 1, 0), white = new THREE.Color('#EAF3FF'), moonCol = new THREE.Color('#93C3EE');
-  const info = { pos: new THREE.Vector3(0, LAMP_Y, 0), dir: new THREE.Vector3(1, 0, 0), right: new THREE.Vector3(0, 0, 1), cos: 1, start: BACK, halfWidth: 0, mode: 'sea', level: 0 }, age = { beam: 999, flash: 999, moon: 999 };
+  const v = new THREE.Vector3(), f = new THREE.Vector3(), up = new THREE.Vector3(), right = new THREE.Vector3(), fdir = new THREE.Vector3(0, 0, -1), lastBeam = new THREE.Vector3(), lastMoon = new THREE.Vector3(), lastAt = new THREE.Vector3(1e9, 0, 0), moonDir = new THREE.Vector3(.3, .7, -.5).normalize(), strikeDir = new THREE.Vector3(0, 1, 0), white = new THREE.Color('#EAF3FF'), moonCol = new THREE.Color('#93C3EE'), sunCol = new THREE.Color('#FFD9B8');
+  const info = { pos: new THREE.Vector3(0, LAMP_Y, 0), dir: new THREE.Vector3(1, 0, 0), right: new THREE.Vector3(0, 0, 1), cos: 1, start: LENS_R / SPREAD, halfWidth: 0, mode: 'sea', level: 0 }, age = { beam: 999, flash: 999, moon: 999 };
   let frame = 0, lit = 0, flashLit = 0, beamMoved = true, hardCut = true, inside = 0, moonPower = 0, stormMoon = false, mode = '';
 
   // ---- lightning. Two pulses in 0.4 s, and never more than three flashes in any one second.
@@ -75,7 +75,7 @@ export default function create(ctx) {
   const recent = (now) => { let n = 0; for (const p of pulses) if (now - p < 1.05) n++; return n; }, mark = (t) => { pulses[pi] = t; pi = (pi + 1) % 8; };
   function strike(dist = 800, bearing = 0) {
     const now = ctx.time.now, n = recent(now); if (n >= 3) return false; const two = n + 2 <= 3;
-    boltS.t = now; boltS.soft = settings.flashes === false; boltS.amp = clamp(1.15 - dist / 4200, .18, 1); boltS.second = two && !boltS.soft ? .16 + .1 * clamp(dist / 3000) : 0; mark(now); if (boltS.second) mark(now + boltS.second); bolt = boltS;
+    boltS.t = now; boltS.soft = settings.flashes === false; boltS.amp = clamp(1.15 - dist / 4200, .18, 1); boltS.second = two && !boltS.soft ? .17 + now * 7.31 % 1 * .1 : 0; mark(now); if (boltS.second) mark(now + boltS.second); bolt = boltS;
     const el = clamp(Math.atan2(700, Math.max(dist, 200)), .32, 1.1); strikeDir.set(Math.sin(bearing) * Math.cos(el), Math.sin(el), -Math.cos(bearing) * Math.cos(el)); age.moon = 999; return true;
   }
   bus.on('lightning', (e) => strike(e?.dist, e?.bearing));
@@ -85,13 +85,14 @@ export default function create(ctx) {
 
   // ---- where the beam comes from and goes
   function placeBeam(dt) {
-    const L = S.lamp, b = L.beam, was = mode; let cd = BEAM_CD, angle = Math.atan(BEAM_TAN), near = BACK + 5; info.halfWidth = 0; info.start = BACK;
-    const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), cp = Math.cos(b.pitch); info.right.set(cy, 0, sy);
-    const room = typeof b.shaft === 'string' && b.shaft !== 'down' ? ROOMS.find(r => r.id === b.shaft) : null;
+    const L = S.lamp, b = L.beam, was = mode, half = b.half || LENS_R, grow = b.spread || SPREAD, back = half / grow; // the cone's tip lies `back` metres behind the lens
+    let cd = BEAM_CD * (SPREAD / grow) ** 2, angle = Math.atan(grow), near = back + 5; info.halfWidth = 0; info.start = back;
+    const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw), cp = Math.cos(b.pitch), known = b.dx !== undefined; info.right.set(cy, 0, sy); // `known`: the lamp system says where the light leaves the tower
+    const room = typeof b.shaft === 'string' && b.shaft !== 'down' ? ROOMS.find(x => x.id === b.shaft) : null;
     if (room) { mode = 'room'; info.dir.set(sy, -.06, -cy).normalize(); info.pos.set(0, room.y + 1.4, 0); angle = .42; cd = ROOM_CD; near = .45; info.start = .15; }
-    else if (b.shaft) { mode = 'shaft'; info.dir.set(0, -1, 0); info.pos.set(0, LAMP_Y + BACK, 0); near = BACK + 1.2; cd = BEAM_CD * .5; }
-    else if (b.mirror) { mode = 'mirror'; const a = .46; info.dir.set(sy * Math.sin(a), -Math.cos(a), -cy * Math.sin(a)); info.pos.set(sy * 4.75, LAMP_Y - .75, -cy * 4.75); angle = .53; cd = MIRROR_CD; near = .8; info.start = .25; info.halfWidth = 2.5; }
-    else { mode = 'sea'; info.dir.set(sy * cp, Math.sin(b.pitch), -cy * cp); info.pos.set(0, LAMP_Y, 0).addScaledVector(info.dir, -BACK); }
+    else if (b.shaft) { mode = 'shaft'; info.dir.set(0, -1, 0); info.pos.set(0, LAMP_Y + back, 0); near = back + 1.2; cd *= .5; }
+    else if (b.mirror && b.strip !== false) { mode = 'mirror'; const k = .46; info.dir.set(sy * Math.sin(k), -Math.cos(k), -cy * Math.sin(k)); if (known) info.pos.set(b.ox, b.oy, b.oz); else info.pos.set(sy * 4.6, LAMP_Y - .9, -cy * 4.6); angle = .53; cd = MIRROR_CD; near = .8; info.start = .25; info.halfWidth = 2.5 * grow / SPREAD; }
+    else { mode = 'sea'; info.dir.set(sy * cp, Math.sin(b.pitch), -cy * cp); info.pos.set(0, LAMP_Y, 0); if (b.mirror) { near = back + .7; if (known) info.pos.set(b.ox, b.oy, b.oz); } info.pos.addScaledVector(info.dir, -back); } // 30 to 40 degrees down: still a round spot, but off the rail mirror
     info.mode = mode; info.cos = Math.cos(angle); beam.angle = angle; beam.penumbra = mode === 'sea' || mode === 'shaft' ? .38 : .3; if (mode !== was) hardCut = true;
     if (beam.shadow.camera.near !== near) { beam.shadow.camera.near = near; beam.shadow.camera.updateProjectionMatrix(); }
     const want = clamp(L.level); lit = dt > 0 && !hardCut ? lit + (want - lit) * (1 - Math.exp(-dt * 9)) : want; if (lit < .002) lit = 0; info.level = lit;
@@ -113,14 +114,18 @@ export default function create(ctx) {
   }
   function placeMoon(cam) {
     const W = S.weather, E = S.env, m = E.moonDir, b = boltNow(); api.flash01 = b; if (m) moonDir.set(m[0] ?? m.x, m[1] ?? m.y, m[2] ?? m.z).normalize();
-    v.setFromMatrixPosition(cam.matrixWorld); const through = fogBetween(v.y, 120, 120 / Math.max(.2, moonDir.y) * .5); moonPower = clamp(moonDir.y * 8) * clamp(W.moon ?? .5) * (1 - .94 * clamp(W.cloud ?? 0)) * (1 - .5 * clamp(W.rain || 0)) * through;
+    v.setFromMatrixPosition(cam.matrixWorld); const through = fogBetween(v.y, 120, 120 / Math.max(.2, moonDir.y) * .5); moonPower = clamp(moonDir.y * 8) * (E.moon !== undefined ? clamp(E.moon) : clamp(W.moon ?? .5) * (1 - .94 * clamp(W.cloud ?? 0)) * (1 - .5 * clamp(W.rain || 0))) * through; // sky.js has already taken the clouds off
+    const sun = clamp(E.sun || 0), day = sun > .03 && (E.sunDir?.[1] ?? 0) > .01; if (day) moonDir.set(E.sunDir[0], E.sunDir[1], E.sunDir[2]).normalize(); // at dawn the sun takes the moon's place
     const storm = b > .004, dim = ctx.quality.moonMap ? 1 : 1 - .96 * inside; if (storm !== stormMoon) { stormMoon = storm; age.moon = 999; }
-    moon.color.copy(storm ? white : moonCol); moon.intensity = (storm ? 7.5 * b : .42 * moonPower) * dim; api.moonGlow = moonPower * .012;
+    moon.color.copy(storm ? white : day ? sunCol : moonCol); moon.intensity = (storm ? 7.5 * b : day ? 1.9 * sun : .42 * moonPower) * dim; api.moonGlow = (day ? sun * .2 : moonPower * .012) * (1 - inside); if (day) moonPower = sun;
     // the map follows the player in big steps, so still shadows do not crawl
     const d = storm ? strikeDir : moonDir, gx = Math.round(v.x / 8) * 8, gz = Math.round(v.z / 8) * 8, gy = Math.round(v.y / 8) * 8; if (d.distanceToSquared(lastMoon) > 9e-6 || gx !== lastAt.x || gy !== lastAt.y || gz !== lastAt.z) { lastMoon.copy(d); lastAt.set(gx, gy, gz); age.moon = 999; }
     moon.target.position.copy(lastAt); moon.position.copy(lastAt).addScaledVector(lastMoon, 95);
     inside = S.player.room && S.player.room !== 'outside' ? 1 : S.player.sheltered ? .8 : 0;
-    const dawn = clamp(E.dawn || 0); hemi.intensity = (.24 * (E.ambient ?? 1) * (1 + .5 * moonPower) * (1 - .62 * inside) * (1 - .25 * clamp(W.storm || 0)) + b * .9 * (1 - .75 * inside)) * (1 + 11 * dawn); hemi.color.setRGB(.15 + .22 * dawn, .30 + .09 * dawn, .33 + .07 * dawn); if (storm) hemi.color.lerp(white, b * .8);
+    const a = E.ambientColor, room = (1 - .62 * inside) * (1 + .5 * moonPower); // indoors most of the sky is hidden
+    if (a) { hemi.color.setRGB(a[0] * .8 + .004, a[1] * .94 + .005, a[2] * .94 + .005); hemi.groundColor.copy(hemi.color).multiplyScalar(.3); hemi.intensity = 1.5 * room; } // the floor keeps a storm readable
+    else { const dawn = clamp(E.dawn || 0); hemi.color.setRGB(.15 + .22 * dawn, .30 + .09 * dawn, .33 + .07 * dawn); hemi.intensity = .24 * (E.ambient ?? 1) * room * (1 + 11 * dawn); }
+    if (storm) { hemi.color.lerp(white, b * .8); hemi.intensity = hemi.intensity * (1 - b * .8) + b * .9 * (1 - .75 * inside); }
   }
   function placeLamps(dt, cam) {
     v.setFromMatrixPosition(cam.matrixWorld); const room = S.player.room || 'outside', t = ctx.time.now, here = ROOMS.findIndex(r => r.id === room);

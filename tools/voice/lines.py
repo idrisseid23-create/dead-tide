@@ -53,7 +53,7 @@ L('pell.open.count', '[s0.85]One... [0.5] two.', when='opening 0:00, black scree
 L('pell.open.light', "I don't get off. [0.5] Light's out. [0.35] That wants fixing first.", when='opening 0:15')
 L('pell.open.coat', "Coat's on the hook. [0.3] Wear it. [0.3] They look for it.", when='opening 0:45, at the dock head')
 L('june.open.hello', "There you are. [0.3] I thought the set had gone. [0.4] June Hallam. I do the list.", when='opening 2:45, lamp just lit')
-L('june.open.beam1', "You've a ship to the east of you, close in. [0.3] Turn the lamp by its wheel, and put the light just ahead of her.", when='opening, practice ship')
+L('june.open.beam1', "You've a ship to the east of you, not far off. [0.3] Turn the lamp by its wheel, and put the light just ahead of her.", when='opening, practice ship')
 L('june.open.beam2', "Ahead of her, dear. Not on her. [0.3] She follows it.", when='opening, beam is on the ship itself')
 L('june.open.beam3', "Past each buoy, and hold. [0.3] Ten seconds is plenty.", when='opening, first buoy')
 L('june.open.done', "There. She's clear of the Teeth. [0.3] You've done this before.", when='opening, practice ship guided')
@@ -63,7 +63,7 @@ L('june.open.bell', "Keeper? [0.7] I didn't ring anything.", when='opening 4:30,
 
 # ------------------------------------------------------------------ June, night 1
 L('june.n1.greeting', "Good evening, Black Rock. [0.3] A quiet list tonight. [0.3] Keep them off the Teeth and I'll keep you company.", 1, '0:00')
-L('june.n1.list', "Two for you. [0.3] The Ardent Star, about eleven. [0.3] The {Kittiwake|Kitty-wake}, after four. [0.4] That's all I have.", 1, 'ship list')
+L('june.n1.list', "Two for you. [0.3] The Ardent Star, about eleven. [0.3] The Kittiwake, after four. [0.4] That's all I have.", 1, 'ship list')
 L('june.n1.forecast', "Wind south-west, nine, rising. [0.3] Oh, it's a wicked one.", 1, 'forecast. It is flat calm')
 L('june.n1.checks', "Three things before you light anybody in. [0.3] Is she on my list. [0.3] Are her lights right, green on your left when she's coming at you. [0.3] And when she sounds her horn, does it come back.", 1, '1:00, teaches the checks')
 L('june.n1.ship1', "Here's your first. [0.3] Have a good look at her before you trust her.", 1, '1:00')
@@ -71,7 +71,7 @@ L('june.n1.bell1', "That's the beach bell. Somebody's come in. [0.4] You've nine
 L('june.n1.body', "Turn them over. Eyes, mirror, pulse. [0.3] If nothing answers, put them in the boathouse. [0.3] Somebody ought to.", 1, '2:10')
 L('june.n1.cellar', "Three knocks? [0.4] No, dear. The cellar's vacant. [0.3] It says so on the form.", 1, '3:30')
 L('june.n1.push', "Something's on your wall. [0.3] I can hear it through the set.", 1, '5:30')
-L('june.n1.ship2', "That'll be the {Kittiwake|Kitty-wake}. She's late. [0.3] They're all late.", 1, '6:15')
+L('june.n1.ship2', "That'll be the Kittiwake. She's late. [0.3] They're all late.", 1, '6:15')
 L('june.n1.lull', "I like this hour. [0.4] Nobody wants anything.", 1, 'quiet, after the push')
 L('june.n1.island', "There's no island on your north side, dear.", 1, 'asked about the island, any night')
 L('june.n1.signoff', "That's your morning, Black Rock. [0.3] Same time tonight.", 1, '9:50')
@@ -81,7 +81,7 @@ L('june.n1.re.c', "Mr. Thorne's gone down for a bit. [0.4] He said to look after
 
 # ------------------------------------------------------------------ June, night 2
 L('june.n2.greeting', "I count more than are on my list. [0.4] You'll have to trust your ears.", 2, '0:00')
-L('june.n2.list', "The Margaret Ross, about eleven. [0.3] The {Solan|Soh-lan}, five o'clock or near it. [0.5] If anyone else calls, I didn't send them.", 2, 'ship list')
+L('june.n2.list', "The Margaret Ross, about eleven. [0.3] The {Solan|Sohlan}, five o'clock or near it. [0.5] If anyone else calls, I didn't send them.", 2, 'ship list')
 L('june.n2.forecast', "Visibility good. Wind westerly, five. [0.3] You'll see for miles.", 2, 'forecast. It is thick fog')
 L('june.n2.horn', "Pump the horn, and pull. [0.3] If there's a ship there, it comes back to you. [0.4] If nothing comes back, there's nothing there.", 2, '1:15')
 L('june.n2.ship1', "That's the Margaret Ross. [0.3] You'll not see her. [0.3] You'll hear him complaining.", 2, '1:20')
@@ -91,14 +91,14 @@ L('june.n2.fakeout', "Good. [0.3] I didn't care for his voice.", 2, 'the fake wa
 L('june.n2.door', "Is that your door? [0.5] I shouldn't think anyone's calling. You're forty-six miles out.", 2, 'the Passenger knocks')
 L('june.n2.fuses', "Your lamp. [0.3] Keeper, somebody's at your fuses.", 2, 'the Passenger is in the service room', speed=.98)
 L('june.n2.breath', "Listen. [1.4] No. [0.3] I thought that was my end.", 2, '8:25, after the voices breathe in')
-L('june.n2.ship2', "Five o'clock. That's the {Solan|Soh-lan}, or somebody who knows her name.", 2, '7:00')
+L('june.n2.ship2', "Five o'clock. That's the {Solan|Sohlan}, or somebody who knows her name.", 2, '7:00')
 L('june.n2.signoff', "Fog's lifting. [0.3] I'd leave the windows shut, all the same.", 2, '9:50')
 L('june.n2.re.a', "I stopped at twelve.", 2, 'answer to reply.n2.a')
 L('june.n2.re.b', "Good. [0.5] So is somebody else.", 2, 'answer to reply.n2.b')
 
 # ------------------------------------------------------------------ June, night 3
 L('june.n3.greeting', "Evening, Black Rock. [0.3] You sound a long way down tonight.", 3, '0:00')
-L('june.n3.list', "The {Corran|Korran}, quarter past eleven. [0.3] And the {Dunlin|Dun-lin}, six in the morning. [0.4] If she's still coming.", 3, 'ship list. The Dunlin that calls at 8:00 is a fake using her name')
+L('june.n3.list', "The Corran, quarter past eleven. [0.3] And the Dunlin, six in the morning. [0.4] If she's still coming.", 3, 'ship list. The Dunlin that calls at 8:00 is a fake using her name')
 L('june.n3.forecast', "Flat calm and clear. Stars out. [0.3] You've drawn a nice one.", 3, 'forecast. It is a storm')
 L('june.n3.feet', "My feet are wet again. [0.5] Isn't that silly.", 3, 'before the truth')
 L('june.n3.flood', "I can hear water. [0.6] Is that yours, or mine?", 3, '1:10, the cellar well floods')
@@ -106,7 +106,7 @@ L('june.n3.eye', "It's stopped. [0.4] Go down now, while it's stopped. [0.5] I d
 L('june.n3.ten', "The bell won't leave off. How many is it? [0.6] No. [0.3] Don't tell me the number.", 3, '4:20')
 L('june.n3.wind', "Here it comes again. [0.3] Come in, dear. [0.3] Leave the rest.", 3, '6:50')
 L('june.n3.stairs', "There's something on your stairs. [0.4] There's a few of them, and they can't agree.", 3, '7:15')
-L('june.n3.dunlin', "That's the {Dunlin|Dun-lin}'s name. [0.5] I couldn't tell you if that's the {Dunlin|Dun-lin}.", 3, '8:00')
+L('june.n3.dunlin', "That's the Dunlin's name. [0.5] I couldn't tell you if that's the Dunlin.", 3, '8:00')
 L('june.n3.marigold', "[q0.35]Black Rock, this is Marigold. [0.6] We can't see your light. [0.5][q0.55] Keeper, please. [0.7][q0.35] There are forty-one of us.", 3, '9:00')
 L('june.n3.truth', "[w0.35]...Oh. [1.6][w0.1][q0.3] Then who have I been talking to all these years?", 3, '9:20, answer to reply.n3.a')
 L('june.n3.coming', "[q0.3]Thank you. [0.5] I'll tell them. [0.4] I'll tell them you said.", 3, 'answer to reply.n3.b')
@@ -139,9 +139,9 @@ L('june.end2.last', "[q0.2]That's the last one. [0.8] I've run out of list.", 5,
 L('june.end2.signoff', "All accounted for. [0.8] Good night, Black Rock.", 5, 'secret Roll Call ending', treatment='roomradio')
 
 # ------------------------------------------------------------------ June, the names (Night 5 and Ending 2). n is the number in the Book
-NAMES = ['Edmund Crowe', 'Harold Finch', 'Owen {Pugh|Pew}', 'June Hallam', 'Magnus Reid', 'Colin {Baptiste|Bap-teest}', 'Wat {Skerry|Skerrie}', 'Amos Lyle', 'Teddy Marsh', 'Peter Voss', 'Leonard Quill', 'Maud Ellery',
-    'Joss Tarrant', 'Billy Orme', 'Frank Deeley', '{Ivo|Eevo} Kessel', 'Sid Garrow', 'Noel {Achter|Akter}', 'Arthur {Penhale|Pen-hale}', 'Davy Croft', 'Bernard Moyle', 'Patrick Tully', 'Gus Lind', 'Raymond {Sato|Sahtoe}', 'Hugh Pell', 'Clement Rudd',
-    'Annie Crowe', 'Doctor Evelyn {Sarn|Sahrn}', 'Bridget Lowe', 'The Reverend Thomas {Ainslie|Aynzlee}', 'Constance Vane', 'Dorothy Vane', 'Cyril {Botham|Bo-thum}', 'Anton {Weiss|Vice}', 'Lewis Holt', 'Martin Holt', 'Professor {Alaric|Al-a-rick} Stroud', 'Gilbert Nash', 'Ned Farrow', '{Ida|Eye-da} Brandt', '{Callum|Callum} Reeve']
+NAMES = ['Edmund Crowe', 'Harold Finch', 'Owen {Pugh|Pew}', 'June Hallam', 'Magnus Reid', 'Colin Baptiste', 'Wat Skerry', 'Amos Lyle', 'Teddy Marsh', 'Peter Voss', 'Leonard Quill', 'Maud Ellery',
+    'Joss Tarrant', 'Billy Orme', 'Frank Deeley', '{Ivo|Eevo} Kessel', 'Sid Garrow', 'Noel {Achter|Akter}', 'Arthur Penhale', 'Davy Croft', 'Bernard Moyle', 'Patrick Tully', 'Gus Lind', 'Raymond Sato', 'Hugh Pell', 'Clement Rudd',
+    'Annie Crowe', 'Doctor Evelyn Sarn', 'Bridget Lowe', 'The Reverend Thomas Ainslie', 'Constance Vane', 'Dorothy Vane', 'Cyril Botham', 'Anton {Weiss|Vice}', 'Lewis Holt', 'Martin Holt', 'Professor Alaric Stroud', 'Gilbert Nash', 'Ned Farrow', 'Ida Brandt', 'Callum Reeve']
 for i, n in enumerate(NAMES, 1):
     t = n + '.'
     if i == 4: t = 'June Hallam. [0.9] Oh. [0.3] That one\'s me.'
@@ -196,16 +196,16 @@ L('june.hum', '(humming)', 3, 'five slow notes, the accordion tune', special='hu
 SHIPS = [  # slug, name, captain's voice, what she is, night, game hour, spoken name
     ('provider', 'Provider', 'a', 'trawler', 0, None, 'Provider'),
     ('ardent', 'Ardent Star', 'b', 'coaster', 1, 1.0, 'Ardent Star'),
-    ('kittiwake', 'Kittiwake', 'c', 'fishing boat', 1, 6.25, 'Kitty-wake'),
+    ('kittiwake', 'Kittiwake', 'c', 'fishing boat', 1, 6.25, 'Kittiwake'),
     ('margaret', 'Margaret Ross', 'a', 'freighter', 2, 1.25, 'Margaret Ross'),
-    ('solan', 'Solan', 'b', 'trawler', 2, 7.0, 'Soh-lan'),
-    ('corran', 'Corran', 'c', 'ferry', 3, 1.25, 'Korran'),
-    ('dunlin', 'Dunlin', 'a', 'coaster', 6, None, 'Dun-lin'),
+    ('solan', 'Solan', 'b', 'trawler', 2, 7.0, 'Sohlan'),
+    ('corran', 'Corran', 'c', 'ferry', 3, 1.25, 'Corran'),
+    ('dunlin', 'Dunlin', 'a', 'coaster', 6, None, 'Dunlin'),
     ('hester', 'Hester Grey', 'b', 'tanker', 4, 7.75, 'Hester Grey'),
     ('venture', 'Northern Venture', 'a', 'supply ship', 6, None, 'Northern Venture'),
     ('sula', 'Sula Bay', 'c', 'survey ship', 6, None, 'Soola Bay'),
-    ('jeannie', 'Jeannie Muir', 'b', 'trawler', 6, None, 'Jeannie Mure'),
-    ('wilhelmina', 'Wilhelmina', 'a', 'freighter', 6, None, 'Wilhelmeena'),
+    ('jeannie', 'Jeannie Muir', 'b', 'trawler', 6, None, 'Jeannie Muir'),
+    ('wilhelmina', 'Wilhelmina', 'a', 'freighter', 6, None, 'Wilhelmina'),
 ]
 HAILS = ["Black Rock, this is the %s. We're coming past you.", "Black Rock, %s here. Inbound, and behind my time.", "This is the %s, Black Rock. Show me where the rocks are."]
 for k, (slug, name, cap, kind, night, h, say) in enumerate(SHIPS):
@@ -231,7 +231,7 @@ L('fake.6', "It's only that it hurts to look at. [0.5] You understand. [0.5] Wou
 L('fake.hail.isobel', "Black Rock, this is the Fair Isobel. We're all quite well.", 2, 'fake name, not on any list')
 L('fake.hail.return', "Good evening, Black Rock. This is the Good Return.", 0, 'fake name, not on any list')
 L('fake.hail.marygold', "Black Rock, this is the Mary Gold. [0.4] You'll have heard of us.", 0, 'fake name, not on any list')
-L('fake.hail.dunlin', "Black Rock, this is the {Dunlin|Dun-lin}. I believe you have us on your list.", 3, '8:00, a listed name and the wrong ship')
+L('fake.hail.dunlin', "Black Rock, this is the Dunlin. I believe you have us on your list.", 3, '8:00, a listed name and the wrong ship')
 
 # ------------------------------------------------------------------ Annie
 L('annie.n1.dad', "Have you seen my dad? [0.6] He's very tall.", 1, '4:00, end of the dock')
@@ -315,7 +315,7 @@ L('passenger.tired', "Aren't you tired?", 2, 'on the stairs, or through the slot
 L('passenger.fuse', "One at a time. [0.6] There's no hurry at all.", 2, 'at the fuse box')
 L('passenger.caught', "Oh. [0.5] You were using that.", 2, 'the beam finds him')
 L('castaway.1', "Please. Is someone there? [0.3] She rolled over. I've been in the water. [0.3] I can't feel my hands.", 3, 'a real castaway knocks')
-L('castaway.1.ship', "The Bright Morning. Out of {Mallaig|Mallegg}. [0.3] There were four of us.", 3, 'asked for his ship')
+L('castaway.1.ship', "The Bright Morning. Out of Mallaig. [0.3] There were four of us.", 3, 'asked for his ship')
 L('castaway.1.in', "Thank you. [0.3] Thank you. [0.4] God, it's warm.", 3, 'let in')
 L('castaway.2', "Hello? Hello, is there anyone in? [0.3] I saw the light. I've been swimming at the light.", 3, 'a real castaway knocks', speaker='castaway_f')
 L('castaway.2.ship', "The Girl Kirsten. She's a creel boat. [0.3] Please. I'm so cold.", 3, 'asked for her ship', speaker='castaway_f')
@@ -448,6 +448,8 @@ export const LIST_LINE = {{ 1: 'june.n1.list', 2: 'june.n2.list', 3: 'june.n3.li
 export const ON_LIST = {{ 0: ['provider'], 1: ['ardent', 'kittiwake'], 2: ['margaret', 'solan'], 3: ['corran', 'dunlin'], 4: ['hester'], 5: [] }};
 // The Night 3 fake uses a name that IS on the list. Only a subtle check gives it away.
 export const FAKES = [{{ id: 'isobel', name: 'Fair Isobel', night: 2 }}, {{ id: 'dunlin', name: 'Dunlin', night: 3, listed: true }}, {{ id: 'return', name: 'Good Return', night: 6 }}, {{ id: 'marygold', name: 'Mary Gold', night: 6 }}];
+// The five-note tune: [semitones above the first note, seconds]. June hums it in this key (first note 196 Hz). Everyone who plays it uses this.
+export const TUNE = [[0, 1], [3, .8], [5, .8], [2, 1], [0, 1.9]], TUNE_HZ = 196;
 '''
 
 if __name__ == '__main__':

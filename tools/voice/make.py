@@ -10,7 +10,7 @@ from dsp import *
 import speech, treat, lines
 
 OUT = os.path.join(speech.ROOT, 'assets/audio/voices'); ENV = os.path.join(OUT, 'levels.json'); VJ = os.path.join(speech.ROOT, 'voices.json')
-TARGET, PEAK, GAP, LEAD, RATE = -20.0, db(-2.2), .34, .3, 20
+TARGET, PEAK, GAP, LEAD, RATE = -20.0, db(-3.5), .34, .3, 20
 meter = pyloudnorm.Meter(SR)
 def lufs(x):
     while len(x) < SR: x = np.concatenate([x, x])                       # the meter needs a second; repeating keeps the level honest
@@ -75,8 +75,7 @@ def do_pack(rows, only):
         back = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-'], capture_output=True, check=True).stdout, '<f4')
         bad = 0
         for l in ls:
-            a = secs(l['at']); n = secs(l['dur']); old = l.get('check') or {}; l['checked'], l['check'] = check(back[a:a + n], l, back[a + n + secs(.12):a + n + secs(GAP - .1)])
-            if 'heard' in old and old.get('dur') == l['dur']: l['check']['heard'] = old['heard']
+            a = secs(l['at']); n = secs(l['dur']); l['checked'], l['check'] = check(back[a:a + n], l, back[a + n + secs(.12):a + n + secs(GAP - .1)])
             if not l['checked']: bad += 1; print('  BAD', l['id'], l['check'])
         print(f'{name}: {len(ls)} lines, {len(wav) / SR:.1f} s, {os.path.getsize(path) / 1e6:.2f} MB, drift {len(back) - len(wav)} samples, {bad} bad', flush=True)
         known = {l['id'] for l in rows}; levels = {k: v for k, v in levels.items() if k in known}

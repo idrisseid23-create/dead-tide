@@ -72,10 +72,10 @@ def cyl_wall(R, y0, y1, mat, holes=(), a0=0, a1=360, inward=True, da=3.2, dy=.2,
         q = np.stack([X[..., 0] * rr, Y, X[..., 2] * rr], 2).reshape(-1, 3); d = (fbm3(q, 1.3, 2, 9).reshape(A.shape) - .5) * 2 * lump
         for h in hs: d *= np.clip((np.maximum(np.maximum(h[0] - A, A - h[1]) * np.pi / 180 * rr, np.maximum(h[2] - Y, Y - h[3]))) / .25, 0, 1)
         rr = rr + d
-    G = np.stack([X[..., 0] * rr, Y, X[..., 2] * rr], 2); F = grid_faces(len(As), len(Ys), flip=not inward); cA, cY = G.reshape(-1, 3), None
+    G = np.stack([X[..., 0] * rr, Y, X[..., 2] * rr], 2); F = grid_faces(len(As), len(Ys), flip=not inward); V = G.reshape(-1, 3)
     mid_a, mid_y = A.ravel()[F].mean(1), Y.ravel()[F].mean(1); keep = np.ones(len(F), bool)
     for h in hs: keep &= ~((mid_a > h[0]) & (mid_a < h[1]) & (mid_y > h[2]) & (mid_y < h[3]))
     ur = Rf((y0 + y1) / 2) if out_r is None else out_r; uv = np.stack([(-1 if inward else 1) * np.radians(A) * ur * -1, Y], 2).reshape(-1, 2)
     F = F[keep]; parts = []; qa = np.floor((mid_a[keep] - a0) / max(1e-6, (a1 - a0)) * max(1, round((a1 - a0) / 90))).astype(int)   # lightmap charts of a quarter turn
-    for s in np.unique(qa): parts.append(make(cA, F[qa == s], mat, uv, ch=np.stack([np.radians(A) * ur, Y], 2).reshape(-1, 2), off=False, **k))
+    for s in np.unique(qa): parts.append(make(V, F[qa == s], mat, uv, ch=np.stack([np.radians(A) * ur, Y], 2).reshape(-1, 2), off=False, **k))
     p = join(parts); p.N = corner_normals(p.P, 30); return p

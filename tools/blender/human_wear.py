@@ -63,6 +63,11 @@ class Piece:
         for g in over: V.append(g.v); Q.append(g.q + o); o += len(g.v)
         V, Q = np.concatenate(V), np.concatenate(Q); self.a['v'] = drape(self.v, self.q, V, Q, pin, log=kw.pop('log', P.name), **kw); gap = kw.get('gap', .004) * .8
         if smoothit: self.a['v'] = laplace(self.v, self.q, .35, smoothit)
+        for L in self.rim():                                                    # cuffs, hems and necks are knitted or sewn: no frayed zigzag
+            p = self.v[L]
+            for _ in range(10): p = p * .5 + (np.roll(p, 1, 0) + np.roll(p, -1, 0)) * .25
+            self.v[L] = p
+        self.a['v'] = laplace(self.v, self.q, .3, 1)
         self.a['v'], n = keep_out(self.v, V, Q, gap); return self
 
     def hide(self, rings=2, keep=()):
@@ -77,7 +82,7 @@ class Piece:
         # hems copy the edge's own coordinate, pushed in a little
         rest = a['v'][len(self.v):]; near = np.zeros((len(a['v']), 2)); near[:len(self.v)] = pv[:len(self.v)]; self._hemuv(a, q, nq, near); uv = np.concatenate([self.uv, near[q[nq:]]]) / TILE; uv1 = None
         if stripes:
-            P = self.P; arm = a['arm'][:, 0]; aw = sum(a['W'][:, IDX[k + s]] for k in ('arm', 'fore', 'twist', 'hand') for s in S); fa = (aw[q].mean(1) > .55) & (arm[q].min(1) > 0); la = np.linalg.norm(P.axis['armL'][0]); lb = np.linalg.norm(P.axis['armL'][1]); al = np.where(arm < 1, arm * la, la + (arm - 1) * lb); h = np.where(fa[:, None], -al[q], a['y'][q][..., 0]); uv1 = np.stack([uv[..., 0] * TILE / .24, h / .24], -1)
+            P = self.P; arm = a['arm'][:, 0]; aw = sum(a['W'][:, IDX[k + s]] for k in ('arm', 'fore', 'twist', 'hand') for s in S); fa = (aw[q].mean(1) > .55) & (arm[q].min(1) > 0); la = np.linalg.norm(P.axis['armL'][0]); lb = np.linalg.norm(P.axis['armL'][1]); al = np.where(arm < 1, arm * la, la + (arm - 1) * lb); zc = P.rig.q['chest'][2] * .5 + P.nv[P.w('chest') > .8][:, 2].mean() * .5; y0 = P.rig.q['armL'][1] - .10 * P.scale; yy = a['y'][:, 0]; dz = np.maximum(0, .125 * P.scale - np.abs(a['v'][:, 2] - zc)) * smooth(y0, y0 + .05, yy); ht = np.where(yy > y0, y0 + np.sqrt((np.maximum(yy - y0, 0)) ** 2 + dz ** 2), yy); h = np.where(fa[:, None], -al[q], ht[q]); uv1 = np.stack([uv[..., 0] * TILE / .24, h / .24], -1)
         i, u, u1, cq = corners(a['v'], q, uv, uv1=uv1); n = vertex_normals(a['v'], q)[i]; col = np.ones((len(i), 4)); col[:, :3] = np.array(color); v = a['v'][i]
         if dirt is not None: col[:, :3] *= dirt(self, a, i)
         p = Part(name, mat, v, tris(cq), u, a['W'][i] / a['W'][i].sum(1, keepdims=True), col, n, budget, lods, group, u1); self.P.parts.append(p); return self

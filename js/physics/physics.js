@@ -23,7 +23,7 @@ const RHO = 1025, G = 9.81, V = () => new THREE.Vector3(), Q = () => new THREE.Q
 const t1 = V(), t2 = V(), t3 = V(), q1 = Q(), q2 = Q(), box = new THREE.Box3(), m1 = new THREE.Matrix4();
 
 export default function create(ctx) {
-  const world = createStaticWorld(ctx), { PLACES, TOP } = ctx.map, bodies = [], dolls = [], doors = [], swings = [], ropes = [], drags = []; let S = null, seen = new Map(), ver = -1, ground = null, nearWalker = null, alpha = 1;
+  const world = createStaticWorld(ctx), { PLACES, TOP } = ctx.map, bodies = [], dolls = [], doors = [], swings = [], ropes = [], drags = []; let S = null, seen = new Map(), ver = -1, ground = null, nearWalker = null, alpha = 1, weak = false;
   // below the tower floor and along the sea cave the terrain gives way to what was built there
   world.addHole(0, 0, 0, 0, 3.72, TOP + .6); world.addHole(PLACES.throat[0], PLACES.throat[1] - 1, -1, -3, 2.1, 4.2); world.addHole(PLACES.hole[0], PLACES.hole[1], PLACES.hole[0], PLACES.hole[1], .8, TOP);
   const hitEvent = { h: null, speed: 0 }, FR = { sand: .75, shell: .6, grass: .55, rock: .45, wood: .5, stone: .5, metal: .35, iron: .35, water: .2 };
@@ -90,10 +90,11 @@ export default function create(ctx) {
   function stepProp(h, dt) {
     if (!h.active) return; if (h.kin) { h.pPos.copy(h.pos); h.pQuat.copy(h.quat); if (h.obj) { h.obj.updateWorldMatrix(true, false); h.obj.matrixWorld.decompose(h.pos, h.quat, t1); S.kinTo(h.b, h.pos, h.quat); place(h); } return; }
     h.pPos.copy(h.pos); h.pQuat.copy(h.quat); if (h.asleep) { if (S.asleep(h.b)) { if (!h.pts || h.pos.y > waterAt(h.pos.x, h.pos.z, h.pos.y) + 1) return; S.wake(h.b); } h.asleep = false; h.still = 0; }
-    const v = h.vel.length(); S.read(h.b, h); clampSpeed(h, h.b); const now = h.vel.length(), dv = v - now; if (dv > 1.1 && h.inWater < .5) { h.onHit?.(dv); hitEvent.h = h; hitEvent.speed = dv; ctx.bus.emit('prop:hit', hitEvent); }
+    const v = h.vel.length(); S.read(h.b, h); clampSpeed(h, h.b); let now = h.vel.length(); if (now > v + 3.5 && !h.kicked) { h.vel.multiplyScalar((v + 1) / now); now = v + 1; S.setVel(h.b, h.vel, h.ang); } h.kicked = false; const dv = v - now;   // squeezed things may not shoot away
+    if (dv > 1.1 && h.inWater < .5) { h.onHit?.(dv); hitEvent.h = h; hitEvent.speed = dv; ctx.bus.emit('prop:hit', hitEvent); }
     if (!h.pts || h.inWater < .5) caughtInside(h);
     if (h.pts && h.pos.y < 9) { let s = 0; for (let i = 0; i < 8; i++) { const p = h.pts[i]; s += floatPoint(h, h.b, h.vel, h.ang, p.x, p.y, p.z, h.vol / 8, h.cell, h.mass / 8, .5); } h.inWater = s / 8; }
-    if (h.round && h.inWater < .05 && Math.abs(h.vel.y) < .06) { const s = h.vel.length(), w = h.ang.length(); if (s + w > .002) { const k = Math.max(0, 1 - .4 * dt / Math.max(s, w * .1, .01)); S.setVel(h.b, h.vel.multiplyScalar(k), h.ang.multiplyScalar(k)); } }   // rolling rubs: a drum stops
+    if ((h.round || weak) && h.inWater < .05 && Math.abs(h.vel.y) < .06) { const s = h.vel.length(), w = h.ang.length(); if (s + w > .002) { const k = Math.max(0, 1 - (weak && !h.round ? 2.5 : weak ? 1.8 : .9) * dt / Math.max(s, w * .1, .01)); S.setVel(h.b, h.vel.multiplyScalar(k), h.ang.multiplyScalar(k)); } }   // rolling rubs: a drum stops. cannon-es also loses sliding friction on light things, so it gets help
     if (h.inWater < .05 && rest(h, h.vel.lengthSq(), h.ang.lengthSq(), dt)) { S.sleep(h.b); h.asleep = true; h.vel.set(0, 0, 0); h.ang.set(0, 0, 0); } place(h); write(h, h.pos, h.quat);
   }
   function stepDoll(R, dt) {
@@ -116,14 +117,14 @@ export default function create(ctx) {
     async init() {
       try { if (ctx.flags.nowasm) throw new Error('asked to do without WASM'); S = await (await import('./physics_rapier.js')).createRapier(); }
       catch (e) { console.info('[physics] Rapier did not start, using cannon-es:', e?.message || e); S = await (await import('./physics_cannon.js')).createCannon(); }
-      walker.b = S.addBody({ x: 0, y: -50, z: 0, q: q1.identity(), shapes: [{ t: 'capsule', r: .26, hh: .5, vol: 1 }], mass: 80, kin: true, group: 'mover' });
+      weak = S.name === 'cannon'; walker.b = S.addBody({ x: 0, y: -50, z: 0, q: q1.identity(), shapes: [{ t: 'capsule', r: .26, hh: .5, vol: 1 }], mass: 80, kin: true, group: 'mover' });
     },
     addStatic(m, o) { const it = world.addMesh(m, o); if (it && o) { it.solid = o.solid; it.friction = o.friction; } return it; }, addStaticBox(cx, cy, cz, hx, hy, hz, yaw = 0, o) { if (yaw && typeof yaw === 'object') { o = yaw; yaw = 0; } const it = world.addBox(cx, cy, cz, hx, hy, hz, yaw, o); if (o) { it.solid = o.solid; it.friction = o.friction; } return it; }, removeStatic: world.remove,
     moveCapsule: world.moveCapsule, ray: world.ray, foot: world.foot, groundAt: world.groundAt, terrain: world.terrain, overlap: world.overlap, addHole: world.addHole, waterAt, windAt,
     addBody, removeBody, drag,
-    ragdoll(human, o) { const R = makeRagdoll(ctx, S, human, o); if (R) { dolls.push(R); for (const h of R.parts) S.read(h.b, h); if (o?.impulse) api.impulse(R, o.impulse, o.point || R.by.chest.pos); } return R; }, bareHuman,
-    impulse(h, v, pt) { if (!h) return; if (h.kind === 'ragdoll') { const p = pt ? h.nearest(pt) : h.by.chest; rouse(h); const a = pt || p.pos, m = v.length(), k = m > p.m * 9 ? p.m * 9 / m : 1; S.impulse(p.b, v.x * k, v.y * k, v.z * k, a.x, a.y, a.z); if (k < 1) S.push(h.by.chest.b, v.x * (1 - k), v.y * (1 - k), v.z * (1 - k)); } else { h.asleep = false; h.still = 0; const a = pt || h.pos; S.impulse(h.b, v.x, v.y, v.z, a.x, a.y, a.z); } },
-    setVelocity(h, v, w) { if (h.kind === 'ragdoll') { rouse(h); for (const p of h.parts) S.setVel(p.b, v, w); } else { S.setVel(h.b, v, w); h.vel.copy(v); h.asleep = false; } },
+    ragdoll(human, o) { const R = makeRagdoll(ctx, S, human, o); if (R) { R.stop = () => removeBody(R); dolls.push(R); for (const h of R.parts) S.read(h.b, h); if (o?.impulse) api.impulse(R, o.impulse, o.point || R.by.chest.pos); } return R; }, bareHuman,
+    impulse(h, v, pt) { if (!h) return; if (h.kind === 'ragdoll') { const p = pt ? h.nearest(pt) : h.by.chest; rouse(h); const a = pt || p.pos, m = v.length(), k = m > p.m * 9 ? p.m * 9 / m : 1; S.impulse(p.b, v.x * k, v.y * k, v.z * k, a.x, a.y, a.z); if (k < 1) S.push(h.by.chest.b, v.x * (1 - k), v.y * (1 - k), v.z * (1 - k)); } else { h.asleep = false; h.still = 0; h.kicked = true; const a = pt || h.pos; S.impulse(h.b, v.x, v.y, v.z, a.x, a.y, a.z); } },
+    setVelocity(h, v, w) { if (h.kind === 'ragdoll') { rouse(h); for (const p of h.parts) S.setVel(p.b, v, w); } else { S.setVel(h.b, v, w); h.vel.copy(v); h.asleep = false; h.kicked = true; } },
     setPose(h, p, q) { if (h.kind === 'ragdoll') { t1.copy(p).sub(h.pos); for (const k of h.parts) { k.pos.add(t1); k.pPos.copy(k.pos); S.setPose(k.b, k.pos); } h.gx = NaN; } else { h.pos.copy(p); h.pPos.copy(p); if (q) { h.quat.copy(q); h.pQuat.copy(q); } S.setPose(h.b, h.pos, h.quat); place(h); write(h, h.pos, h.quat); } h.asleep = false; h.still = 0; },
     setActive(h, on) { if (!h || h.active === on) return; h.active = on; if (h.kind === 'ragdoll') for (const p of h.parts) S.enable(p.b, on); else { S.enable(h.b, on); if (h.moving) h.moving.walk = on; } },
     door(obj, o) { const d = makeDoor(ctx, obj, o); d.box = world.addMoving(d.w / 2, d.h / 2, d.t / 2, { surface: 'wood' }); d.kin = S.addBody({ x: d.pos.x, y: d.pos.y, z: d.pos.z, q: d.quat, shapes: [{ t: 'box', hx: d.w / 2, hy: d.h / 2, hz: d.t / 2, vol: 1 }], mass: d.mass, kin: true, group: 'mover' }); d.box.door = d; doors.push(d); world.setBox(d.box, d.pos.x, d.pos.y, d.pos.z, d.quat.x, d.quat.y, d.quat.z, d.quat.w); return d; },

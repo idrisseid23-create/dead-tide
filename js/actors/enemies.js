@@ -3,9 +3,9 @@
 //      e { id, type, x, y, z, yaw, state, t, hp, max, beam, gone, human }
 // Events: enemy:spawn/down/gone/glass{e}  enemy:warn{x,y,z}  enemy:letgo{e}
 import climber from './enemies-climber.js'; import { grabber, hermit, bloated, tangle, passenger, diver, crowe } from './enemies-more.js';
-import { TOP } from '../core/map.js'; import { groundHeight } from '../world/ground.js';
+import { TOP, STAIR0, FLOOR_H } from '../core/map.js'; import { groundHeight } from '../world/ground.js';
 export const TYPES = { climber, grabber, hermit, bloated, tangle, passenger, diver, crowe };
-const MAX_CLIMB = 5;
+const MAX_CLIMB = 5, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export default function create(ctx) {
   const S = ctx.state, bus = ctx.bus, P = S.player, V = ctx.THREE.Vector3, v = new V(); let nextId = 1, free = 0, queue = [], lure = { x: 0, z: 0, t: 0 }, quiet = 0, holding = 0;
   const api = {
@@ -30,6 +30,13 @@ export default function create(ctx) {
       const y0 = groundHeight(e.x, e.z), y1 = groundHeight(e.x + dx * .5, e.z + dz * .5), k = y1 - y0 > .7 ? .35 : y1 - y0 > .35 ? .6 : 1; e.x += dx * sp * k * dt; e.z += dz * sp * k * dt; if (!e.inside) e.y += (Math.max(groundHeight(e.x, e.z), -1.1) - e.y) * Math.min(1, dt * 10);
       let a = Math.atan2(dx, -dz) - e.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); e.yaw += a * Math.min(1, dt * 7); return d;
     },
+    // the inside stair: a helix, half a turn a floor. Moves e along it to height ty; true when there
+    stairs(e, ty, sp, dt, tr = 2.35) {
+      const up = Math.sign(ty - e.y), r = Math.hypot(e.x, e.z) || .01, at = Math.atan2(e.x, -e.z), want = STAIR0 + (e.y - TOP) / FLOOR_H * Math.PI, d = wrap(want - at); let ok = true;
+      if (Math.abs(r - tr) > .12) { const nr = r + Math.sign(tr - r) * Math.min(Math.abs(tr - r), sp * dt); e.x = Math.sin(at) * nr; e.z = -Math.cos(at) * nr; ok = false; } else if (Math.abs(d) > .12 && Math.abs(ty - e.y) > .02) { const na = at + Math.sign(d) * Math.min(Math.abs(d), sp / tr * dt); e.x = Math.sin(na) * tr; e.z = -Math.cos(na) * tr; e.yaw = na + Math.sign(d) * Math.PI / 2; ok = false; }
+      if (!ok) return false; if (Math.abs(ty - e.y) < .03) { e.y = ty; return true; } const dy = Math.min(Math.abs(ty - e.y), sp * .44 * dt) * up; e.y += dy; const na = STAIR0 + (e.y - TOP) / FLOOR_H * Math.PI; e.x = Math.sin(na) * tr; e.z = -Math.cos(na) * tr; e.yaw = na + up * Math.PI / 2; return false;
+    },
+    to(e, x, z, sp, dt) { const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz); if (d < .04) return true; const k = Math.min(1, sp * dt / d); e.x += dx * k; e.z += dz * k; let a = Math.atan2(dx, -dz) - e.yaw; e.yaw += wrap(a) * Math.min(1, dt * 7); return d < .2; },
     grabPlayer(e, dmg) { if (P.caught > 0 || P.hp <= 0) return; ctx.sys.player?.damage?.(dmg, e); if (!ctx.sys.player?.damage) { P.hp = Math.max(0, P.hp - dmg); bus.emit('player:hurt', { n: dmg }); } ctx.sys.player?.shake?.(.35); },
     fall(e, hard) { e.fallV = 0; api.go(e, 'fall'); bus.emit('enemy:letgo', { e }); },
     hit(ray, dmg, { reach = 1.9, arc = .55, weapon = 'club' } = {}) { // nearest thing in front of a swing or a shot

@@ -1,2 +1,2 @@
-// Night 4. Script still to be written: only the clock, weather and waves run.
-export default { title: '', weather: [[0, 'calm', 0]], events: [] };
+// Night 4. Script still to be written: only the clock and the weather run.
+export default { title: '', events: [] };

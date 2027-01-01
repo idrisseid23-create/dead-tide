@@ -9,7 +9,7 @@ def _pad(x, a, b): PRE[0] = a; return np.concatenate([silence(a), x, silence(b)]
 
 def _radio(x, r, lo=350, hi=3000, drive=1.9):
     x = level(filt(x, 'band', (lo, hi), 4), .55); x = np.tanh(x * drive * 3) / 3 / drive * 1.6
-    return filt(x + .35 * filt(x, 'band', (1500, 2300), 1), 'band', (lo, hi), 4)
+    return filt(x + .8 * filt(x, "band", (1300, 2600), 1), 'band', (lo, hi), 4)
 def radio(x, l, r, noise=1.0):
     c = _pad(x, .16, .2); y = _radio(c, r) + crackle(len(c), r, 9, -49, .0022) * noise
     y = add(y, click(r), 0, .7); y = add(y, click(r), len(c) - secs(.06), .5); return fade(y, .01, .03), c
@@ -35,7 +35,7 @@ def dry_(x, l, r):
 def clean(x, l, r): c = _pad(x, .02, .05); return c.copy(), c
 def close(x, l, r): c = _pad(x, .02, .1); return filt(c, 'high', 70, 2) + .45 * filt(c, 'low', 260, 2) + .25 * filt(c, 'high', 3000, 2), c
 def cellar(x, l, r):
-    c = _pad(x, .02, .9); y = echo(c, room(1.5, .75, r, .014, 8, .016), .42, .9)[:len(c)]; return fade(y, .002, .5), c
+    c = _pad(x, .02, .9); y = echo(c, room(1.9, .7, r, .014, 8, .016), .55, .85)[:len(c)]; return fade(y, .002, .5), c
 def trapdoor(x, l, r):
     c = _pad(x, .02, .9); y = filt(echo(c, room(1.5, .8, r, .014, 8, .016), .8, .5)[:len(c)], 'low', 750, 3); return fade(y, .002, .5), c
 def deep(x, l, r):

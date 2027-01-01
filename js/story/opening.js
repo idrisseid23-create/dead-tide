@@ -3,7 +3,7 @@ import { PLACES, TOP, LAMP_Y } from '../core/map.js';
 export function* opening(api) {
   const { ctx, state } = api, S = ctx.sys, V = ctx.THREE.Vector3, P = state.player, f = state.run.flags, off = []; let gate = {};
   const add = (d) => { const o = (S.interact?.add ?? ((q) => { ctx.workSpots?.set(q.id, q); return () => ctx.workSpots?.delete(q.id); }))(d); off.push(o); return o; }, anchor = (sys, n, x, y, z) => { const v = new V(x, y, z); S[sys]?.anchor?.(n, v); return v; };
-  api.onEnd(() => { for (const o of off) o?.(); S.places?.show?.('patience', false); pell?.dispose?.(); heads?.dispose?.(); state.lamp.cap = 1; });
+  api.onEnd(() => { for (const o of off) o?.(); S.places?.show?.('patience', false); pell?.dispose?.(); S.scares?.heads?.hide?.(); state.lamp.cap = 1; });
   let pell = null, heads = null; state.lamp.on = false; state.lamp.gen = true; P.coat = false; P.flash = false; P.noLight = true; ctx.after(.05, () => { state.lamp.on = false; }); S.weather?.set?.('calm', 0); state.player.room = 'outside';
   // ---- 0:00 black. Oars. Pell counts.
   api.fade(1, 0); S.places?.show?.('patience', true); S.places?.place?.('patience', -6, 0, 104, 0); pell = S.humans?.spawn?.('pell', { pos: new V(-6, .7, 105.6), yaw: 0, lod: 0 }); pell?.pose?.('row'); pell?.play?.('row', { loop: true });
@@ -23,7 +23,7 @@ export function* opening(api) {
   // ---- 1:45 the stairs. 2:15 the switch
   let lit = false; const sw = anchor('tower', 'switch', 1.9, TOP + 21.6 + 1.3, 1.4); add({ id: 'open.switch', pos: sw, radius: 2.2, label: 'Throw the switch', hold: .5, when: () => !lit, use() { lit = true; } }); yield () => lit;
   S.audio?.hush?.(2); api.sound('switch', { pos: sw }); yield .9; const b = state.lamp.beam; b.yaw = 2.2; b.pitch = -.32; b.locked = true; state.lamp.on = true; S.player?.freeze?.(false); heads = S.scares?.heads?.show?.() ?? null;       // dozens of heads, all facing you, for one second
-  const t0 = ctx.time.now; yield () => { const k = (ctx.time.now - t0) / 2.6; b.yaw = 2.2 - 1.5 * Math.min(1, k); return k >= 1; }; ctx.bus.emit('scare', { id: 'heads' }); heads?.hide?.(); b.locked = false; yield 1.6;
+  const t0 = ctx.time.now; yield () => { const k = (ctx.time.now - t0) / 2.6; b.yaw = 2.2 - 1.5 * Math.min(1, k); return k >= 1; }; ctx.bus.emit('scare', { id: 'heads' }); S.scares?.heads?.hide?.(); b.locked = false; yield 1.6;
   // ---- 2:45 June, and one real ship for practice
   yield api.say('june.open.hello'); yield .8; const ship = S.ships?.spawn?.({ id: 'provider', practice: true }); if (ship && S.ships.marks) { const m = S.ships.marks[1]; ship.mark = 1; ship.phase = 'near'; ship.x = m[0] * 1.3 + 12; ship.z = m[1] * 1.3 + 26; } yield api.say('june.open.beam1'); yield 5; const sg = () => !ship || ship.gone || ship.phase === 'clear' || ship.phase === 'wrecked'; const hint = ctx.time.now + 14; yield () => sg() || ctx.time.now > hint; if (!sg()) { yield api.say('june.open.beam2'); const h2 = ctx.time.now + 12; yield () => sg() || ctx.time.now > h2; if (!sg()) yield api.say('june.open.beam3'); } const give = ctx.time.now + 60; yield () => sg() || ctx.time.now > give; yield 1; yield api.say('june.open.done');
   // ---- 3:45 the first Climber

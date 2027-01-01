@@ -93,7 +93,7 @@ class Person:
                 r_ = rad * (1 + .055 * np.exp(-(a / .42) ** 4))                                  # the cornea bulges
                 for j in range(cols): t = j / cols * 2 * np.pi; V.append(c + r_ * np.array([np.sin(a) * np.cos(t), np.sin(a) * np.sin(t), -np.cos(a)])); k = a / np.radians(100) * .98; U.append([cx - np.cos(t) * k * .125, cy + np.sin(t) * k * .25])
             for i in range(rows - 1):
-                for j in range(cols): A, B_, C, D = o + i * cols + j, o + i * cols + (j + 1) % cols, o + (i + 1) * cols + (j + 1) % cols, o + (i + 1) * cols + j; T += [[A, D, C], [A, C, B_]] if i else [[A, D, C]]
+                for j in range(cols): A, B_, C, D = o + i * cols + j, o + i * cols + (j + 1) % cols, o + (i + 1) * cols + (j + 1) % cols, o + (i + 1) * cols + j; T += [[A, C, D], [A, B_, C]] if i else [[A, C, D]]
             n = rows * cols; w = np.zeros((n, len(BONES))); w[:, IDX['eye' + s]] = 1; Wt.append(w); o += n
         V = np.array(V); p = Part('eyes', 'eye', V, T, U, np.concatenate(Wt), lods=(0, 1), group=group); self.parts.append(p)
 
@@ -105,12 +105,12 @@ class Person:
                 for sg in (-1, 1):
                     if (gname[7], k * sg) in missing: continue
                     a = (s_ + wd / 2) / tot * np.pi / 2; c = np.array([sg * np.sin(a) * x1 * .93, yc, zb - (zb - zf) * np.cos(a) * .96 + .001]); f = norm(np.array([sg * np.sin(a) * (zb - zf), 0, -np.cos(a) * x1])); r_ = np.array([-f[2], 0, f[0]]); hw = wd * .00046 * (x1 / .024); h_ = hh * (1.02 - .05 * (k % 3)) * self.rng.uniform(.93, 1.04); tilt = self.rng.normal(0, .05)
-                    for i in range(5):
-                        el = (i / 4 - .5) * np.pi * .98
-                        for j in range(8): az = j / 8 * 2 * np.pi; e = lambda x, p: np.sign(x) * abs(x) ** p; x, y, z = e(np.cos(el), .45) * e(np.cos(az), .5), e(np.sin(el), .5), e(np.cos(el), .45) * e(np.sin(az), .6); V.append(c + r_ * (x * hw + y * tilt * h_) + np.array([0, y * h_, 0]) + f * z * .0028); U.append([TEETH[0] + TEETH[2] * (.5 + .4 * np.sin(k * 2.1 + sg)), TEETH[1] + TEETH[3] * (.5 + .45 * y * -up)]); C.append(list(np.array(tint) * self.rng.uniform(.8, 1)) + [1])
                     for i in range(4):
-                        for j in range(8): A, B_, D_, E = o + i * 8 + j, o + i * 8 + (j + 1) % 8, o + (i + 1) * 8 + (j + 1) % 8, o + (i + 1) * 8 + j; T += [[A, D_, B_], [A, E, D_]]
-                    w = np.zeros((40, len(BONES))); w[:, IDX[bone]] = 1; Wt.append(w); o += 40
+                        el = (i / 3 - .5) * np.pi * .98
+                        for j in range(6): az = j / 6 * 2 * np.pi; e = lambda x, p: np.sign(x) * abs(x) ** p; x, y, z = e(np.cos(el), .45) * e(np.cos(az), .5), e(np.sin(el), .5), e(np.cos(el), .45) * e(np.sin(az), .6); V.append(c + r_ * (x * hw + y * tilt * h_) + np.array([0, y * h_, 0]) + f * z * .0028); U.append([TEETH[0] + TEETH[2] * (.5 + .4 * np.sin(k * 2.1 + sg)), TEETH[1] + TEETH[3] * (.5 + .45 * y * -up)]); C.append(list(np.array(tint) * self.rng.uniform(.8, 1)) + [1])
+                    for i in range(3):
+                        for j in range(6): A, B_, D_, E = o + i * 6 + j, o + i * 6 + (j + 1) % 6, o + (i + 1) * 6 + (j + 1) % 6, o + (i + 1) * 6 + j; T += [[A, D_, B_], [A, E, D_]]
+                    w = np.zeros((24, len(BONES))); w[:, IDX[bone]] = 1; Wt.append(w); o += 24
                 s_ += wd
         self.parts.append(Part('teeth', 'skin', V, T, U, np.concatenate(Wt), np.array(C), lods=(0,), group=group))
         q, t = self.b.groups['helper-tongue']; ids, inv = np.unique(q, return_inverse=True); v = self.g[ids]; lo, hi = v.min(0), v.max(0); uv = np.stack([TONGUE[0] + TONGUE[2] * (v[:, 0] - lo[0]) / (hi[0] - lo[0]), TONGUE[1] + TONGUE[3] * (v[:, 2] - lo[2]) / (hi[2] - lo[2])], 1); w = np.zeros((len(v), len(BONES))); w[:, IDX['jaw']] = 1

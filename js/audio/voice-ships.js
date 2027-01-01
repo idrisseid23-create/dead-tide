@@ -19,3 +19,5 @@ export const LIST_LINE = { 1: 'june.n1.list', 2: 'june.n2.list', 3: 'june.n3.lis
 export const ON_LIST = { 0: ['provider'], 1: ['ardent', 'kittiwake'], 2: ['margaret', 'solan'], 3: ['corran', 'dunlin'], 4: ['hester'], 5: [] };
 // The Night 3 fake uses a name that IS on the list. Only a subtle check gives it away.
 export const FAKES = [{ id: 'isobel', name: 'Fair Isobel', night: 2 }, { id: 'dunlin', name: 'Dunlin', night: 3, listed: true }, { id: 'return', name: 'Good Return', night: 6 }, { id: 'marygold', name: 'Mary Gold', night: 6 }];
+// The five-note tune: [semitones above the first note, seconds]. June hums it in this key (first note 196 Hz). Everyone who plays it uses this.
+export const TUNE = [[0, 1], [3, .8], [5, .8], [2, 1], [0, 1.9]], TUNE_HZ = 196;

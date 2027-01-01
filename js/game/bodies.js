@@ -32,6 +32,7 @@ export default function create(ctx) {
   const api = {
     people: PEOPLE, TIMES, KINDS, plan: (n) => BODY_PLAN[n] || [], get current() { return cur; }, get dragged() { const a = S.bodies; for (let i = 0; i < a.length; i++) if (a[i].phase === 'drag') return a[i]; return null; },
     byId(id) { const a = S.bodies; for (let i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; },
+    humanOf: (b) => view?.humanOf(b) ?? null,
     line: (n) => { const p = person(n); return p ? `${p.name}, ${p.role}. ${p.detail}` : 'Nobody.'; },
     get house() { return house; }, count: (n) => house.count(n),
     headOf(out) { return cur ? out.set(cur.x + Math.sin(cur.yaw) * .72, cur.y + .2, cur.z - Math.cos(cur.yaw) * .72) : null; },

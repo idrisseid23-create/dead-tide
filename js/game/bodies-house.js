@@ -53,8 +53,8 @@ export function makeHouse(ctx, api) {
       const out = s[s.length - 1]; out.gone = true; unlay(out.n); ctx.sys.audio?.play?.('sheet', { pos: v.set(BX, BY + 1, BZ) }); bus.emit('body:lost', { body: api.byId(out.body) || { who: out.n, kind: out.kind }, from: 'boathouse', hide: 'dockHead' });
     },
     // ---- dawn. A Late One has walked out and folded his sheet. A Hermit left alive has crept in under one.
-    dawn(hermits) {
-      M.dawn = true; M.counted = false; M.locked = false; let pay = 0;
+    dawn(hermits) { // safe to call twice
+      if (M.dawn) return M; M.dawn = true; M.counted = false; M.locked = false; let pay = 0;
       for (const s of stored()) if (s.kind === 'late' && s.night === S.run.night && !s.tied && !s.gone) { s.gone = true; M.missing = s.slab; S.run.flags.lateOut = s.n; unlay(s.n); }
       if (hermits > 0 && !(S.run.placed || []).some(t => t.kind === 'salt')) { const i = freeSlab(); if (i >= 0) { stored().push({ n: 0, slab: i, night: S.run.night, kind: 'hermit', tied: false, gone: false, logged: true }); M.extra = i; } }
       M.actual = 0; M.logged = 0; for (const s of stored()) { if (!s.gone) M.actual++; if (s.n && s.logged) M.logged++; if (s.night === S.run.night && !s.gone && s.n && s.logged) pay++; }

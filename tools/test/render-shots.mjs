@@ -1,0 +1,8 @@
+// Before-and-after pictures of the real game from the 20 fixed places. node tools/test/render-shots.mjs [name[:weather[:lamp]] ...]
+// Needs every system that exists; a missing one is skipped. Env: Q level, W, H, SYS list of systems, SETUP extra code run in the page.
+import { open } from './lib.mjs';
+const list = process.argv.slice(2), W = +process.env.W || 640, H = +process.env.H || 360, sys = process.env.SYS || 'weather,sky,ocean,ground,sand,tower,places,wreck,lights,particles,humans,render,debug';
+const t0 = Date.now(), g = await open({ query: `debug&manual&seed=5&q=${process.env.Q || 'medium'}&only=${sys}`, width: W, height: H }); console.log('boot', Date.now() - t0, 'ms', 'missing', await g.page.evaluate(() => DT.missing.join(' ') + ' | ' + DT.assets.missing.slice(0, 12).join(', ')));
+if (process.env.SETUP) await g.page.evaluate(process.env.SETUP);
+for (const a of list) { const [n, w = 'calm', lamp = '1', hour = '2'] = a.split(':'), t = Date.now(); const r = await g.page.evaluate(async ([n, w, lamp, hour]) => { const D = DT.dbg; DT.state.clock.h = +hour; D.weather(w); D.lamp(+lamp, { at: [40, 1, 11] }); D.flash(lamp === '0' || n.startsWith('body') || n.startsWith('kitchen')); D.camera(...D.shots[n]); DT.advance(.5); await new Promise(r => setTimeout(r, 300)); D.settle(8); return { ...D.exposure(), ...D.budgets(), limits: undefined }; }, [n, w, lamp, hour]); const f = await g.shot('shot-' + n + '-' + w); console.log(a, JSON.stringify(r), Date.now() - t + 'ms', f); }
+console.log('errors', JSON.stringify(await g.errors()).slice(0, 2500), g.log.filter(l => !l.includes('ReadPixels') && !l.includes('no system') && !l.includes('404')).slice(0, 10).join('\n').slice(0, 3500)); await g.close();

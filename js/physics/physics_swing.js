@@ -14,14 +14,15 @@ export function makeDoor(ctx, obj, o = {}) {
     set(f, strength = 1) { if (D.barred && f > 0) return false; D.target = f < 0 ? -1 : Math.min(1, f) * max; D.strength = strength; if (f > 0) D.latched = false; return true; },     // a hand moves it; f < 0 lets go
     release() { D.target = -1; }, unlatch() { if (!D.barred) D.latched = false; }, kick(j) { D.speed += j * w * .8 / I * (D.latched ? 0 : 1); },           // impulse in N s at the handle
   };
-  D.place = (a) => { _q.setFromAxisAngle(UP, rest + sign * a); obj.parent ? obj.parent.updateWorldMatrix(true, false) : 0; D.pos.copy(obj.position); if (obj.parent) { D.pos.applyMatrix4(obj.parent.matrixWorld); obj.parent.getWorldQuaternion(_q2); _q.premultiply(_q2); } _v.set(dir * w / 2, h / 2, 0).applyQuaternion(_q); D.pos.add(_v); D.quat.copy(_q); };
+  const out = new THREE.Vector3(); let knows = false; // a point just outside the door: that is where the wind is felt, not behind the leaf in the tower's shelter
+  D.place = (a) => { _q.setFromAxisAngle(UP, rest + sign * a); obj.parent ? obj.parent.updateWorldMatrix(true, false) : 0; D.pos.copy(obj.position); if (obj.parent) { D.pos.applyMatrix4(obj.parent.matrixWorld); obj.parent.getWorldQuaternion(_q2); _q.premultiply(_q2); } _v.set(dir * w / 2, h / 2, 0).applyQuaternion(_q); D.pos.add(_v); D.quat.copy(_q); if (!knows) { knows = true; out.copy(D.pos); const r = Math.hypot(out.x, out.z); if (r > .5 && r < 6) { out.x *= 1 + 1.2 / r; out.z *= 1 + 1.2 / r; } } };
   D.fixed = (dt) => {
     D.prev = D.angle; let torque = D.load; D.load = 0;
     if (!D.latched) {
-      if (o.wind !== false && ctx.sys.physics?.windAt) { const k = ctx.sys.physics.windAt(D.pos, _w); _d.set(0, 0, 1).applyQuaternion(D.quat); const n = (_w.x * _d.x + _w.z * _d.z), p = .6 * n * Math.abs(n) * 1.1 * k * w * h * (o.wind === undefined ? .35 : +o.wind); torque += -p * w / 2 * sign * dir; }
+      if (o.wind !== false && ctx.sys.physics?.windAt) { const k = ctx.sys.physics.windAt(out, _w); _d.set(0, 0, 1).applyQuaternion(D.quat); const n = (_w.x * _d.x + _w.z * _d.z), p = .6 * n * Math.abs(n) * 1.1 * k * w * h * (o.wind === undefined ? .35 : +o.wind); torque += -p * w / 2 * sign * dir; }
       if (D.target >= 0) { const want = Math.max(-2.2, Math.min(2.2, (D.target - D.angle) * 4)) * D.strength, f = (want - D.speed) * I * 9, lim = 230 * w * .9 * D.strength; torque += Math.max(-lim, Math.min(lim, f)); if (Math.abs(D.target - D.angle) < .01 && Math.abs(D.speed) < .03) D.target = D.target < .01 ? 0 : -1; }
       D.speed += torque / I * dt; const rub = (o.drag ?? .35) * dt; D.speed = Math.abs(D.speed) < rub * .3 ? 0 : D.speed - Math.sign(D.speed) * Math.min(Math.abs(D.speed), rub * .3) - D.speed * rub; D.speed = Math.max(-5, Math.min(5, D.speed)); D.angle += D.speed * dt;
-      if (D.angle <= 0) { const hit = -D.speed; D.angle = 0; if (hit > .15) { D.onSlam?.(hit); ctx.bus.emit('door:slam', D.report(hit)); } if (D.hasLatch && hit < 3.2) { D.latched = true; D.speed = 0; D.target = -1; } else D.speed = hit * .25; }
+      if (D.angle <= 0 && D.speed < 0) { const hit = -D.speed; D.angle = 0; if (hit > .15) { D.onSlam?.(hit); ctx.bus.emit('door:slam', D.report(hit)); } if (D.hasLatch && hit < 3.2) { D.latched = true; D.speed = 0; D.target = -1; } else D.speed = hit * .25; }
       if (D.angle >= max) { D.angle = max; if (D.speed > 1) D.onSlam?.(D.speed); D.speed *= -.2; }
     }
     D.place(D.angle);

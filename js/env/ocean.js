@@ -19,9 +19,9 @@ export { swash, swashSpeed, swashFilm, SWASH_GLSL, SWASH_UNIFORMS } from './ocea
 const R_MAX = 2900, NSITE = 44;
 
 export default function create(ctx) {
-  const W = ctx.state.weather, rng = makeRng(311), eBurst = { x: 0, z: 0, power: 0 }, eBeach = { size: 0 }, a0 = { x: 0, y: 0, z: 0 }, v0 = new THREE.Vector3(), pv = new THREE.Vector3(), dv = new THREE.Vector3(), opt = { size: 1, dir: dv, count: 12, speed: 3 };
+  const W = ctx.state.weather, rng = makeRng(311), eBurst = { x: 0, z: 0, power: 0 }, eBeach = { size: 0 }, a0 = { x: 0, y: 0, z: 0 }, v0 = new THREE.Vector3(), pv = new THREE.Vector3(), dv = new THREE.Vector3(), opt = { size: 1, dir: dv, count: 12, speed: 3, spread: .55, alpha: 1 };
   const under = ctx.cfg.underwater = { on: 0, color: new THREE.Color(.010, .024, .019), density: .28 }, maps = bake(); waves.maps = maps;
-  const sites = []; let sim, mesh, strip, mat, matS, ring = 0, burstI = 0, ripe = 0, wasUnder = false, tick = 0;
+  const sites = []; let sim, mesh, strip, mat, matS, ring = 0, burstI = 0, ripe = 0, wasUnder = false, tick = 0, torn = 0;
   // places on the rock where waves burst
   for (let i = 0; i < NSITE; i++) { const a = i / NSITE * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let r = 30; while (r < 70 && coast(c * r, s * r) > .4) r += .5; const x = c * r, z = s * r; if (x > 28 && z > -4 && z < 26) continue; const g = Math.hypot(c, s); sites.push({ x, z, nx: c / g, nz: s / g, y: Math.max(0, groundHeight(x, z)), tc: .5, dl: swashDelay(x, z), n: -1 }); }
   const beachN = { n: -1 };
@@ -56,7 +56,8 @@ export default function create(ctx) {
       foamAt(x + nx * 1.5, z + nz * 1.5, 2.5 + 3.5 * power, Math.min(1, .5 + .4 * power)); eBurst.x = x; eBurst.z = z; eBurst.power = power; ctx.bus.emit('wave:burst', eBurst);
       const c = ctx.camera.position, d2 = (c.x - x) ** 2 + (c.z - z) ** 2; ctx.sys.audio?.play?.('wave_burst', { pos: pv.set(x, y + 1, z), gain: Math.min(1, .25 + .5 * power) });
       const p = ctx.sys.particles; if (!p || d2 > 160 * 160) return; pv.set(x + nx * .8, Math.max(SEA.level, y * .4) + .3, z + nz * .8); dv.set(nx * .5, 1.5, nz * .5).normalize();
-      opt.size = .5 + .9 * power; opt.count = Math.round(5 + 9 * power); opt.speed = 3.2 + 5.2 * Math.sqrt(power); p.burst('spray', pv, opt); opt.size = 1.3 + 1.6 * power; opt.count = Math.round(2 + 3 * power); opt.speed = 2 + 3 * Math.sqrt(power); p.burst('mist', pv, opt);
+      const bx = pv.x, bz = pv.z, by = pv.y; // a ragged wall of water along the rock: a few jets of different strength, then a slow cloud behind them
+      for (let i = 0; i < 4; i++) { const o = (i - 1.5) * (.7 + .8 * power) + (rng() - .5), k = .45 + .75 * rng(); pv.set(bx - nz * o, by, bz + nx * o); dv.set(nx * .35 + (rng() - .5) * .5, 1.3, nz * .35 + (rng() - .5) * .5).normalize(); opt.spread = .28; opt.size = (.35 + .55 * power) * (.7 + .6 * k); opt.count = Math.round(2 + 3 * power); opt.speed = (3 + 5.4 * Math.sqrt(power)) * k; p.burst('spray', pv, opt); if (i % 2) { opt.size *= 1.8; opt.count = 2; opt.speed *= .9; p.burst('sheet', pv, opt); } opt.spread = .8; opt.size = (1 + 1.1 * power) * k; opt.count = Math.round(1 + power); opt.speed = (1.6 + 2.6 * Math.sqrt(power)) * k; p.burst('mist', pv, opt); } opt.spread = .55;
     },
     boil(x, z, radius = 10, amount = 1) { waves.boil.set(x, z, Math.max(.5, radius), Math.max(0, amount)); },
     settle() { waves.wind(W.wind, W.windDir, 0, true); W.waveH = waves.hs; sim?.clear(); },
@@ -74,9 +75,14 @@ export default function create(ctx) {
       const lvl = heightAt(v0.x, v0.z), below = v0.y < lvl && v0.y < 3 && !(ctx.state.player.room !== 'outside' && v0.y > SEA.level + 1); under.on += ((below ? 1 : 0) - under.on) * (below !== wasUnder ? 1 : Math.min(1, dt * 12)); wasUnder = below; if (below) under.density = .28 + .25 * Math.min(1, waves.hs / 4);
       const g = LOOK_UNIFORMS.uGrid.value, r0 = Math.min(14, Math.max(2.5, Math.abs(v0.y - lvl) * .35)); g.set(v0.x, v0.z, r0, Math.log(R_MAX / r0 + 1)); LOOK_UNIFORMS.uRain.value = W.rain; LOOK_UNIFORMS.uTime.value = t;
       const L = ctx.state.lamp; LOOK_UNIFORMS.uLamp.value.w = L.on ? L.level * 6 : 0; under.color.setRGB(.006 + ctx.state.env.ambientColor[0] * .12, .014 + ctx.state.env.ambientColor[1] * .2, .011 + ctx.state.env.ambientColor[2] * .16);
-      sim.run(t, v0.x, v0.z, W.wind, W.windDir); waves.time(ctx.time.now); updateSwash(ctx.time.now); waves.stamp = ctx.time.now;
+      spindrift(dt); sim.run(t, v0.x, v0.z, W.wind, W.windDir); waves.time(ctx.time.now); updateSwash(ctx.time.now); waves.stamp = ctx.time.now;
     },
   };
+  // wind tearing the tops off waves near the eye
+  function spindrift(dt) {
+    const p = ctx.sys.particles; if (!p || W.now < 12 || v0.y > 20) return; torn = Math.min(3, torn + dt * 9 * Math.min(1, (W.now - 11) / 12));
+    for (let k = 0; k < 6 && torn >= 1; k++) { const a = rng() * 6.283, r = 12 + 60 * rng(), x = v0.x + Math.sin(a) * r, z = v0.z + Math.cos(a) * r; seaAt(x, z, a0); if (a0.ground > -2.2 || a0.y - SEA.level < waves.hs * .3) continue; torn--; pv.set(a0.x, a0.y + .1, a0.z); dv.set(W.vx, W.now * .12, W.vz).normalize(); opt.size = .8 + 1.4 * rng(); opt.count = 2; opt.speed = W.now * .45; opt.spread = .18; opt.alpha = .55; p.burst('mist', pv, opt); opt.size *= .6; opt.count = 1; p.burst('spray', pv, opt); opt.spread = .55; opt.alpha = 1; }
+  }
   function foamAt(x, z, r, k) { SIM_UNIFORMS.uBursts.value[burstI++ % 8].set(x, z, r, k); }
   function stamp() { const t = ctx.time.now; SEA.level = ctx.state.tide.level; SEA.pull = ctx.state.tide.pull; updateSwash(t); waves.time(t); waves.stamp = t; }
   // Which numbered wave has just arrived? Bursts on rock, and a note to everyone when one reaches the sand.
