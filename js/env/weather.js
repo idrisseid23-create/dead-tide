@@ -26,7 +26,7 @@ const NIGHTS = {
   5: [[0, 'calm', 0], [1.4, 'mist', 50], [3, 'gale', 80], [5.6, 'storm', 70], [8.8, 'eye', 15]],
 };
 const DIRS = { 1: .75, 2: 1.2, 3: .55, 4: 1.9, 5: 5.9 };    // prevailing wind: from the south-west, towards the north-east
-const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, p) => { const t = clamp((p - r[0]) / (r[1] - r[0]), 0, 1); return t * t * (3 - 2 * t); };
+const THICK = [.45, .9], TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, p) => { const t = clamp((p - r[0]) / (r[1] - r[0]), 0, 1); return t * t * (3 - 2 * t); };
 
 export default function create(ctx) {
   const W = ctx.state.weather, from = new Float64Array(NK), to = new Float64Array(NK), cur = new Float64Array(NK);
@@ -51,7 +51,7 @@ export default function create(ctx) {
     hushT = Math.max(0, hushT - dt); hushK += ((hushT > 0 ? .03 : 1) - hushK) * Math.min(1, dt * (hushT > 0 ? 3.5 : .5));   // dies at once, comes back slowly
     W.wind = cur[0] * hushK; W.now = W.wind * (.72 + .62 * W.gust); if (hushT > 0) W.gust *= hushK;
     const d = W.windDir + Math.sin(t * .11) * .09 + Math.sin(t * .47) * .05 * W.gust; W.vx = Math.sin(d) * W.now; W.vz = -Math.cos(d) * W.now;
-    const patch = cur[3] > .6 ? 1 - .22 * (.5 + .5 * Math.sin(t * .05 + 2 * Math.sin(t * .017))) : 1; W.fog = cur[3] * patch;
+    const patch = 1 - .22 * (.5 + .5 * Math.sin(t * .05 + 2 * Math.sin(t * .017))) * ease(THICK, cur[3]); W.fog = cur[3] * patch;
     W.vis = 1 / (1 / 4500 + W.fog * W.fog / 20 + W.fog / 260 + W.rain / 700);
     const s = against && cur[0] < 5 ? -.7 : .6; fx += W.vx * s * dt; fz += W.vz * s * dt; W.fogX = fx; W.fogZ = fz;
     const wet = clamp(W.rain * 1.6 + W.fog * .45 + W.hail * .3 + .22, 0, 1); W.wet += (wet - W.wet) * (1 - Math.exp(-dt / (wet > W.wet ? 12 : 140)));

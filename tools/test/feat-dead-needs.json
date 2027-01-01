@@ -8,10 +8,5 @@
   "file": "js/audio/voice.js",
   "from": "      if (opts.now) api.stop(); if (opts.wait === false",
   "to": "      if (row.speaker === 'june' && ctx.sys.enemies?.juneQuiet) return Promise.resolve(false);   // you hit a living man at the door: she says nothing for a night\n      if (opts.now) api.stop(); if (opts.wait === false"
- },
- {
-  "file": "js/player/player.js",
-  "from": "if (P.cold > 92 && !jumper && S.mode === 'night' && tick % 120 === 0) api.damage(1);",
-  "to": "if (P.cold > 92 && !jumper && S.mode === 'night' && tick % 120 === 0) api.damage(1); if (outside && !P.coat && !jumper && S.mode === 'night' && P.caught <= 0 && tick % 240 === 0) api.damage(1);   /* no coat: one every four seconds */"
  }
 ]

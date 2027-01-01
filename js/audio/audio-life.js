@@ -5,8 +5,8 @@ export function createLife(ctx, audio, rnd) {
   const { state, bus, THREE } = ctx, v = new THREE.Vector3(), play = (n, o) => audio.play(n, o); let was = 0, up = false, beat = 0, gullT = 14, gull = null, drag = null, dragV = 0, quiet = 0, lastKnock = -9;
   const close = (o, d) => Math.hypot(o.x - state.player.x, o.z - state.player.z) < d && Math.abs(o.y - state.player.y) < 4;
   function coming() { // is one of the three loud scares about to happen for the first time this run?
-    const L = state.run.loud || {}; if (!L.sting_grab && state.bodies) for (const b of state.bodies) if (b.kind === 'grabber' && !b.quiet && !b.held && b.phase !== 'lost' && close(b, 3.2)) return true;
-    if (state.enemies) for (const e of state.enemies) if (e.type === 'diver' && !L.sting_diver && e.state === 'hunt' && close(e, 9) || e.state === 'sill' && !L.glass_break) return true; return false;
+    const done = audio.loudDone; if (!done('sting_grab') && state.bodies) for (const b of state.bodies) if (b.kind === 'grabber' && !b.quiet && !b.held && b.phase !== 'lost' && close(b, 3.2)) return true;
+    if (state.enemies) for (const e of state.enemies) if (e.type === 'diver' && !done('sting_diver') && e.state === 'hunt' && close(e, 9) || e.state === 'sill' && !done('glass_break')) return true; return false;
   }
   const api = {
     breath: 0,

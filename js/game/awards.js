@@ -3,6 +3,7 @@
 //   nights 1 to 4 (night:end)   two_lights (gannet:copy)   silas (you knocked back)   under (player:rescued, then the dawn)
 //   count_is_wrong (the extra one found before Pell says so)   elias (diver:face with his face)   pilchards (cat:fed five nights running)   tomorrows_date (scare 35)
 // API: list -> AWARDS with { id, name, how, got }   has(id)   give(id)   count   Events: award{id,name,how}
+import { makeThings } from './forty-things.js';
 export const AWARDS = Object.freeze([
   ['first_watch', 'First Watch', 'Finish Night One.'], ['trust_your_ears', 'Trust Your Ears', 'Finish Night Two.'], ['high_water', 'High Water', 'Finish Night Three.'], ['dead_low', 'Dead Low', 'Finish Night Four.'], ['sixty_years', 'Sixty Years to the Night', 'Finish Night Five.'],
   ['new_silas', 'The New Silas', 'Ending One.'], ['called_in', 'Called In', 'Ending Two.'], ['island_stands', 'The Island Stands', 'Ending Three.'], ['roll_call', 'Roll Call', 'Every name, read out.'],
@@ -13,11 +14,12 @@ export const AWARDS = Object.freeze([
 ].map(([id, name, how]) => Object.freeze({ id, name, how })));
 const BY = new Map(AWARDS.map(a => [a.id, a])), NIGHT = ['', 'first_watch', 'trust_your_ears', 'high_water', 'dead_low', 'sixty_years'];
 export default function create(ctx) {
-  const S = ctx.state, bus = ctx.bus; let tick = 0;
+  const S = ctx.state, bus = ctx.bus, things = ctx.flags?.nodraw || typeof document === 'undefined' ? null : makeThings(ctx); let tick = 0;
   const got = () => S.perm.achievements ||= {}, flags = () => S.run.flags, id_ = () => S.run.endless ? 'e' + S.run.endless.n : S.run.night;
   const api = {
     get list() { return AWARDS.map(a => ({ ...a, got: got()[a.id] || null })); }, get count() { return AWARDS.filter(a => got()[a.id]).length; }, has: (id) => !!got()[id],
     give(id) { const a = BY.get(id); if (!a || got()[id]) return false; got()[id] = { n: S.run.night, run: S.perm.runs + 1, long: !!S.run.endless || undefined }; ctx.save?.savePerm?.(); bus.emit('award', { id, name: a.name, how: a.how }); ctx.sys.ui?.award?.(a); return true; },
+    things, update(dt) { things?.update(dt); },      // what each of the forty-one has on them (forty-things.js)
     fixed(dt) { if ((tick += dt) < .5) return; tick = 0; if (flags().knockedBack) api.give('silas'); },
   };
   // five nights in a row. A night with no tin breaks it

@@ -1,4 +1,5 @@
 // Things you can use. add({id, pos, radius, label, hold, when, use, needLook, hand, cone}) -> remove(). See INTERFACES.md.
+//   scene: true (the opening's own things) wins over the everyday thing in the same place.
 //   pos: Vector3 or fn(out) -> out. label: text or fn. hold: seconds, or fn. hand: 'L' | 'R' | 'both' | null which hand reaches (default left).
 // near -> the current thing {id, label, hold, progress, pos} or null. progress 0..1. use(id) uses it at once (bots, tests); use(id, {check:false}) ignores when().
 // tryUse(id) is a fair try for bots: it must be in reach, and holding takes its real time. Events: 'interact:start/stop/done'{id}.
@@ -13,7 +14,7 @@ export default function create(ctx) {
   function clear(it) { where(it, v); d.copy(v).sub(eye); const l = d.length(); if (l < .5 || !ctx.sys.physics?.ray) return true; ctx.sys.physics.ray(eye, d, l, rayOut); return !rayOut.hit || rayOut.dist > l - (it.behind ?? .42); }
   const A = {
     list, get near() { return cur ? view : null; }, get progress() { return prog; }, get holding() { return !!held; },
-    add(o) { const old = map.get(o.id); if (old) drop(old); const it = { ...o, off: false }; list.push(it); map.set(o.id, it); return () => drop(it); }, has: (id) => map.has(id), can: (id) => { const it = map.get(id); return !!it && ok(it); }, get: (id) => map.get(id),
+    add(o) { const old = map.get(o.id); if (old) drop(old); const it = { ...o, off: false, scene: o.scene ?? o.id.startsWith('open.') }; list.push(it); map.set(o.id, it); return () => drop(it); }, has: (id) => map.has(id), can: (id) => { const it = map.get(id); return !!it && ok(it); }, get: (id) => map.get(id),
     use(id, o = {}) { const it = map.get(id); if (!it || o.check !== false && !ok(it)) return false; fire(it); return true; }, tryUse(id) { forced = id; return map.has(id); }, stop() { forced = null; },
     fixed(dt) {
       if (S.mode === 'title' || S.menu || P.caught > 0) { cur = null; prog = 0; held = null; return; } tick++; if (!I.use) { done = false; armed = true; } const tap = ctx.settings.hold === false; eye.set(P.x, P.y + P.eye, P.z); fwd.set(Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch));
@@ -21,7 +22,7 @@ export default function create(ctx) {
         const it = held, go = forced === it.id || (tap ? !(I.usePressed && prog > 0) : I.use); if (!go || it.off || !ok(it) || score(it, .5) < 0) { held = null; prog = 0; say('stop', it); ctx.sys.body?.reach?.(null); } else { const n = sec(it); prog = Math.min(1, prog + dt / Math.max(.01, n)); view.progress = prog; where(it, view.pos); if (prog >= 1) { held = null; prog = 0; done = true; if (forced === it.id) forced = null; fire(it); } return; }
       }
       if (tick % 3 === 0 || !cur || cur.off) { // look for the best thing, ten times or more a second
-        let best = null, bs = 1e9; for (let i = 0; i < list.length; i++) { const it = list[i]; if (forced && it.id !== forced) continue; const s = score(it, it === cur ? .12 : 0); if (s < 0 || s >= bs || !ok(it)) continue; if (it.needLook !== false && !forced && !clear(it)) continue; bs = s; best = it; } cur = best;
+        let best = null, bs = 1e9; for (let i = 0; i < list.length; i++) { const it = list[i]; if (forced && it.id !== forced) continue; let s = score(it, it === cur ? .12 : 0); if (s >= 0 && it.scene) s = Math.max(0, s - .02); if (s < 0 || s >= bs || !ok(it)) continue; if (it.needLook !== false && !forced && !clear(it)) continue; bs = s; best = it; } cur = best;
       } else if (cur && (!ok(cur) || score(cur, .15) < 0)) cur = null;
       if (!cur) { view.item = null; return; } const it = cur; view.id = it.id; view.label = typeof it.label === 'function' ? it.label() : it.label || ''; view.hold = sec(it); view.progress = 0; view.hand = it.hand === undefined ? 'L' : it.hand; view.item = it; where(it, view.pos);
       if ((I.usePressed || I.use && armed && !done && view.hold > 0 || forced === it.id) && !(done && I.use && !I.usePressed)) { armed = false; if (view.hold > 0) { held = it; prog = 0; say('start', it); if (view.hand) ctx.sys.body?.reach?.(view.pos, view.hand, view.hold); } else { done = true; if (forced === it.id) forced = null; fire(it); } }

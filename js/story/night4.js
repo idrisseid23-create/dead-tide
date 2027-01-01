@@ -31,7 +31,7 @@ export default {
     { h: 5, id: 'bell2', *run(api) { yield* washedUp(api); } },
     { h: 6.17, id: 'chain', *run(api) { // his chair is empty. He is on his way up to see to the light
       const { ctx, state } = api, P = state.player; ctx.sys.tower?.openDoor?.('trapdoor', 1); ctx.sys.tower?.chainLaid?.(true); api.sound('chain', { pos: new ctx.THREE.Vector3(1.6, TOP, 1.4), gain: .5 }); state.run.flags.cellarOpen = true; const t = new ctx.THREE.Vector3(1.6, TOP, 1.4); ctx.sys.tower?.anchor?.('trapdoor', t);
-      yield () => P.room === 'kitchen' && Math.hypot(P.x - t.x, P.z - t.z) < 2.8 || state.clock.h > 9; if (state.clock.h > 9) return; api.caption('the cellar is open. The chain is laid out on the floor, link by link'); api.log('The cellar is open. The chain is undone link by link and laid out on the floor, very neat.'); } },
+      yield () => P.room === 'kitchen' && Math.hypot(P.x - t.x, P.z - t.z) < 4.2 || state.clock.h > 9; if (state.clock.h > 9) return; api.caption('the cellar is open. The chain is laid out on the floor, link by link'); api.log('The cellar is open. The chain is undone link by link and laid out on the floor, very neat.'); } },
     { h: 6.2, id: 'silas', *run(api) {
       const { state, ctx } = api, P = state.player; yield () => state.lamp.on || state.clock.h > 9; if (state.clock.h <= 9) { yield 3; yield* stairs(api); } const s = inCellar(api); yield 4; yield () => P.room === 'kitchen' && !ctx.sys.voice?.busy; yield 1; yield s.say('silas.n4.chain'); } },
     { h: 7.1, id: 'list', *run(api) { yield api.say('june.n4.list'); } },

@@ -23,8 +23,8 @@ export function makeFx(ctx, api) {
     warn(x, y, z, e) { drops.push({ x, y, z, t: 0, s: 0 }); ctx.sys.audio?.play?.('drip', { pos: v.set(x, y, z), gain: .55 }); bus.emit('enemy:warn', { x, y, z, e, in: EARLY }); },
     // called every step for somebody on the wall, or walking up to it. left: seconds before he even starts to climb
     passing(e, speed, left = 0) {
-      const rise = speed * 1.28 * .85, a = e.a, W = windows(); e.told ??= 0;
-      for (let i = 0; i < W.length; i++) { const q = W[i]; if (e.told & 1 << i || q.y < e.y || Math.abs(wrap(q.a - a)) > .5) continue; if (left + (q.y - e.y) / rise <= EARLY + .2) { e.told |= 1 << i; fx.warn(q.x, q.y + .2, q.z, e); } }
+      const rise = speed * 1.28 * .85, a = e.a, W = windows(), wide = ctx.sys.lamp?.climb?.breakGlass ? 1.25 : .5; e.told ??= 0;      // under 30% light he may edge sideways to a window to break it
+      for (let i = 0; i < W.length; i++) { const q = W[i]; if (e.told & 1 << i || q.y < e.y || Math.abs(wrap(q.a - a)) > wide) continue; if (left + (q.y - e.y) / rise <= EARLY + .2) { e.told |= 1 << i; fx.warn(q.x, q.y + .2, q.z, e); } }
       if (!(e.told & 1 << 30) && left + (DECK - .55 - e.y) / rise + 1.7 <= EARLY + .2) { e.told |= 1 << 30; fx.warn(Math.sin(a) * 3.05, DECK + .9, -Math.cos(a) * 3.05, e); }
     },
     fixed(dt) {

@@ -17,7 +17,7 @@ export default function create(ctx) {
     caption: (text) => bus.emit('sound:key', { text }), fade: (to, s, col) => { ctx.sys.render?.fade?.(to, s, col); },
     log: (text) => { (state.run.log ||= []).push(text); },
     // after every rush the sea gives you at least 20 seconds. wait: the longest the story will stand back for it
-    *push(n = 2, o = {}, wait = 45) { const E = ctx.sys.enemies, end = ctx.time.now + wait; yield () => !E || (!E.rush && E.quietFor >= QUIET) || ctx.time.now > end; E?.push?.(n, o); },
+    *push(n = 2, o = {}, wait = 45) { const E = ctx.sys.enemies, end = ctx.time.now + wait; yield () => !E || (!E.rush && E.quietFor >= QUIET) || E.rush > 0 && ctx.time.now > end; E?.push?.(n, o); },
     async init() {
       title = createTitle(ctx, api); extras = createExtras(ctx, api); bus.on('ready', () => api.toTitle());
       // the strays a weak light draws (enemies.js fixed) keep the quiet too, and on Night 5 each of the dead climbs once and no more: the script sends them

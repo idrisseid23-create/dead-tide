@@ -17,7 +17,7 @@ export function createAssets(bus) {
     },
     material(name, opts = {}) { // standard PBR set <name>_col/_nrm/_orm
       const { tile = 1, ...o } = opts, g = (s, srgb) => { let t = A.texture(`${name}_${s}`, { srgb }); if (tile !== 1) { const c = t.clone(); c.repeat.set(tile, tile); const w = () => { if (t.image) { c.image = t.image; c.needsUpdate = true; } else setTimeout(w, 200); }; w(); t = c; } return t; };
-      const orm = g('orm'); return new THREE.MeshStandardMaterial({ name, map: g('col', true), normalMap: g('nrm'), roughnessMap: orm, metalnessMap: orm, aoMap: orm, metalness: 1, roughness: 1, ...o });
+      const orm = ['roughnessMap', 'metalnessMap', 'aoMap'].every(k => k in o) ? null : g('orm'); return new THREE.MeshStandardMaterial({ name, map: g('col', true), normalMap: g('nrm'), roughnessMap: orm, metalnessMap: orm, aoMap: orm, metalness: 1, roughness: 1, ...o });
     },
     async settled(ms = 20000) { const t0 = performance.now(); while (busy > 0 && performance.now() - t0 < ms) await new Promise(r => setTimeout(r, 60)); return busy === 0; },   // every picture asked for so far is in
     async json(path) { try { return await (await fetch(path)).json(); } catch { A.missing.push('json ' + path); return null; } },

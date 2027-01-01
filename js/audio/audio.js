@@ -12,7 +12,7 @@ const REF = { whistle: 14, wave_burst: 12, wave_big: 24, bell_hand: 5, fall_sea:
 export default function create(ctx) {
   const { state, bus, settings, THREE } = ctx, off = !!ctx.flags.nodraw && !ctx.flags.hear;
   let ac = null, master, lim, ambLP, idx = {}, count = {}, bufs = {}, bus_ = {}, irs = {}, curIR = null, hushT = 0, hushAge = 0, hushLen = 0, duckT = 0, ready = false, life = null, music = null; const H = { gull: 1, wind: 1, hum: 1 }, log = [];
-  const last = {}, live = [], ambs = new Map(), unknown = new Set(), L = { p: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() }, tmp = new THREE.Vector3(); // note: the listener is the camera
+  const last = {}, live = [], ambs = new Map(), unknown = new Set(), heard = {}, L = { p: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() }, tmp = new THREE.Vector3(); // note: the listener is the camera
   const dummy = () => ({ stop() {}, set gain(v) {}, get gain() { return 0; }, set rate(v) {}, set pos(v) {}, dead: true });
   const mulberry = ctx.rng; let soundSeed = 7; const rnd = () => (soundSeed = (soundSeed * 16807) % 2147483647) / 2147483647; // its own stream, so sound never changes the night
   function start() {
@@ -53,7 +53,7 @@ export default function create(ctx) {
     };
   }
   const api = {
-    unknown, beds: H, log, get layers() { const o = {}; for (const [k, h] of ambs) o[k] = h.gain; for (const k in loops) o[k] = loops[k].gain; return o; }, get context() { return ac; }, get buses() { return bus_; }, resolve,
+    loudDone: (b) => !!(heard[b] || state.run.loud?.[b]), unknown, beds: H, log, get layers() { const o = {}; for (const [k, h] of ambs) o[k] = h.gain; for (const k in loops) o[k] = loops[k].gain; return o; }, get context() { return ac; }, get buses() { return bus_; }, resolve,
     async init() {
       idx = (await ctx.assets.json('assets/audio/fx/fx.json')) || {}; const files = new Set();
       for (const k in idx) { files.add(idx[k][0]); const m = k.match(/^(.*?)(\d+)$/); if (m) count[m[1]] = Math.max(count[m[1]] || 0, +m[2]); }
@@ -65,7 +65,7 @@ export default function create(ctx) {
     },
     play(name, o = {}) {
       const n = resolve(name); if (!n) { if (!unknown.has(name)) { unknown.add(name); console.warn('[audio] no sound called', name); } return dummy(); }
-      if (o.bus === 'scare') { const b = n.replace(/\d+$/, ''), was = state.run.loud ||= {}; if (LOUD[b] && !was[b]) was[b] = 1; else o = { ...o, bus: 'fx', gain: (o.gain ?? 1) * .4 }; }
+      if (o.bus === 'scare') { const b = n.replace(/\d+$/, ''); if (LOUD[b] && !api.loudDone(b)) (state.run.loud ||= {})[b] = heard[b] = 1; else o = { ...o, bus: 'fx', gain: (o.gain ?? 1) * .4 }; }
       if (ctx.flags.debug && log.length < 20000) log.push({ t: +ctx.time.now.toFixed(2), n, g: o.gain ?? 1, b: o.bus || 'fx' });
       const [f, s, d, lo] = idx[n]; if (!ready || !bufs[f]) return dummy(); if (o.pos && o.ref === undefined) { const q = REF[n.replace(/\d+$/, '')]; if (q) o = { ...o, ref: q }; } const vary = o.rate ?? (/^(step|climb|drip|hit|splash|knock_door|cloth|creak)/.test(n) ? .94 + rnd() * .12 : 1); return spawn(bufs[f], s, d, o.loop ?? !!lo, { ...o, rate: vary });
     },
@@ -93,6 +93,7 @@ export default function create(ctx) {
   function loopAt(k, name, pos, gain, rate, ref) { let h = loops[k]; gain *= .03 + .97 * H.hum; if (!h || h.dead) { if (gain <= 0) return; h = loops[k] = api.play(name, { pos, gain: 0, loop: true, ref, rate }); if (h.dead) return; } if (Math.abs(h.gain - gain) > .005) h.gain = gain; if (Math.abs((h._r || 0) - rate) > .004) { h.rate = rate; h._r = rate; } }
   // ---- things that always make the same sound
   bus.on('step', (d) => { const s = d.surface, k = d.wet > .6 && s === 'sand' ? 'wetsand' : ({ sand: 'sand', shell: 'shell', rock: 'rock', grass: 'grass', wood: 'wood', metal: 'metal', grating: 'metal', stone: 'stone', water: 'water', floor: 'stone', stair: 'stone', dirt: 'grass' }[s] || 'rock'); api.play('step_' + k, { pos: d.pos, gain: d.run ? .75 : .45, ref: 1.6 }); });
+  bus.on('run:new', () => { for (const k in heard) delete heard[k]; });   // dying goes back to a save that may not know about them, so they are remembered here too
   bus.on('bell', (d) => api.play('bell_beach', { pos: tmp.set(M.PLACES.bell[0], 3.4, M.PLACES.bell[1]), gain: 1, ref: 9 }));
   bus.on('thunder', (d) => { const n = (d?.dist ?? 2000) < 900; api.play(n ? 'thunder_near' : 'thunder_far', { gain: n ? .9 : Math.min(.8, 2500 / (d?.dist ?? 2500) * .6), bus: 'fx' }); });
   bus.on('lamp:on', () => api.play('lamp_on', { pos: lampPos, ref: 5 })); bus.on('lamp:off', () => api.play('lamp_off', { pos: lampPos, ref: 5 })); bus.on('bulb:out', () => api.play('bulb_break', { pos: lampPos, ref: 4 }));

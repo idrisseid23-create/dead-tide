@@ -81,7 +81,7 @@ export function makeThin(ctx) {
     },
     // after the scene is drawn: did it fit? The four full-screen passes still come
     fit(calls, tris) {
-      const q = ctx.quality, over = calls + 4 > q.calls * .97, heavy = tris > q.tris * .95; eye.setFromMatrixPosition(ctx.camera.matrixWorld); ctx.camera.getWorldDirection(dir); const moved = was.distanceToSquared(eye) > .04 || dir.dot(dir0) < .999; if (moved) { was.copy(eye); dir0.copy(dir); }
+      const q = ctx.quality, over = calls + 4 > q.calls * .97, heavy = tris > q.tris * .9; eye.setFromMatrixPosition(ctx.camera.matrixWorld); ctx.camera.getWorldDirection(dir); const moved = was.distanceToSquared(eye) > .04 || dir.dot(dir0) < .999; if (moved) { was.copy(eye); dir0.copy(dir); }
       if (over) api.squeeze = Math.min(9, api.squeeze * (1 + Math.min(.5, (calls + 4) / q.calls - .9))); else if (moved && api.squeeze > 1 && calls < q.calls * .86) api.squeeze = Math.max(1, api.squeeze * .985);
       if (heavy) api.coarse = Math.min(4, api.coarse * 1.15); else if (moved && api.coarse > 1 && tris < q.tris * .8) api.coarse = Math.max(1, api.coarse * .985);
     },

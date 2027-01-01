@@ -1,0 +1,103 @@
+import {
+  BREATH,
+  LAMP_Y,
+  LOW_TIDE
+} from "../core/part-QM752ERP.js";
+import "../core/part-M3WFDSJA.js";
+
+// js/game/stir.js
+var STIR = { n3: 0.7, n5: 1.5, dark: 1.6, deadLow: 0.35, aboard: 0.25, beam: 10 };
+function create(ctx) {
+  const S = ctx.state, lens = new ctx.THREE.Vector3(0, LAMP_Y, 0);
+  let high = false, done = false, hum = null, off = 0, wait = 0;
+  const throb = () => S.lamp.level > 0.01 && S.mode === "night" ? Math.min(1, Math.max(0, (S.stir - 15) / 70)) : 0;
+  function rate() {
+    const n = S.run.night, dark = S.lamp.level <= 5e-4, w = LOW_TIDE[n];
+    let r = n === 3 ? STIR.n3 : n === 5 ? STIR.n5 : 0;
+    if (dark) r = n === 4 && !S.lamp.on && w && S.clock.h >= w[0] && S.clock.h < w[1] + 0.75 ? S.player.room === "wreck" ? STIR.aboard : STIR.deadLow : STIR.dark;
+    return r - STIR.beam * (ctx.sys.lamp?.beamOnDeep?.() ?? 0);
+  }
+  return {
+    reset() {
+      S.stir = 0;
+      high = false;
+      done = false;
+      hum?.stop?.(0.5);
+      hum = null;
+    },
+    add(n) {
+      S.stir = Math.min(100, Math.max(0, S.stir + n));
+    },
+    throb,
+    get beat() {
+      return off;
+    },
+    // beat: how far off the second hum is, as a part of the first (tests)
+    update(dt) {
+      const k = throb(), lv = S.lamp.level, A = ctx.sys.audio;
+      if (k <= 0) {
+        if (hum) {
+          hum.stop?.(1);
+          hum = null;
+        }
+        off = 0;
+        return;
+      }
+      off = 0.012 + 0.05 * k;
+      const rate2 = (0.62 + 0.38 * lv) * (1 + off), gain = k * (0.16 + 0.5 * lv) * (A?.beds?.hum ?? 1);
+      if (!hum || hum.dead) {
+        if ((wait -= dt) > 0) return;
+        wait = 1;
+        hum = A?.play?.("lamp_hum", { pos: lens, gain: 0, loop: true, ref: 2.6, rate: rate2 });
+        if (!hum) return;
+      }
+      if (Math.abs((hum.gain ?? 0) - gain) > 5e-3) hum.gain = gain;
+      if (Math.abs((hum._r || 0) - rate2) > 2e-3) {
+        hum.rate = rate2;
+        hum._r = rate2;
+      }
+    },
+    rate,
+    left() {
+      const r = rate();
+      return r > 0 ? (100 - S.stir) / r : Infinity;
+    },
+    breath() {
+      const b = BREATH[S.run.night] || 11;
+      if (S.stir >= 85) return 0;
+      return b + (Math.min(b, 4) - b) * Math.min(1, S.stir / 80);
+    },
+    fixed(dt) {
+      if (!S.clock.running || done) return;
+      S.stir = Math.min(100, Math.max(0, S.stir + rate() * dt));
+      if (!high && S.stir > 75) {
+        high = true;
+        ctx.bus.emit("stir:high", { on: true });
+      } else if (high && S.stir < 60) {
+        high = false;
+        ctx.bus.emit("stir:high", { on: false });
+      }
+      if (S.stir < 100) return;
+      if (S.lamp.level > 0) {
+        S.stir = 50;
+        ctx.sys.lamp?.breakBulb?.();
+        ctx.sys.player?.shake?.(1);
+        ctx.sys.audio?.play?.("tower_groan");
+        ctx.bus.emit("stir:lurch");
+      } else {
+        done = true;
+        ctx.sys.audio?.play?.("deep_breath");
+        ctx.bus.emit("stir:wake", { night: S.run.night, ending: S.run.night === 5 ? 3 : null });
+      }
+    },
+    snapshot: () => S.stir,
+    restore(v) {
+      S.stir = v || 0;
+      done = false;
+    }
+  };
+}
+export {
+  STIR,
+  create as default
+};

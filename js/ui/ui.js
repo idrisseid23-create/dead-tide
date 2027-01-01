@@ -41,7 +41,7 @@ export default function create(ctx) {
     open(name, data = {}) {
       if (off) return Promise.resolve(ctx.bot?.screen?.(name, data)); if (screen) finish(undefined);
       return new Promise(res => {
-        resolver = res; screenName = state.menu = name; lockOff(); screen = el('div', 'screen'); screen.dataset.name = name; screen.setAttribute('role', 'dialog'); screen.setAttribute('aria-modal', 'true'); screen.setAttribute('aria-label', name); root.append(screen); root.classList.add('menu'); root.classList.toggle('over', STAY.includes(name));
+        resolver = res; screenName = state.menu = name; lockOff(); if (name === 'dead' || name === 'ending') toasts = toasts.filter(q => q.t || !q.e.classList.contains('saved')); screen = el('div', 'screen'); screen.dataset.name = name; screen.setAttribute('role', 'dialog'); screen.setAttribute('aria-modal', 'true'); screen.setAttribute('aria-label', name); root.append(screen); root.classList.add('menu'); root.classList.toggle('over', STAY.includes(name));
         screens[name](screen, data); (screen.querySelector('.main:not([disabled])') || screen.querySelector('.list button:not([disabled]),[role=tab][aria-selected=true]') || focusables()[0])?.focus({ preventScroll: true }); if (STILL.includes(name) && playing()) setPause(true);
       });
     },

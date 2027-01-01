@@ -1,0 +1,47 @@
+// js/game/ships-data.js
+var R = (id, name, captain, model, len) => Object.freeze({ id, name, captain, model, len });
+var REAL = Object.freeze([
+  R("provider", "Provider", "a", "trawler", 26),
+  R("ardent", "Ardent Star", "b", "coaster", 58),
+  R("kittiwake", "Kittiwake", "c", "trawler", 22),
+  R("margaret", "Margaret Ross", "a", "coaster", 64),
+  R("solan", "Solan", "b", "trawler", 27),
+  R("corran", "Corran", "c", "coaster", 50),
+  R("dunlin", "Dunlin", "a", "coaster", 54),
+  R("hester", "Hester Grey", "b", "coaster", 70),
+  R("venture", "Northern Venture", "a", "coaster", 60),
+  R("sula", "Sula Bay", "c", "trawler", 30),
+  R("jeannie", "Jeannie Muir", "b", "trawler", 24),
+  R("wilhelmina", "Wilhelmina", "a", "coaster", 66)
+]);
+var FAKE = Object.freeze([R("isobel", "Fair Isobel", null, "ghost", 52), R("dunlin", "Dunlin", null, "ghost", 54), R("return", "Good Return", null, "ghost", 48), R("marygold", "Mary Gold", null, "ghost", 60)]);
+var ON_LIST = { 0: ["provider"], 1: ["ardent", "kittiwake"], 2: ["margaret", "solan"], 3: ["corran", "dunlin"], 4: ["hester"], 5: [] };
+var SHIP_PLAN = Object.freeze({
+  1: [{ h: 1, id: "ardent" }, { h: 6.25, id: "kittiwake" }],
+  2: [{ h: 1, id: "margaret" }, { h: 2.5, id: "isobel", fake: true }, { h: 7, id: "solan" }],
+  3: [{ h: 1.25, id: "corran" }, { h: 8, id: "dunlin", fake: true }],
+  4: [{ h: 7.75, id: "hester" }],
+  5: []
+});
+function tellsFor(night, id, rng) {
+  const listed = (ON_LIST[night] || []).includes(id);
+  if (night <= 2) {
+    const t = ["echo", "talk"];
+    if (!listed) t.push("name");
+    if (rng.chance(0.5)) t.push("lights");
+    return t;
+  }
+  return [rng.pick(listed || rng.chance(0.5) ? ["lights", "echo"] : ["name"])];
+}
+var ROAD = { from: [440, -70], marks: [[186, 42], [172, 124], [104, 182]], out: [-150, 420], teeth: [99, 99] };
+var RULES = { mark: 10, refuse: 20, near: 185, speed: 7.5, slow: 0.7, lost: 40, drift: 4.5, markR: 11, shipR: 12, pump: 5, sound: 343 };
+
+export {
+  REAL,
+  FAKE,
+  ON_LIST,
+  SHIP_PLAN,
+  tellsFor,
+  ROAD,
+  RULES
+};

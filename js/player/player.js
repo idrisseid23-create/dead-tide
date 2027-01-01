@@ -38,8 +38,8 @@ export default function create(ctx) {
      
       prev.copy(pos); tick++; if (invuln > 0) invuln -= dt; look(); battery(dt);
       if (S.mode === 'title' || S.mode === 'boot' || S.mode === 'dead') { write(); return; }
-      if (S.mode === 'ending' && ctx.camHold) { // the endings are seen through his eyes too: he stands where the view is
-        const h = ctx.camHold, dx = h.look.x - h.pos.x, dy = h.look.y - h.pos.y, dz = h.look.z - h.pos.z; pos.set(h.pos.x, h.pos.y - 1.62, h.pos.z); prev.copy(pos); vel.set(0, 0, 0); P.caught = 0; P.boat = false; P.moving = 0; gait.speed = 0; P.yaw = Math.atan2(dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); view.cut(); room(); write(); return;
+      const h = ctx.camHold, end = S.mode === 'ending'; if (h && (end || P.frozen && Math.hypot(h.pos.x - pos.x, h.pos.z - pos.z) > 1.6)) { // the endings and the roll call are seen through his eyes too: he stands where the view is
+        const dx = h.look.x - h.pos.x, dy = h.look.y - h.pos.y, dz = h.look.z - h.pos.z; pos.set(h.pos.x, h.pos.y - 1.62, h.pos.z); prev.copy(pos); vel.set(0, 0, 0); P.caught = 0; P.boat = false; P.moving = 0; gait.speed = 0; P.yaw = Math.atan2(dx, -dz); P.pitch = Math.atan2(dy, Math.hypot(dx, dz)); view.cut(); if (end) room(); write(); return;
       }
       if (P.caught > 0) { caught.fixed(dt); senses(dt); write(); return; } if (P.boat) { if (swim) { swim = P.swim = false; bus.emit('player:swim', { on: false }); } /* climbed in out of the water */ boat.fixed(dt); pos.set(boat.B.sx, boat.B.sy, boat.B.sz); gait.speed = 0; senses(dt); write(); return; }
       if (P.frozen) { vel.set(0, 0, 0); gait.speed = 0; P.moving = 0; if (!ctx.camHold && !ctx.sys.physics) write(); senses(dt); write(); return; }

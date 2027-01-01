@@ -2,6 +2,7 @@
 // a sound goes away, the cat looks up, the lamp dips. A quarter of the time the lead-up is all there is. It likes the place he has just stopped looking at.
 // API: heads {show(opts), hide()}   force(n) plays event n now (false: nothing to play it on)   tonight [n]   block(seconds)   sweep() puts everything back
 //   seen(pos, r) is it in front of his eyes now   cool(pos) 0..1: 0 in view or not looked at lately, 1 he looked away this moment   events: [{n, from, chance, once, big}]
+//   why: what keeps it waiting now ('' = nothing)
 //   log [{t hour, s seconds, n, pos, cool, face, k}]   n: 1..36, 0 = only the lead-up (k why), -1 = a touch: something small and unnumbered (k which)
 // Saved: run.scares (this run), perm.scareRuns [{id, list}] (this run and the three before it: what was in those comes half as often).
 import { createRunner } from '../story/script.js'; import { makeEvents } from './events.js'; import { makeHeads } from './heads.js'; import { makeDread } from './dread.js';
@@ -12,7 +13,7 @@ export default function create(ctx) {
   let next = 60, blocked = 0, played = new Set(), bigDone = false, tick = 0, li = 0, clock = 0, busy = 0, busyT = 0, pending = null, mode = '';
   const api = {
     heads, tonight: [], log: [], events: [], runner: R, get played() { return played; }, get next() { return next; }, get bigDone() { return bigDone; }, block(s) { blocked = Math.max(blocked, s); },
-    say(text) { bus.emit('sound:key', { text }); }, noticed: null, get clock() { return clock; }, get quiet() { return quiet(); }, get calm() { return calm(); },
+    say(text) { bus.emit('sound:key', { text }); }, noticed: null, get clock() { return clock; }, get quiet() { return quiet(); }, get calm() { return calm(); }, get why() { return why() || (busy ? 'busy ' + busy : ctx.sys.voice?.busy ? 'voice' : ''); },
     seen(p, r = 40) { const y = P.y + (P.eye || 1.62), c = Math.cos(P.pitch); return sees(P.x, y, P.z, Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c, p, r); },
     cool(p) { if (api.seen(p, 40)) return 0; let k = 0; for (const q of look) { const a = clock - q.t; if (a > 12 || !sees(q.x, q.y, q.z, q.dx, q.dy, q.dz, p, 40)) continue; k = Math.max(k, 1 - a / 12); } return k; },
     event: (n) => api.events.find(x => x.n === n), force(n) { const e = api.event(n); return e ? play(e, true) : false; },
@@ -39,7 +40,8 @@ export default function create(ctx) {
   // Could he have seen p from there? Floors stop the eye: inside, only the same room counts.
   function sees(x, y, z, dx, dy, dz, p, r) { const a = p.x - x, b = p.y - y, c = p.z - z, l = Math.hypot(a, b, c) || 1; if (l > r || (a * dx + b * dy + c * dz) / l < .7) return false; const inT = x * x + z * z < 15 && y > 2, pT = p.x * p.x + p.z * p.z < 14 && p.y > 2; return inT && pT ? Math.abs(b) < 2.9 && Math.floor((p.y - 7.15) / 3.6) === Math.floor((y - 7.2) / 3.6) : inT && !pT ? l > 2.4 || y > 28 : true; }
   // no one is in a hurry: nothing climbs, nothing holds him, no water in the house, nobody drowning on the rocks
-  const calm = () => blocked <= 0 && S.clock.running && !S.flood?.on && P.caught <= 0 && !P.dragged && P.hp > 0 && (ctx.sys.enemies?.quietFor ?? 99) > 15 && !S.ships.some(s => !s.gone && s.phase === 'lost'), quiet = () => calm() && !busy && !ctx.sys.voice?.busy;
+  const why = () => blocked > 0 ? 'blocked' : !S.clock.running ? 'clock' : S.flood?.on ? 'flood' : P.caught > 0 || P.dragged ? 'held' : P.hp <= 0 ? 'down' : (ctx.sys.enemies?.quietFor ?? 99) <= 15 ? 'rush' : S.ships.some(s => !s.gone && s.phase === 'lost') ? 'wreck' : '';
+  const calm = () => !why(), quiet = () => calm() && !busy && !ctx.sys.voice?.busy;
   const before = () => { const s = new Set(); for (const r of S.perm.scareRuns || []) if (Array.isArray(r)) r.forEach(n => s.add(n)); else if (r.id !== S.run.scareId) r.list.forEach(n => s.add(n)); return s; };
   function remember(n) { if (!S.run.scares.includes(n)) S.run.scares.push(n); S.run.scareId ||= S.perm.scareN = (S.perm.scareN || 0) + 1; const a = S.perm.scareRuns = (S.perm.scareRuns || []).filter(r => r && !Array.isArray(r)); let r = a.find(x => x.id === S.run.scareId); if (!r) { a.push(r = { id: S.run.scareId, list: [] }); while (a.length > 4) a.shift(); } if (!r.list.includes(n)) r.list.push(n); ctx.save?.savePerm?.(); }
   function note(n, pos, k) { const o = { t: +S.clock.h.toFixed(3), s: +clock.toFixed(2), night: S.run.night, n, face: +P.yaw.toFixed(2), room: P.room }; if (k) o.k = k; if (pos) { o.pos = [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)]; o.cool = +api.cool(pos).toFixed(2); } api.log.push(o); if (api.log.length > 400) api.log.shift(); return o; }
