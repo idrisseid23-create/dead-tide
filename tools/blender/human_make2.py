@@ -8,7 +8,7 @@ BRASS = (.052, .062, .050)                                       # old buttons g
 
 def annie():
     """8 years old. Her father's small yellow coat, hood up, bare feet. Never hurt: clean skin, only pale and wet."""
-    P = Person('annie', 8, 0, -.2, -.15, .0, [('head/head-round', .25), ('lr:eyes/eye-scale-incr', .15)], seed=51)
+    P = Person('annie', 9, 0, -.2, -.15, .43, [('head/head-round', .25), ('lr:eyes/eye-scale-incr', .15)], seed=51)
     h = P.rig.q; lg = trousers(P, (.030, .032, .038), legs=1.10, slack=.06, offset=.004, flare=.0, budget=1500, name='leggings', wet=.2); ct = top(P, YELLOW, over=(lg,), sleeve=1.97, neck=.5, collar=.02, offset=.017 * P.scale, slack=.16, gap=.007, thick=.004, bend=3., budget=6400, name='coat', mat='oilskin', wet=.06, hem=h['hips'][1] - .015, skirt=h['shinL'][1] - .02, flare=.24, rings=9, frames=26, depth=.02)
     placket(P, .008, -.34, .13, np.array(YELLOW) * .92, width=.036); buttons(P, .008, [h['chest'][1] + y * .68 for y in (-.44, -.26, -.10, .06)], .0095, np.array(YELLOW) * .5)
     hair(P, (.045, .030, .018), (.05, .11), 120, fringe=1.2, width=(.002, .005)); hood_up(P, np.array(YELLOW) * .97); brows(P, (.045, .032, .022), 50, .6, morph=True); body(P, 5, morph=True, head_budget=6800, budget=4600); finish(P, 'pale')
