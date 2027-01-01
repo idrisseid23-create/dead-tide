@@ -4,7 +4,7 @@ import { makeSpots, anchorPos, setCarry, note } from './lamp-spots.js';
 import { LAMP } from './lamp-rules.js';
 import { PLACES, TOP, LOW_TIDE } from '../core/map.js';
 const ROOM = { kitchen: TOP, workshop: TOP + 3.6, service: TOP + 18, lamp: TOP + 21.6 }, SHED = PLACES.shed;
-export const MAX_LOOSE = 6;
+export const MAX_LOOSE = 6, ROPE = [-.98, TOP + 21.72, 1.02];      // the bought rope: a coil by the shaft in the lamp room
 
 export function makeJobs(ctx, beam, api) {
   const S = ctx.state, L = S.lamp, P = S.player, add = makeSpots(ctx).add, bus = ctx.bus;
@@ -45,8 +45,8 @@ export function makeJobs(ctx, beam, api) {
   add({ id: 'winch.hook', pos: hook, label: 'Hook the can on the winch', hold: 1, when: () => P.carry === 'can' && L.winch.at === 'none', use: () => { L.winch.at = 'kitchen'; L.winch.L = L.canL; L.canL = 0; setCarry(ctx, null); snd('chain', hook(at)); } });
   add({ id: 'winch.up', pos: crank, label: 'Wind the winch', hold: 6, when: () => L.winch.at === 'kitchen', use: () => { L.winch.at = 'service'; snd('winch', crank(at)); } });
   add({ id: 'winch.unhook', pos: hook, label: 'Take the can back', when: () => free() && L.winch.at === 'kitchen', use: () => { L.canL = L.winch.L; L.winch.L = 0; L.winch.at = 'none'; setCarry(ctx, 'can'); } });
-  // fast rope, if bought: lamp room to kitchen in 6 s, down only
-  add({ id: 'rope.down', pos: tower(['lamp.rope', 'rope'], .9, ROOM.lamp + 1, -.9), label: 'Go down the rope', hold: .4, when: () => !!S.run.upgrades.rope && !P.carry && !L.beam.held && !L.beam.shaft, use: () => {
+  // fast rope, if bought: lamp room to kitchen in 6 s, down only. The coil on the floor beside the shaft is drawn by lamp-props.js
+  add({ id: 'rope.down', pos: (o) => o.set(...ROPE), radius: 1.9, label: 'Go down the rope', hold: .4, when: () => !!S.run.upgrades.rope && !P.carry && !L.beam.held && !L.beam.shaft, use: () => {
     ctx.sys.player?.freeze?.(true); ctx.sys.render?.fade?.(1, .5); snd('rope', hook(at)); L.roping = true;
     ctx.after(6, () => { L.roping = false; if (ctx.sys.player?.teleport) ctx.sys.player.teleport(.9, ROOM.kitchen, .9, Math.PI); else { P.x = .9; P.y = ROOM.kitchen; P.z = .9; P.room = 'kitchen'; } ctx.sys.player?.freeze?.(false); ctx.sys.render?.fade?.(0, .4); }); } });
 

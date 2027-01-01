@@ -24,6 +24,7 @@ export default function create(ctx) {
   bus.on('sound:key', (d) => show(`<em>${esc(d.text)}</em>`, 2.6));
   // ---- a line at the edge of the screen, in real seconds: an achievement, or that the night was saved
   function toast(html, cls, s = 6) { if (off) return; const e = el('div', 'slipin ' + cls, html); toasts.push({ e, s, t: 0 }); }
+  bus.on('run:new', () => { savedAt = ''; });      // a new game says again what becomes of it
   save.onSaved = (at, kept) => { const k = [at?.night, at?.h, state.run.endless?.n].join(); if (off || k === savedAt) return; savedAt = k; /* dying writes the same save again */ if (!kept) toast('This browser will not keep a save. Close the page and the night is gone.', 'warn', 9); else toast(savedOnce ? 'Saved.' : 'Saved. It stays on this device, in this browser.', 'saved', savedOnce ? 3 : 7); savedOnce = true; };
   const api = {
     root, get el() { return screen; }, get choosing() { return !!chooser; }, get openName() { return screenName; }, lastWatch: null, lastTab: null, stopBench: null,
