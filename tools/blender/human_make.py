@@ -113,7 +113,7 @@ def sailor2():
 def sailor3():
     """50, narrow, neat. White shirt gone grey, waistcoat, dark trousers."""
     P = Person('sailor3', 52, 1, -.3, -.5, .35, [('head/head-oval', .6), ('head/head-scale-vert-incr', .3), ('nose/nose-scale-vert-incr', .5), ('nose/nose-width2-decr', .5), ('mouth/mouth-upperlip-volume-decr', .5), ('mouth/mouth-angles-down', .5), ('chin/chin-height-incr', .4), ('neck/neck-scale-vert-incr', .4), ('asym/asym-eye-5-r', .4)] + GAUNT, seed=23)
-    tr = trousers(P, SOOT, budget=2400); sh = top(P, LINEN, over=(tr,), sleeve=1.95, collar=.03, slack=.13, budget=4000, name='shirt', wet=.3); wc = top(P, (.048, .050, .056), over=(tr, sh), sleeve=None, neck=.06, offset=.019, slack=.05, gap=.005, budget=2400, name='waistcoat', hem=P.rig.q['hips'][1] - .01); buttons(P, 0., [P.rig.q['chest'][1] + y for y in (-.16, -.09, -.02, .05, .12)], .0075, (.03, .03, .03))
+    tr = trousers(P, SOOT, budget=2400); sh = top(P, LINEN, over=(tr,), sleeve=1.95, collar=.03, slack=.13, budget=4000, name='shirt', wet=.3); wc = top(P, (.048, .050, .056), over=(tr, sh), sleeve=None, neck=.30, collar=.010, offset=.019, slack=.03, frames=12, gap=.005, budget=2600, name='waistcoat', hem=P.rig.q['hips'][1] - .01); buttons(P, 0., [P.rig.q['chest'][1] + y for y in (-.16, -.09, -.02, .05, .12)], .0075, (.03, .03, .03))
     hair(P, (.030, .028, .027), (.05, .08), 130, front=.078, fringe=.3, grey=.25, part_side=.5, bald=.0); brows(P, (.03, .028, .026), 70); body(P, 1); finish(P)
 
 

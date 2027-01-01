@@ -60,6 +60,7 @@ export default function create(ctx) {
   function count(type) { let n = 0; for (const e of S.enemies) if (e.type === type && !e.gone && e.state !== 'down') n++; return n; }
   // Three holding you, or no health left, and they take you down to the water
   bus.on('horn', () => api.distract(ctx.map.PLACES.horn[0], ctx.map.PLACES.horn[1], 15));
+  bus.on('player:free', () => { for (const e of S.enemies) if (e.type === 'climber' && !e.gone && ['hold', 'chase', 'inside', 'stove', 'walk', 'up', 'door'].includes(e.state) && Math.hypot(e.x - P.x, e.z - P.z) < 16) api.go(e, 'leave'); });   // you got away: the ones who had you let it be
   bus.on('player:caught', () => { for (const e of S.enemies) if (e.type === 'climber' && e.state === 'hold') api.go(e, 'leave'); });
   return api;
 }

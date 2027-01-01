@@ -151,7 +151,7 @@ export function makeMats(ctx) {
     const c = { vertexColors: vc };
     if (name.startsWith('paint_')) return patch(std({ ...c, ...set('paint', name), normalScale: new THREE.Vector2(.9, .9) }), kind);
     if (name === 'towerwall' && kind === 'macro') return patch(std({ ...c, ...set('towerwall') }), 'out', { macro: true, key: 'macro', surface: 'vec4 mac = texture2D(tMacro, vLm); vec3 under = texture2D(tUnder, vMapUv * 2.3).rgb; diffuseColor.rgb = mix(diffuseColor.rgb * mac.rgb * 1.12, under * (.45 + .5 * mac.rgb), smoothstep(.35, .75, mac.a) * .85); roughnessFactor *= mix(1., .9, mac.a);' });
-    if (plain.has(name)) { const m = patch(std({ ...c, ...set(name) }), kind); if (name === 'brass') m.roughness = .85; if (name === 'oilskin') { m.metalness = 0; m.side = THREE.DoubleSide; } if (name === 'fabric') { m.metalness = 0; } return m; }
+    if (plain.has(name)) { const m = patch(std({ ...c, ...set(name) }), kind); if (name === 'brass') { m.roughness = .85; m.color.set(0xc9b6bb); } /* old bronze, never yellow */ if (name === 'oilskin') { m.metalness = 0; m.side = THREE.DoubleSide; } if (name === 'fabric') { m.metalness = 0; } return m; }
     if (name === 'atlas') return patch(std({ ...c, map: atlas, roughness: .72, metalness: 0 }), kind);
     if (name === 'atlas_decal') { const m = patch(std({ ...c, map: atlas, roughness: .85, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), kind); return m; }
     if (name === 'glasswet') return patch(std({ ...c, color: 0xffffff, roughness: .04, metalness: 0 }), kind);

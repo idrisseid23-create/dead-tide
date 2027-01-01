@@ -13,3 +13,9 @@
 - A broken front door hangs open and can be nailed back up (7 s, 40% strength).
 - Nobody can die in the opening or after 8 am: you wake at the kitchen door instead.
 - Going back to a save never leaves you with less than 70 health.
+- Health comes back slowly (0.8 a second, up to 60) when you are indoors and nobody has touched you for 8 seconds. The plan had soup and the first aid tin only, and the test keeper could not recover from one bad minute.
+- Breaking free makes the ones who held you go back to the sea, and leaves you with 40 health.
+- Dead who get in through the lamp room break a bulb less than half the time; most only want the stove. They leave by the front door, walking.
+- The dead round the stove ignore you unless you come within 2.3 m. Keep to the wall.
+- A save never leaves you with fewer than two spare bulbs, two working bulbs, 20 litres (not on Night 4) and half a door.
+- Engine faults are timed between the pushes, and on Night 4 only before low water.

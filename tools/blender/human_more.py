@@ -40,10 +40,10 @@ def chain_arm(P, turns=6.5, tail=.80, color=(.060, .040, .028), link=.050):
     from mathutils.kdtree import KDTree
     kd = KDTree(len(path)); [kd.insert(q, i) for i, q in enumerate(path)]; kd.balance(); arm = np.nonzero(P.BW[:, [IDX['armR'], IDX['foreR'], IDX['twistR']]].sum(1) > .4)[0]; ds = np.array([kd.find(q)[2] for q in P.B[arm]]) / k; swell = np.exp(-((ds - .030) / .012) ** 2); P.B[arm] += P.N[arm] * (swell * .011 * k)[:, None]; near = np.exp(-(ds / .026) ** 2)[:, None] # the flesh has closed over the chain: a ridge on both sides, rust and bruise between
     P.refresh(); P.tint[arm] = P.tint[arm] * (1 - near * .62) + near * .62 * np.array([.62, .44, .40])
-    v, t, uv = chain(path, lk, lk * .165, 10, 6, radial=rad); nl = len(v) // (11 * 7); cen = v.reshape(nl, -1, 3).mean(1); W, _ = P.nearest(cen); W = np.repeat(W, 11 * 7, 0); n = fbm3(v, 30, 3, 7)[:, None]; pt = part(P, 'chain', 'metal', v, t, uv, (1, 1, 1), W=W); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
+    v, t, uv = chain(path, lk, lk * .165, 10, 6, radial=rad); nl = len(v) // (11 * 7); cen = v.reshape(nl, -1, 3).mean(1); W, _ = P.nearest(cen); W = np.repeat(W, 11 * 7, 0); n = fbm3(v, 30, 3, 7)[:, None]; pt = part(P, 'chain', 'metal', v, t, uv, (1, 1, 1), W=W, budget=3000); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
     d = norm(r.p['f3R_1'] - h); p0 = h + d * .05 * k; n2 = 14; pts = np.array([p0 + d * tail * k * i / (n2 - 1) for i in range(n2)]); v, t, uv = chain(pts, lk, lk * .165, 10, 6); nl = len(v) // (11 * 7); cols = [P.bone(f'ch_{i + 1}', 'handR' if i == 0 else f'ch_{i}', p0 + d * tail * k * i / 5) for i in range(5)]; W = np.zeros((len(v), len(BONES) + len(P.extra)))
     for i in range(nl): s = (i + .5) / nl * 5; j = min(4, int(s)); W[i * 77:(i + 1) * 77, cols[j]] = 1
-    n = fbm3(v, 30, 3, 8)[:, None]; pt = part(P, 'chaintail', 'metal', v, t, uv, (1, 1, 1), W=W); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
+    n = fbm3(v, 30, 3, 8)[:, None]; pt = part(P, 'chaintail', 'metal', v, t, uv, (1, 1, 1), W=W, budget=1900); pt.col[:, :3] = np.array(color) * (.5 + n * 1.3)
 
 
 def lathe(c, prof, n=28, ax=(1, 1), arc=.5):

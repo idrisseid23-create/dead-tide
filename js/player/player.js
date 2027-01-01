@@ -14,7 +14,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const 
 
 export default function create(ctx) {
   const S = ctx.state, P = S.player, I = S.input, bus = ctx.bus, V3 = THREE.Vector3, pos = new V3(P.x, P.y, P.z), prev = pos.clone(), vel = new V3(), move = new V3(), safe = pos.clone(), wind = new V3(), shove = new V3(), t1 = new V3(), t2 = new V3();
-  const out = { grounded: false, surface: 'rock', normal: new V3(0, 1, 0) }, rayOut = { hit: false, dist: 0 }, gait = { phase: 0, speed: 0, stride: .9, side: 1, n: 0, idle: 0 }, stepMsg = { surface: 'rock', wet: 0, pos: new V3(), run: false, side: 1, heavy: 0 }, landMsg = { v: 0 }, hurtMsg = { n: 0, from: null }, tugMsg = { k: 0 };
+  let rest = 0; const out = { grounded: false, surface: 'rock', normal: new V3(0, 1, 0) }, rayOut = { hit: false, dist: 0 }, gait = { phase: 0, speed: 0, stride: .9, side: 1, n: 0, idle: 0 }, stepMsg = { surface: 'rock', wet: 0, pos: new V3(), run: false, side: 1, heavy: 0 }, landMsg = { v: 0 }, hurtMsg = { n: 0, from: null }, tugMsg = { k: 0 };
   let vy = 0, spent = false, height = TALL, fallV = 0, climb = 0, rise = 0, run = .05, lookFree = true, stillFor = 0, blocked = 0, tick = 0, airborne = 0, invuln = 0, deep = 0, sinkStill = 0, lastRoom = '', noGround = 0, swim = false, settleT = 0;
   P.lee = 0; P.stairs = false; P.swim = false; P.noLight = P.noLight || false;
 
@@ -28,13 +28,14 @@ export default function create(ctx) {
     carry(kind) { P.carry = kind || null; if (kind) P.crouch = false; return P.carry; }, shake(n) { nerves.shake = Math.min(1, nerves.shake + n); }, scare(n) { P.fear = clamp(P.fear + n, 0, 100); }, push(x, z) { shove.x += x; shove.z += z; },
     heal(n) { P.hp = Math.min(100, P.hp + n); return P.hp; }, charge(dt) { P.battery = Math.min(1, P.battery + dt / 20); }, blink: () => view.blink(),
     damage(n, from) {
-      if (P.caught > 0 || P.hp <= 0 || S.mode === 'title' || invuln > 0 && n < 50) return P.hp; P.hp = Math.max(0, P.hp - n); hurtMsg.n = n; hurtMsg.from = from || null; nerves.shake = Math.min(1, nerves.shake + .2 + n * .015); P.fear = clamp(P.fear + n * .7, 0, 100);
+      if (P.caught > 0 || P.hp <= 0 || S.mode === 'title' || invuln > 0 && n < 50) return P.hp; if (n > 1) rest = 0; P.hp = Math.max(0, P.hp - n); hurtMsg.n = n; hurtMsg.from = from || null; nerves.shake = Math.min(1, nerves.shake + .2 + n * .015); P.fear = clamp(P.fear + n * .7, 0, 100);
       if (from && from.x !== undefined) { const dx = pos.x - from.x, dz = pos.z - from.z, d = Math.hypot(dx, dz) || 1, k = Math.min(2.6, .6 + n * .06); shove.x += dx / d * k; shove.z += dz / d * k; view.jolt(dx / d, dz / d, n); } if (P.carry && n >= 15 && P.carry !== 'can') bus.emit('player:fumble', hurtMsg);
       bus.emit('player:hurt', hurtMsg); if (P.hp <= 0) caught.start('hurt'); return P.hp;
     },
     caught(why = 'held') { return caught.start(why); }, caughtInfo: null, get rowing() { return boat.B; }, takeBoat: (...a) => boat.take(...a), leaveBoat: (...a) => boat.leave(...a),
     async init() { boat.init(); ctx.sys.physics?.setWalker?.(pos); room(true); },
-    fixed(dt) {
+    fixed(dt) { rest += dt; if (rest > 8 && P.hp > 0 && P.hp < 60 && P.caught <= 0 && P.room !== 'outside' && P.room !== 'wreck' && P.room !== 'balcony') P.hp = Math.min(60, P.hp + .8 * dt);      // out of the wind and left alone, you get some of it back
+     
       prev.copy(pos); tick++; if (invuln > 0) invuln -= dt; look(); battery(dt);
       if (S.mode === 'title' || S.mode === 'boot' || S.mode === 'dead') { write(); return; }
       if (P.caught > 0) { caught.fixed(dt); senses(dt); write(); return; } if (P.boat) { if (swim) { swim = P.swim = false; bus.emit('player:swim', { on: false }); } /* climbed in out of the water */ boat.fixed(dt); pos.set(boat.B.sx, boat.B.sy, boat.B.sz); gait.speed = 0; senses(dt); write(); return; }
