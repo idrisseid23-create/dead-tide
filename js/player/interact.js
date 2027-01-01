@@ -1,5 +1,5 @@
 // Things you can use. add({id, pos, radius, label, hold, when, use, needLook, hand, cone}) -> remove(). See INTERFACES.md.
-//   scene: true (the opening's own things) wins over the everyday thing in the same place.
+//   scene: true (the opening's own things, the tapes) wins over the everyday thing in the same place.
 //   pos: Vector3 or fn(out) -> out. label: text or fn. hold: seconds, or fn. hand: 'L' | 'R' | 'both' | null which hand reaches (default left).
 // near -> the current thing {id, label, hold, progress, pos} or null. progress 0..1. use(id) uses it at once (bots, tests); use(id, {check:false}) ignores when().
 // tryUse(id) is a fair try for bots: it must be in reach, and holding takes its real time. Events: 'interact:start/stop/done'{id}.
@@ -14,7 +14,7 @@ export default function create(ctx) {
   function clear(it) { where(it, v); d.copy(v).sub(eye); const l = d.length(); if (l < .5 || !ctx.sys.physics?.ray) return true; ctx.sys.physics.ray(eye, d, l, rayOut); return !rayOut.hit || rayOut.dist > l - (it.behind ?? .42); }
   const A = {
     list, get near() { return cur ? view : null; }, get progress() { return prog; }, get holding() { return !!held; },
-    add(o) { const old = map.get(o.id); if (old) drop(old); const it = { ...o, off: false, scene: o.scene ?? o.id.startsWith('open.') }; list.push(it); map.set(o.id, it); return () => drop(it); }, has: (id) => map.has(id), can: (id) => { const it = map.get(id); return !!it && ok(it); }, get: (id) => map.get(id),
+    add(o) { const old = map.get(o.id); if (old) drop(old); const it = { ...o, off: false, scene: o.scene ?? /^(open\.|tape\d)/.test(o.id) }; list.push(it); map.set(o.id, it); return () => drop(it); }, has: (id) => map.has(id), can: (id) => { const it = map.get(id); return !!it && ok(it); }, get: (id) => map.get(id),
     use(id, o = {}) { const it = map.get(id); if (!it || o.check !== false && !ok(it)) return false; fire(it); return true; }, tryUse(id) { forced = id; return map.has(id); }, stop() { forced = null; },
     fixed(dt) {
       if (S.mode === 'title' || S.menu || P.caught > 0) { cur = null; prog = 0; held = null; return; } tick++; if (!I.use) { done = false; armed = true; } const tap = ctx.settings.hold === false; eye.set(P.x, P.y + P.eye, P.z); fwd.set(Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch));

@@ -1,11 +1,11 @@
 // Proof of the tower, its rooms, the cat and the lamp. node tools/test/feat-tower.mjs <groups,by,comma>
-//   rules, no drawing (in plain node, no browser slot needed; BROWSER=1 runs them in the page):  lamp climb rooms mirrors wick walk lights size redraws      from the drawn game, through lock.sh:  measure
+//   rules, no drawing (in plain node, no browser slot needed; BROWSER=1 runs them in the page):  lamp climb rooms mirrors wick walk lights size redraws      from the drawn game, through lock.sh:  drawn outer wall knock
 //   pictures are looked at by eye: tools/test/look.mjs. Each group leaves out/feat-tower/<group>.json; "prove" gathers them, with the pictures' verdicts, in out/proof/tower.json
 import fs from 'fs'; import path from 'path';
 const { open, ROOT } = await import(process.env.LIB || './lib.mjs'), here = path.dirname(new URL(import.meta.url).pathname), OUT = path.join(here, '../../out/feat-tower'); fs.mkdirSync(OUT, { recursive: true });
 const want = (process.argv[2] || 'lamp').split(',');
 if (want[0] === 'prove') { const { prove } = await import('./feat-tower-prove.mjs'); prove(OUT); process.exit(0); }
-const drawn = want.includes('measure'), FILES = ['feat-tower-rules.js', 'feat-tower-rooms.js', 'feat-tower-size.js'], inNode = !drawn && !process.env.BROWSER; let g, bad = 0;
+const drawn = want.some(n => ['drawn', 'outer', 'wall', 'knock'].includes(n)), FILES = ['feat-tower-rules.js', 'feat-tower-rooms.js', 'feat-tower-size.js'], inNode = !drawn && !process.env.BROWSER; let g, bad = 0;
 if (inNode) { const { boot } = await import('./looks-node.mjs'), DT = await boot({ seed: 5 }); document.hasFocus = () => true; for (const f of FILES) await import(path.join(here, f)); g = { page: { evaluate: (fn, a) => fn(a) }, errors: async () => DT.errors, log: [], close: async () => {} }; }
 else { g = await open({ query: `debug&manual&seed=5&q=low${drawn ? '' : '&nodraw'}`, width: 480, height: 270, timeout: 240000 }); for (const f of FILES) await g.page.addScriptTag({ content: fs.readFileSync(path.join(here, f), 'utf8') }); }
 for (const n of want) {

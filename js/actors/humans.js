@@ -28,7 +28,8 @@ export default function create(ctx) {
     async load(names) { await Promise.all([].concat(names).flatMap(n => n === 'tangle' ? TANGLE_MEN : n).map(n => { let p = models.get(n); if (!p) { const e = { g: null }; p = e.wait = ctx.assets.model(n).then(g => { e.g = g; }, () => {}); models.set(n, e); } return p.wait || p; })); },
     has: (n) => n === 'tangle' ? TANGLE_MEN.some(m => models.get(m)?.g) : !!models.get(n)?.g,
     spawn(name, { pos, yaw = 0, lod, ...o } = {}) {
-      if (!api.has(name)) return null; const h = name === 'tangle' ? new Tangle({ lod: lod ?? 1, ...o }) : one(name, { ...WHO[name], lod: lod ?? 0, ...o }); h.autoLOD = lod === undefined; h.speaker = o.speaker ?? WHO[name]?.speaker ?? null; h.twitch = o.twitch ?? WHO[name]?.twitch ?? 0; if (pos) h.root.position.copy(pos); h.yaw = yaw; h.root.rotation.y = -yaw; h.was.copy(h.root.position); ctx.scene.add(h.root); if (o.lying) h.pose('drowned'); live.push(h); return h;
+      if (!api.has(name)) return null; const h = name === 'tangle' ? new Tangle({ lod: lod ?? 1, ...o }) : one(name, { ...WHO[name], lod: lod ?? 0, ...o }); h.autoLOD = lod === undefined; h.speaker = o.speaker ?? WHO[name]?.speaker ?? null; h.twitch = o.twitch ?? WHO[name]?.twitch ?? 0; if (name !== 'keeper') for (const m of h.men || [h]) m.limit = o.limit ?? 900;      // the keeper's own hands stay as quick as yours
+      if (pos) h.root.position.copy(pos); h.yaw = yaw; h.root.rotation.y = -yaw; h.was.copy(h.root.position); ctx.scene.add(h.root); if (o.lying) h.pose('drowned'); live.push(h); return h;
     },
     // near people move every frame, those past 12 m at 30 Hz, past 25 m at 15 Hz
     update(dt) {

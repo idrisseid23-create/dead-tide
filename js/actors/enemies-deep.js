@@ -33,7 +33,7 @@ export const crowe = {
       case 'door': case 'guest': break;
       case 'break': if (e.t > 3.2) { const D = S.door; D.hp = 0; D.barred = false; D.want = 1; ctx.sys.tower?.openDoor?.('front', 1); e.inside = true; api.to(e, 1.1, 1.8, 1.7, dt); if (Math.hypot(e.x - 1.1, e.z - 1.8) < .4) { e.at = 0; api.go(e, 'climb'); ctx.bus.emit('crowe:floor', { floor: 0, room: 'kitchen' }); } } else if (e.sound <= 0) { e.sound = 1; api.sound(e, 'door_hit', { gain: 1.3 }); ctx.sys.player?.shake?.(.25); } break;
       case 'climb': { // stop on each floor, then the stairs. 30 seconds in all, 8 more for each mirror
-        if (e.slow > 0) { e.slow -= dt; break; } e.at += dt; const f = e.floor, stop = 12, y0 = TOP + f * FLOOR_H; if (e.at > stop) { bell(); api.stairs(e, y0 + FLOOR_H, FLOOR_H / (CROWE.floor - stop) / .44 * 1.12, dt); } else if (e.at > 2 && e.at < 3 && e.sound <= 0) bell();
+        if (e.slow > 0) { e.slow -= dt; break; } e.at += dt; const f = e.floor, stop = 12, y0 = TOP + f * FLOOR_H; if (e.at > stop) { bell(); api.stairs(e, y0 + FLOOR_H, FLOOR_H / (CROWE.floor - stop) / .44 * 1.32, dt); } else if (e.at > 2 && e.at < 3 && e.sound <= 0) bell();
         if (same && d < CROWE.swing && P.caught <= 0) { api.wind(e); api.go(e, 'wind'); e.back = 'climb'; break; }
         if (e.at >= CROWE.floor) { e.at = 0; e.floor++; e.y = y0 + FLOOR_H; ctx.bus.emit('crowe:floor', { floor: e.floor, room: FLOORS[e.floor] }); if (e.floor >= 6) { ctx.bus.emit('crowe:lamp', { e }); e.lensT = 0; api.go(e, 'lamp'); } } break; }
       case 'lamp': { // the lens, or you if you are in reach. Light from the wheel burns him here

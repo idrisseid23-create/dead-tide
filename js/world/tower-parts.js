@@ -7,7 +7,7 @@ export function makeParts(ctx, obj, anchorV) {
   const rest = new Map(); // first pose of every mover
   const o = (n) => { const x = obj(n); if (x && !rest.has(n)) rest.set(n, { p: x.position.clone(), r: x.rotation.clone() }); return x; };
   const open = { front: 0, trapdoor: 0, balcony: 0, workshop: 1, radio: 1, bunk: 1, watch: 1, service: 1 }, now = { ...open }, blocks = {}, doors = {};
-  let barOn = false, barT = 0, slotOn = false, slotT = 0, handle = 0, sash = 0, sashT = 0, headPhoto = false, hookY = null, drumA = 0, stare = 0, skip = 0, fault = 0, laid = false;
+  let barOn = false, barT = 0, slotOn = false, slotT = 0, handle = 0, sash = 0, sashT = 0, headPhoto = false, hookY = null, drumA = 0, stare = 0, skip = 0, away = 0, fault = 0, laid = false;
   const wins = [], mirrors = [], locks = [], bulbs = [], photos = [], floaters = [], fuses = [], spare = [];
 
   function init() {
@@ -84,7 +84,7 @@ export function makeParts(ctx, obj, anchorV) {
     if (c) { c.visible = (at === 'kitchen' || at === 'service') && (S.lamp.winch.L || 0) > 0; c.position.set(h.position.x, h.position.y - .6, h.position.z); c.rotation.y = h.rotation.y; }
   }
   function clock(dt) { // real night time, 9 pm to 7 am. Stare at it and it slips back a minute; the night does not
-    const m = o('clock_minute'), h = o('clock_hour'); if (!m || !h) return; if (S.player.room === 'watch' && ctx.camera) { m.getWorldPosition(v); v.sub(ctx.camera.position).normalize(); q.copy(ctx.camera.quaternion); const c = ctx.camera.matrixWorld.elements, dot = -(v.x * c[8] + v.y * c[9] + v.z * c[10]); stare = dot > .985 ? stare + dt : 0; if (stare > 5) { stare = 0; skip = Math.min(3, skip + 1); } } else skip = 0;
+    const m = o('clock_minute'), h = o('clock_hour'); if (!m || !h) return; if (S.player.room === 'watch' && ctx.camera) { m.getWorldPosition(v); v.sub(ctx.camera.position).normalize(); q.copy(ctx.camera.quaternion); const c = ctx.camera.matrixWorld.elements, dot = -(v.x * c[8] + v.y * c[9] + v.z * c[10]); stare = dot > .985 ? stare + dt : 0; away = dot > .9 ? 0 : away + dt; if (away > .8) skip = 0; if (stare > 5) { stare = 0; skip = Math.min(3, skip + 1); } } else skip = 0;
     const mins = Math.floor((S.clock.h * 60)) - skip; m.rotation.z = -((mins % 60) / 60) * Math.PI * 2; h.rotation.z = -(((mins / 60 + 21) % 12) / 12) * Math.PI * 2;
   }
   function photosTurn(dt, n) { // one on the first night, one more each night: they look out to sea. On the fifth they look at you. Never the empty frame
