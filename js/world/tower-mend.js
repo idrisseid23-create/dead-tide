@@ -1,5 +1,6 @@
 // Small changes to the tower's baked meshes, made in place: no new draw calls, and the baked light stays where it was.
-//   mendStairs(root)            turns round the side strips of the flights that face the wall. Seen from the room they were holes: a black and white checkerboard.
+//   mendStairs(root)            turns round the side strips of the flights that face the wall (seen from the room they were holes: a black and white checkerboard),
+//                               gives them the baked light of the step ends beside them, and takes both down to the tone of the treads.
 //   makeTools(root, wall) -> { list, set(bySize) }   the hand tools on the workshop board. set(true) hangs them all in one row, longest first.
 //   makeCloth(mesh) -> { shape(fn(p, c)) , back() }  bends a blanket or a pillow: fn moves p (metres, in the mesh's own space) and darkens c (0..1)
 import * as THREE from 'three';
@@ -7,20 +8,24 @@ const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(),
 const touch = (at) => { (at.data ?? at).needsUpdate = true; };
 
 export function mendStairs(root) {
-  let turned = 0; root.updateMatrixWorld(true);
+  const ends = new Map(), strips = []; let turned = 0; root.updateMatrixWorld(true);
   root.traverse((o) => {
-    if (!o.isMesh || !/^static_stair_/.test(o.name) || o.material?.name !== 'plaster') return;
-    const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, I = g.index, M = o.matrixWorld, done = new Set(); let rMax = 0;
+    if (!o.isMesh || !/^static_stair_/.test(o.name)) return; const mat = o.material?.name; if (mat !== 'plaster' && mat !== 'stone') return;
+    const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, L = g.attributes.uv1, I = g.index, M = o.matrixWorld, done = new Set(), flight = /^static_stair_([a-z]+)/.exec(o.name)[1]; let rMax = 0;
     for (let i = 0; i < P.count; i++) { a.fromBufferAttribute(P, i).applyMatrix4(M); rMax = Math.max(rMax, Math.hypot(a.x, a.z)); }
     for (let t = 0; t < I.count; t += 3) {
       const i = I.getX(t), j = I.getX(t + 1), k = I.getX(t + 2); a.fromBufferAttribute(P, i).applyMatrix4(M); b.fromBufferAttribute(P, j).applyMatrix4(M); c.fromBufferAttribute(P, k).applyMatrix4(M);
-      m.copy(a).add(b).add(c).divideScalar(3); const r = Math.hypot(m.x, m.z); if (r > rMax - .75) continue; n.subVectors(b, a).cross(c.sub(a)).normalize(); if (Math.abs(n.y) > .3 || n.x * m.x + n.z * m.z < .5 * r) continue;   // only walls that look outward, well inside the outer wall
-      I.setX(t + 1, k); I.setX(t + 2, j); turned++; for (const q of [i, j, k]) if (!done.has(q)) { done.add(q); N.setXYZ(q, -N.getX(q), -N.getY(q), -N.getZ(q)); }
+      m.copy(a).add(b).add(c).divideScalar(3); const r = Math.hypot(m.x, m.z); if (r > rMax - .75) continue; n.subVectors(b, a).cross(c.sub(a)).normalize(); const out = (n.x * m.x + n.z * m.z) / r; if (Math.abs(n.y) > .3) continue;
+      if (mat === 'stone') { if (out > -.5) continue; for (const q of [i, j, k]) done.add(q); continue; }             // a step end, facing the room
+      if (out > .5) { I.setX(t + 1, k); I.setX(t + 2, j); turned++; for (const q of [i, j, k]) if (!done.has(q)) { done.add(q); N.setXYZ(q, -N.getX(q), -N.getY(q), -N.getZ(q)); } } else if (out < -.5) for (const q of [i, j, k]) done.add(q);      // the strip under them, whichever way it faced
     }
-    if (done.size) { I.needsUpdate = true; touch(N); }
+    if (!done.size) return; if (mat === 'stone') { const E = ends.get(flight) || []; ends.set(flight, E); for (const q of done) { a.fromBufferAttribute(P, q).applyMatrix4(M); E.push({ x: a.x, y: a.y, z: a.z, u: L?.getX(q), v: L?.getY(q) }); if (C) C.setXYZ(q, C.getX(q) * END, C.getY(q) * END, C.getZ(q) * END); } if (C) touch(C); return; }
+    I.needsUpdate = true; touch(N); strips.push({ P, C, L, M, done, flight });
   });
+  for (const s of strips) { const E = ends.get(s.flight); if (!E?.length) continue; for (const q of s.done) { a.fromBufferAttribute(s.P, q).applyMatrix4(s.M); let e = null, bd = 1e9; for (const k of E) { const d = (k.x - a.x) ** 2 + (k.y - a.y) ** 2 * .4 + (k.z - a.z) ** 2; if (d < bd) { bd = d; e = k; } } if (s.L && e.u !== undefined) s.L.setXY(q, e.u, e.v); if (s.C) s.C.setXYZ(q, .5 * END, .5 * END, .5 * END); } if (s.L) touch(s.L); if (s.C) touch(s.C); }
   return turned;
 }
+const END = .72;
 
 // The tools as tower_props2.py hung them: kind, place on the board, half box [x0, x1, y0, y1], length
 const KIT = [['hammer', -.66, .2], ['hammer', -.5, .18], ['saw', -.2, .36], ['saw', -.2, .2], ['spanner', .12, .3, .2], ['spanner', .2, .3, .24], ['spanner', .29, .3, .28], ['spanner', .39, .3, .32], ['driver', -.66, -.16, .2], ['driver', -.58, -.16, .24], ['driver', -.5, -.16, .28], ['pliers', -.36, -.16], ['pliers', -.22, -.16], ['brace', -.02, -.14], ['driver', .14, -.12, .16]];

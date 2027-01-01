@@ -10,7 +10,7 @@ const BUSES = ['fx', 'amb', 'voice', 'scare', 'ui'];
 const ALIAS = { footstep: 'step_rock', door_knock: 'knock_door', knock: 'knock_door', knock_floor: 'knock_cellar', cellar_knock: 'knock_cellar', bell: 'bell_beach', beach_bell: 'bell_beach', splash: 'splash_small', fuel_pour: 'pour', pour_fuel: 'pour', starter: 'starter', starter_pull: 'starter', generator_start: 'gen_start', gen_stop: 'gen_die', generator_die: 'gen_die', foghorn: 'horn_fog', fog_horn: 'horn_fog', ship_horn: 'horn_ship', echo: 'horn_echo', horn_fake: 'horn_wrong', thunder: 'thunder_far', bulb_pop: 'bulb_break', bulb_burst: 'bulb_break', bulb_change: 'bulb_screw', glass_clean: 'wipe', clean_glass: 'wipe', write: 'pen', page: 'page', shop_buy: 'coin', cash: 'coin', money: 'coin', hit: 'hit_wet', body_hit: 'hit_wet', swing: 'swing', gun: 'shotgun', drag: 'drag_sand', body_drag: 'drag_sand', climber_click: 'climb', climb_click: 'climb', climber: 'dead_moan', gull: 'gull', flashlight: 'click', lever: 'switch', lock: 'switch', unlock: 'switch', wheel: 'winch', padlock: 'chain', sheets: 'sheet', eat: 'can', heartbeat: 'heart', whale: 'deep_breath', oars: 'oar', hurt: 'gasp', lamp_switch: 'lamp_on', tide_whistle: 'whistle', water_under: 'bubbles', hit_body: 'body_drop', drag_start: 'cloth', door_front: 'door_open', sheets_up: 'sheet' };
 const REF = { whistle: 14, wave_burst: 12, wave_big: 24, bell_hand: 5, fall_sea: 8, bell_beach: 9, horn_ship: 26, tower_groan: 20, crowd_panic: 5, door_iron: 4, hammer: 3.5, splash_big: 5 }, LOUD = { sting_grab: 1, sting_diver: 1, glass_break: 1 };   // how far off a sound is still near
 export default function create(ctx) {
-  const { state, bus, settings, THREE } = ctx, off = !!ctx.flags.nodraw;
+  const { state, bus, settings, THREE } = ctx, off = !!ctx.flags.nodraw && !ctx.flags.hear;
   let ac = null, master, lim, ambLP, idx = {}, count = {}, bufs = {}, bus_ = {}, irs = {}, curIR = null, hushT = 0, hushAge = 0, hushLen = 0, duckT = 0, ready = false, life = null, music = null; const H = { gull: 1, wind: 1, hum: 1 }, log = [];
   const last = {}, live = [], ambs = new Map(), unknown = new Set(), L = { p: new THREE.Vector3(), f: new THREE.Vector3(), u: new THREE.Vector3() }, tmp = new THREE.Vector3(); // note: the listener is the camera
   const dummy = () => ({ stop() {}, set gain(v) {}, get gain() { return 0; }, set rate(v) {}, set pos(v) {}, dead: true });
@@ -53,7 +53,7 @@ export default function create(ctx) {
     };
   }
   const api = {
-    unknown, beds: H, log, get context() { return ac; }, get buses() { return bus_; }, resolve,
+    unknown, beds: H, log, get layers() { const o = {}; for (const [k, h] of ambs) o[k] = h.gain; for (const k in loops) o[k] = loops[k].gain; return o; }, get context() { return ac; }, get buses() { return bus_; }, resolve,
     async init() {
       idx = (await ctx.assets.json('assets/audio/fx/fx.json')) || {}; const files = new Set();
       for (const k in idx) { files.add(idx[k][0]); const m = k.match(/^(.*?)(\d+)$/); if (m) count[m[1]] = Math.max(count[m[1]] || 0, +m[2]); }

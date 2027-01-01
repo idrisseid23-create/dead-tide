@@ -4,6 +4,8 @@
 //   2. Things smaller than a pixel, and things lost in thick fog, are not drawn.
 //   3. Shadow maps get cheaper versions still, and only what can throw a shadow you would notice: nothing of the tower
 //      into the sea beam (it starts outside the glass), nothing past the flashlight's useful reach.
+//   4. When a view is still over the budget of the level (quality.js: calls, tris), the smallest things in it go first, a
+//      little more each frame until it fits. They come back only while you move, so nothing blinks.
 // It works by answering three.js's own question "is this in view?" for each mesh (Mesh.intersectsFrustum). Geometry is put
 // back after every picture, so nobody else ever sees a cheap version.
 // makeThin(ctx) -> { begin(camera), end(), scan(), wrap(light, kind), idle() -> Promise, stats(), on }
@@ -18,7 +20,7 @@ const OWN = /^(sea|sea_strip|sand|grass|flood|sky|glow|rain|liner)/;
 
 export function makeThin(ctx) {
   const eye = new THREE.Vector3(), sph = new THREE.Sphere(), v = new THREE.Vector3(), used = [], jobs = []; let nUsed = 0, L = LOOK.medium, fogCut = 1e9, worker = null, waiting = new Map(), seq = 0, count = 0, tick = 0, noWorker = false, meshes = 0;
-  const api = { on: true, hidden: 0, cheap: 0 };
+  const api = { on: true, hidden: 0, cheap: 0, squeeze: 1, coarse: 1 }, was = new THREE.Vector3(), dir = new THREE.Vector3(), dir0 = new THREE.Vector3();
 
   // ---- making the cheap versions
   function scaleOf(m) { const e = m.matrixWorld.elements; return Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])); }
@@ -41,7 +43,7 @@ export function makeThin(ctx) {
     if (!m.isMesh || m.isInstancedMesh || m.isBatchedMesh) return; let e = m[E]; const g = m.geometry; if (e) { if (e.g !== g && !e.off) { e.g = g; enlist(m, e); } return; }
     const t = Array.isArray(m.material) ? m.material[0] : m.material; if (!t) return; if (!m.frustumCulled && !m.isSkinnedMesh) return; if (OWN.test(m.name) || m.userData.thin === false || Object.hasOwn(m, 'intersectsFrustum')) { m[E] = { off: true }; return; }
     let top = m; while (top.parent && top.parent !== ctx.scene) top = top.parent; if (top === ctx.camera) { m[E] = { off: true }; return; }
-    e = m[E] = { g, box: new THREE.Box3(), x: NaN, y: 0, z: 0, k: 0, tower: top.name === 'tower', shine: !!t.transparent || t.isShaderMaterial || t.isMeshBasicMaterial || (t.emissive && t.emissiveIntensity > 0 && t.emissive.r + t.emissive.g + t.emissive.b > 0) || /glow/.test(t.name), castOnly: !!m.userData.castThin, fix: !m.frustumCulled }; meshes++;
+    e = m[E] = { g, box: new THREE.Box3(), x: NaN, y: 0, z: 0, k: 0, tower: top.name === 'tower', shine: !!t.transparent || t.isShaderMaterial || t.isMeshBasicMaterial || (t.emissive && t.emissiveIntensity > 0 && t.emissive.r + t.emissive.g + t.emissive.b > 0) || /glow/.test(t.name), castOnly: !!m.userData.castThin, fix: !m.frustumCulled, eye: m.isSkinnedMesh && /eye/.test(t.name) }; meshes++;
     if (e.fix) { m.frustumCulled = true; m.intersectsFrustum = wide; } else m.intersectsFrustum = gate; enlist(m, e);
   }
   function enlist(m, e) { const g = m.geometry; if (!g[G]) { if (wants(m, g)) ask(m, g); else if (!Object.hasOwn(g, G)) g[G] = { g, levels: [], errs: ERR, src: (g.index?.count ?? 0) / 3 }; } e.q = g[G]; e.x = NaN; }
@@ -55,8 +57,8 @@ export function makeThin(ctx) {
   // ---- the picture
   function see(m, f) {
     const e = m[E]; if (m.userData.shadowOnly || ghost(m.material)) return false; if (!api.on) return f.intersectsObject(m); place(m, e); const s = size(m, e); if (!f.intersectsSphere(s)) return false; const box = !m.isSkinnedMesh; if (box && !f.intersectsBox(e.box)) return false;
-    const d = box ? e.box.distanceToPoint(eye) : Math.max(0, s.center.distanceTo(eye) - s.radius); if (!e.shine) { if (s.radius < d * L.tiny) { api.hidden++; return false; } if (d > fogCut && fogBetween(eye.y, s.center.y, d) < .0015) { api.hidden++; return false; } }
-    if (!e.castOnly && e.q.levels?.length) { const g = pick(e.q, m.isSkinnedMesh ? Math.max(L.man, d * L.tol * .55) : d * L.tol); if (g !== e.g) api.cheap++; swap(m, e, g); } return true;
+    const d = box ? e.box.distanceToPoint(eye) : Math.max(0, s.center.distanceTo(eye) - s.radius); if (!e.shine) { if ((e.eye ? .02 : s.radius) < d * L.tiny * api.squeeze) { api.hidden++; return false; } if (d > fogCut && fogBetween(eye.y, s.center.y, d) < .0015) { api.hidden++; return false; } }
+    if (!e.castOnly && e.q.levels?.length) { const g = pick(e.q, (m.isSkinnedMesh ? Math.max(L.man, d * L.tol * .55) : d * L.tol) * api.coarse); if (!g.index.count) { api.hidden++; return false; } /* nothing of it is left at this distance: not even a call */ if (g !== e.g) api.cheap++; swap(m, e, g); } return true;
   }
   // ---- shadow maps
   class CastFrustum extends THREE.Frustum {
@@ -64,9 +66,9 @@ export function makeThin(ctx) {
     intersectsObject(m) {
       const e = m[E]; if (!api.on || !e || e.off) return super.intersectsObject(m); const kind = this.kind, sea = kind === 'beam' && ctx.sys.lights.beamInfo.mode === 'sea'; if (sea && e.tower) return false;
       place(m, e); const s = size(m, e); if (!this.intersectsSphere(s)) return false; const box = !m.isSkinnedMesh; if (box && !this.intersectsBox(e.box)) return false; let err = .05;
-      if (kind === 'flash') { v.setFromMatrixPosition(this.light.matrixWorld); const d = box ? e.box.distanceToPoint(v) : Math.max(0, v.distanceTo(s.center) - s.radius); if (d > L.reach || s.radius < d * .012) return false; err = m.isSkinnedMesh && !e.fix ? .008 + d * .005 : .003 + d * .0035; }
+      if (kind === 'flash') { v.setFromMatrixPosition(this.light.matrixWorld); const d = box ? e.box.distanceToPoint(v) : Math.max(0, v.distanceTo(s.center) - s.radius); if (d > L.reach / Math.min(1.7, Math.sqrt(api.squeeze)) || e.eye || s.radius < d * .012 * Math.min(2.5, api.squeeze)) return false; err = m.isSkinnedMesh && !e.fix ? .008 + d * .005 : .003 + d * .0035; }
       else if (kind === 'moon') { if (s.radius < .14) return false; err = .07; } else { if (s.radius < .05) return false; err = sea ? .035 : .02; }
-      if (e.q.levels?.length) swap(m, e, pick(e.q, e.castOnly ? Math.max(.07, err) : err)); return true;
+      if (e.q.levels?.length) { const g = pick(e.q, e.castOnly ? Math.max(.07, err) : err); if (!g.index.count) return false; swap(m, e, g); } return true;
     }
   }
   const visitAll = () => ctx.scene.traverse(visit);
@@ -76,6 +78,12 @@ export function makeThin(ctx) {
     begin(cam) {
       L = LOOK[ctx.quality.name] ?? LOOK.medium; if (tick++ % 24 === 0) visitAll(); if (jobs.length && !api.busy) slice(); eye.setFromMatrixPosition(cam.matrixWorld); nUsed = 0; api.hidden = api.cheap = 0;
       const W = ctx.state.weather; fogCut = (W.fog || 0) > .25 ? 12 : 1e9;
+    },
+    // after the scene is drawn: did it fit? The four full-screen passes still come
+    fit(calls, tris) {
+      const q = ctx.quality, over = calls + 4 > q.calls * .97, heavy = tris > q.tris * .95; eye.setFromMatrixPosition(ctx.camera.matrixWorld); ctx.camera.getWorldDirection(dir); const moved = was.distanceToSquared(eye) > .04 || dir.dot(dir0) < .999; if (moved) { was.copy(eye); dir0.copy(dir); }
+      if (over) api.squeeze = Math.min(9, api.squeeze * (1 + Math.min(.5, (calls + 4) / q.calls - .9))); else if (moved && api.squeeze > 1 && calls < q.calls * .86) api.squeeze = Math.max(1, api.squeeze * .985);
+      if (heavy) api.coarse = Math.min(4, api.coarse * 1.15); else if (moved && api.coarse > 1 && tris < q.tris * .8) api.coarse = Math.max(1, api.coarse * .985);
     },
     end() { for (let i = 0; i < nUsed; i++) { const m = used[i], e = m[E]; m.geometry = e.g; e.used = false; used[i] = null; } nUsed = 0; },
     async idle(ms = 60000) { visitAll(); const t = performance.now(); while ((waiting.size || jobs.length || api.busy) && performance.now() - t < ms) { if (jobs.length && !api.busy) slice(); await new Promise(r => setTimeout(r, 20)); } return !waiting.size && !jobs.length; },

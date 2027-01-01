@@ -16,7 +16,7 @@ const LEVEL = new Float32Array(128); for (let i = 0; i < 36; i++) LEVEL[i.toStri
 
 export default function create(ctx) {
   const { bus, state } = ctx, lines = new Map(), waiting = [], sprites = new Map();   // sprites: file -> {buffer, used, promise}
-  const silent = ctx.flags.nodraw || ctx.flags.speed > 1; let levels = {}, own = null, useTick = 0;
+  const silent = ctx.flags.nodraw && !ctx.flags.hear || ctx.flags.speed > 1; let levels = {}, own = null, useTick = 0;
   const channel = () => ({ on: false, row: null, opts: null, t: 0, dur: 0, cue: 0, env: '', handle: null, started: false, late: 0, hush: 0, done: null });
   const main = channel(), asides = Array.from({ length: ASIDES }, channel);
 

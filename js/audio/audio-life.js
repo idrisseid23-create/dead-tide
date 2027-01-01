@@ -1,14 +1,19 @@
 // Small living sounds that no single system owns: the keeper's own breath and heart, gulls on a still night, a body dragged over sand,
-// loose things that knock, a door the wind slams. Made by audio.js: createLife(ctx, audio, rnd) -> {fixed, update, still(), reset, breath 0..1}.
+// loose things that knock, a door the wind slams. And the silence that runs ahead of the three loud scares. Made by audio.js: createLife(ctx, audio, rnd) -> {fixed, update, still(), reset, breath 0..1}.
 // The breath follows the same rise and fall as his eyes (player_view.js). You hear it only when he is spent, hurt, very cold or afraid.
 export function createLife(ctx, audio, rnd) {
   const { state, bus, THREE } = ctx, v = new THREE.Vector3(), play = (n, o) => audio.play(n, o); let was = 0, up = false, beat = 0, gullT = 14, gull = null, drag = null, dragV = 0, quiet = 0, lastKnock = -9;
+  const close = (o, d) => Math.hypot(o.x - state.player.x, o.z - state.player.z) < d && Math.abs(o.y - state.player.y) < 4;
+  function coming() { // is one of the three loud scares about to happen for the first time this run?
+    const L = state.run.loud || {}; if (!L.sting_grab && state.bodies) for (const b of state.bodies) if (b.kind === 'grabber' && !b.quiet && !b.held && b.phase !== 'lost' && close(b, 3.2)) return true;
+    if (state.enemies) for (const e of state.enemies) if (e.type === 'diver' && !L.sting_diver && e.state === 'hunt' && close(e, 9) || e.state === 'sill' && !L.glass_break) return true; return false;
+  }
   const api = {
     breath: 0,
     still() { gull?.stop?.(.25); gull = null; gullT = Math.max(gullT, 16 + rnd() * 20); },   // the gulls are always the first to go
     reset() { api.still(); drag?.stop?.(.1); drag = null; dragV = 0; api.breath = 0; beat = 0; },
     fixed(dt) {
-      const P = state.player, W = state.weather, night = state.mode === 'night'; quiet = Math.max(0, quiet - dt);
+      const P = state.player, W = state.weather, night = state.mode === 'night'; quiet = Math.max(0, quiet - dt); if (night && coming()) audio.hush(audio.hushed() ? 2.5 : 9);
       // how hard he is breathing
       const fear = Math.max(0, P.fear - 55) / 90, hurt = P.hp < 45 ? .35 + (45 - P.hp) / 75 : 0, cold = P.cold > 70 ? (P.cold - 70) / 75 : 0, spent = Math.max(0, .62 - P.stamina) * 1.5, want = night && P.hp > 0 && !(P.inWater > 1.3) ? Math.min(1, Math.max(fear, hurt, cold, spent)) : 0;
       api.breath += (want - api.breath) * Math.min(1, dt * (want > api.breath ? 2.5 : .35));

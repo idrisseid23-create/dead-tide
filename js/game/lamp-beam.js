@@ -1,15 +1,15 @@
 // The beam: where it points, how fast it turns, what it touches. Reads and writes state.lamp.beam only.
 //
 // beam = { yaw, pitch, locked, held, mirror, mirrorK 0..1, shaft, shaftT, half (metres wide /2 at the lens), spread (half width gained per metre),
-//          dx,dy,dz (unit direction), gx,gz (where it meets the sea, y = 0), target }
-//   plain     straight from the lens, a round spot. The beach lies 33 to 39 degrees down, so the mirror waits until -40, not the -30 of the plan:
-//             at -30 the near edge of the light would already be out past the sand.
-//   mirror    under -40 the brass mirror on the rail swings in and lays a strip about 5 m wide down the wall on that side and over the ground out to 35 m.
+//          dx,dy,dz (unit direction), ox,oy,oz (where the light leaves the tower: the lens, or the rail mirror), gx,gz (where it meets the sea, y = 0), strip, target }
+//   plain     straight from the lens, a round spot.
+//   mirror    under -30 the brass mirror on the rail swings in and the light leaves from there. The beach lies 33 to 39 degrees down, so down to -40 it still
+//             throws the round spot, out to the sand. strip: under -40 it lays a band about 5 m wide down the wall on that side and over the ground out to 35 m.
 //   shaft     'down' = aimed down the weight shaft, or a floor id while that floor's mirror throws it.
 import { LAMP_Y, TOP, ROOMS, outerRadius, MIRROR_FLOORS } from '../core/map.js';
 import { LAMP } from './lamp-rules.js';
 const D = Math.PI / 180, LAMP_FLOOR = TOP + 21.6;
-export const MIRROR_AT = -40 * D, STRIP_OUT = 35;
+export const MIRROR_AT = -30 * D, STRIP_AT = -40 * D, STRIP_OUT = 35; const RAIL = 3.9, WALL_R = 4.6;   // the mirror's place out on the gallery rail
 const W0 = .7, SPREAD = .036, STRIP_HALF = 2.5;   // 0.7 m at the lens, 2.5 m (5 m across) at the beach, 50 m away
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -17,23 +17,24 @@ const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Mat
 
 export function makeBeam(ctx) {
   const S = ctx.state, L = S.lamp, B = L.beam;
-  const cmd = { on: false, yaw: 0, pitch: 0 }; let idle = 0;
+  const cmd = { on: false, yaw: 0, pitch: 0 }; let idle = 0, him = null;
   const wide = () => S.run.upgrades.wideLens ? 1.4 : 1;
-  Object.assign(B, { held: false, mirrorK: 0, shaftT: 0, half: W0, spread: SPREAD, dx: 1, dy: 0, dz: 0, gx: 0, gz: 0 });
+  Object.assign(B, { held: false, strip: false, mirrorK: 0, shaftT: 0, half: W0, spread: SPREAD, dx: 1, dy: 0, dz: 0, ox: 0, oy: LAMP_Y, oz: 0, gx: 0, gz: 0 });
 
   function setMirror() {
     const was = B.mirror; B.mirror = B.pitch < MIRROR_AT - (was ? -.4 * D : 0);
-    if (B.mirror !== was) ctx.bus.emit('beam:mirror', { on: B.mirror });
+    B.strip = B.pitch < STRIP_AT - (B.strip ? -.4 * D : 0); if (B.mirror !== was) ctx.bus.emit('beam:mirror', { on: B.mirror });
   }
   function derive() { // everything other systems draw or test with
     const cy = Math.cos(B.yaw), sy = Math.sin(B.yaw), cp = Math.cos(B.pitch), sp = Math.sin(B.pitch);
     B.dx = sy * cp; B.dy = sp; B.dz = -cy * cp; B.half = W0 * wide(); B.spread = SPREAD * wide();
+    if (B.strip) { B.ox = sy * WALL_R; B.oy = LAMP_Y - .9; B.oz = -cy * WALL_R; } else { const k = B.mirror ? RAIL / cp : 0; B.ox = B.dx * k; B.oy = LAMP_Y + B.dy * k; B.oz = B.dz * k; }   // off the mirror, but on the same line: the light lands where the lens would have put it
     const far = B.pitch < -.6 * D ? Math.min(3000, LAMP_Y / -Math.tan(B.pitch)) : 3000;
     B.gx = sy * far; B.gz = -cy * far; B.target = classify(far);
   }
   function classify(far) {
     if (B.shaft) return 'inside';
-    if (B.mirror) return 'wall';
+    if (B.strip) return 'wall';
     if (onDeep() > .3) return 'deep';
     if (Math.hypot(B.gx - 39, B.gz - 12) < 16) return 'beach';
     if (Math.hypot(B.gx + 6, B.gz - 42) < 12) return 'dock';
@@ -47,7 +48,7 @@ export function makeBeam(ctx) {
     return (1 - sm(38 * D, 46 * D, a)) * sm(48, 58, far) * (1 - sm(240, 275, far));
   }
   return {
-    reset() { cmd.on = false; idle = 0; Object.assign(B, { yaw: 1.57, pitch: -6 * D, locked: false, held: false, mirror: false, mirrorK: 0, shaft: null, shaftT: 0 }); derive(); },
+    reset() { cmd.on = false; idle = 0; him = null; Object.assign(B, { yaw: 1.57, pitch: -6 * D, locked: false, held: false, mirror: false, strip: false, mirrorK: 0, shaft: null, shaftT: 0 }); derive(); },
     cmd, derive,
     get turn() { return (S.run.upgrades.gearing ? LAMP.turnGeared : LAMP.turn) * D; },
     aim(yaw, pitch) { cmd.on = true; cmd.yaw = yaw; cmd.pitch = clamp(pitch, -88 * D, 12 * D); B.locked = false; },
@@ -59,7 +60,7 @@ export function makeBeam(ctx) {
     },
     get settled() { return !cmd.on; },
     step(dt) {
-      if (B.shaftT > 0) { B.shaftT -= dt; if (B.shaftT <= 0) B.shaft = B.shaft && 'down'; }
+      if (B.shaftT > 0) { if (him && !him.gone) B.yaw = Math.atan2(him.x, -him.z); B.shaftT -= dt; if (B.shaftT <= 0) B.shaft = B.shaft && 'down'; }
       let ty = B.yaw, tp = B.pitch, move = false;
       if (B.shaft) { idle = 0; }
       else if (cmd.on) { ty = cmd.yaw; tp = cmd.pitch; move = true; idle = 0; }
@@ -72,7 +73,7 @@ export function makeBeam(ctx) {
         if (d > 1e-5) { B.yaw = wrap(B.yaw + a / d * go); B.pitch += b / d * go; }
         if (cmd.on && d < .004) cmd.on = false;
       }
-      setMirror(); B.mirrorK = clamp(B.mirrorK + (B.mirror ? dt : -dt) / .4, 0, 1); derive();
+      setMirror(); B.mirrorK = clamp(B.mirrorK + (B.strip ? dt : -dt) / .4, 0, 1); derive();
     },
     onDeep: () => L.level > 0 ? onDeep() : 0,
     // 0..1: how much full-strength light falls on a ball at pos. Includes the lamp's level, so 1 means "one second of beam time per second".
@@ -87,7 +88,7 @@ export function makeBeam(ctx) {
       }
       if (inside) return 0;                                   // stone stops it
       const sy = Math.sin(B.yaw), cy = Math.cos(B.yaw);
-      if (B.mirror) {
+      if (B.strip) {
         if (B.mirrorK < .6 || y > LAMP_Y - 1.2) return 0;
         const f = x * sy - z * cy, w = STRIP_HALF * wide(); if (f <= 0) return 0;
         return L.level * (1 - sm(w * .9, w * 1.1 + r, Math.abs(x * cy + z * sy))) * (1 - sm(STRIP_OUT, STRIP_OUT + 2 + r, f));
@@ -109,7 +110,7 @@ export function makeBeam(ctx) {
       let he = null; for (const e of S.enemies) if (e.type === 'crowe' && !e.gone) he = e;
       if (!floor && he) floor = he.state === 'climb' ? ROOMS[(he.floor ?? 0) + 1]?.id : null;       // the floor he last reached: on the stairs above it the mirror still finds his back
       if (!MIRROR_FLOORS.includes(floor) || !S.run.mirrors[floor] || L.mirrorUsed[floor]) { ctx.bus.emit('beam:shaft', { on: true, floor: null, miss: true }); return false; }
-      L.mirrorUsed[floor] = true; B.shaft = floor; B.shaftT = 4; ctx.bus.emit('beam:shaft', { on: true, floor });
+      L.mirrorUsed[floor] = true; B.shaft = floor; B.shaftT = 4; him = he; if (he) B.yaw = Math.atan2(he.x, -he.z); derive(); ctx.bus.emit('beam:shaft', { on: true, floor });
       const en = ctx.sys.enemies; if (he) en?.TYPES?.crowe?.mirror?.(he, floor, 4, en, ctx);      // 4 s of light, and he stands still for 8
       return true;
     },

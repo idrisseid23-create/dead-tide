@@ -5,7 +5,7 @@
 // Extra, for the story, the scares and the enemies:
 //   bar(on) slot(on) turnHandle(s) openWindows(metres) handprint(on) footprints(on) decal('footprints'|'eyes_shut'|'fish', room, on) headPhoto(on)
 //   puddle(x,y,z) dim(to, seconds) breakPane(0..7) mendPanes() board(room,'a'|'b',on) kick(room|null, vx, vz) swings the lamps
-//   chainLaid(on) chain and padlock put down beside the hatch  mug(on)   names: window_<room>_a|b and ..._out.  doorOpen(id) -> 0..1.  seesOutside: false when nothing outdoors is on screen
+//   chainLaid(on) chain and padlock put down beside the hatch  mug(on) false: cold, it stands there and no longer steams   names: window_<room>_a|b and ..._out.  doorOpen(id) -> 0..1.  seesOutside: false when nothing outdoors is on screen
 //   roomLight(id) -> how bright a room's lamps burn now.  lightOff[id] = true keeps a room's lamps off.
 import * as THREE from 'three'; import { TOP, ROOMS, LAMP_Y } from '../core/map.js';
 import { makeMats, TILE_OF } from './tower-mats.js'; import { makeVis, roomAt, UP, DECK, theta } from './tower-vis.js'; import { makeParts } from './tower-parts.js'; import { makeExtras } from './tower-extras.js'; import { makeLight } from './tower-light.js';
@@ -57,7 +57,7 @@ export default function create(ctx) {
     root.traverse(o => { o.updateMatrix(); if (o.isMesh) o.matrixAutoUpdate = false; });
     parts = makeParts(ctx, (n) => objects.get(n) || null, null); parts.init(); vis = makeVis(groups, parts.doorNow); light = makeLight(ctx, { mats, info, anchors, parts, objects, api }); extras = makeExtras(ctx, { mats, root, groups, objects, anchors, parts, api });
     if (ctx.renderer) hull(); for (let k = 0; k < 8; k++) anchors.set('pane_' + k, { p: new THREE.Vector3(Math.sin(k * Math.PI / 4) * 2.55, DECK + 1.5, -Math.cos(k * Math.PI / 4) * 2.55), obj: null, up: 0 }); for (const [a_, b_] of [['rope', 'winch_pulley'], ['lamp.rope', 'winch_pulley']]) if (anchors.has(b_)) anchors.set(a_, anchors.get(b_)); anchors.set('bulb_change', anchors.get('bulb_change') || { p: new THREE.Vector3(.67, DECK + 1.75, -.67), obj: null, up: 0 });
-    Object.assign(api, { openDoor: parts.openDoor, doorOpen: parts.doorNow, bar: parts.bar, slot: parts.slot, turnHandle: parts.turnHandle, openWindows: parts.openWindows, chainLaid: parts.chainLaid, mug: (on = true) => extras.api.show('mug', on), kick: parts.kick, setRoomLight: light.set, roomLight: light.level, dim: light.dim }, extras.api);
+    Object.assign(api, { openDoor: parts.openDoor, doorOpen: parts.doorNow, bar: parts.bar, slot: parts.slot, turnHandle: parts.turnHandle, openWindows: parts.openWindows, chainLaid: parts.chainLaid, mug: (on = true) => extras.api.steam(on), kick: parts.kick, setRoomLight: light.set, roomLight: light.level, dim: light.dim }, extras.api);
     api.vis = vis; api.parts = parts; api.mats = mats; api.light = light; api.colliders = cols; api.ready = !!a; if (!a) console.warn('[tower] no model: the tower is not there');
     ctx.sys.interact?.add?.({ id: 'door.balcony', pos: (o) => o.set(-2.5, DECK + 1.1, 0), radius: 1.5, label: () => parts.doorNow('balcony') > .5 ? 'Close the balcony door' : 'Open the balcony door', when: () => Math.abs(S.player.y - DECK) < 1, use() { parts.openDoor('balcony', parts.doorNow('balcony') > .5 ? 0 : 1); ctx.sys.audio?.play?.('door_iron', { pos: v.set(-2.5, DECK + 1, 0), gain: .6 }); } });
   };

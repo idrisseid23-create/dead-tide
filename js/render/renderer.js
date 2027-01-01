@@ -92,7 +92,7 @@ export default function create(ctx) {
     r.info.reset(); frameN++;
     const sc = Math.min(1, q.scale / allocScale); size.sw = Math.max(2, Math.round(rtScene.width * sc)); size.sh = Math.max(2, Math.round(rtScene.height * sc)); rtScene.viewport.set(0, 0, size.sw, size.sh);
     camera.updateMatrixWorld(); L?.sync?.(dt); updateFog(dt);
-    r.setRenderTarget(rtScene); r.clear(true, true, false); thin.begin(camera); r.render(scene, camera); thin.end();
+    r.setRenderTarget(rtScene); r.clear(true, true, false); thin.begin(camera); r.render(scene, camera); thin.end(); thin.fit(r.info.render.calls, r.info.render.triangles);
     setCamera(); if (snap || lastPos.distanceToSquared(cam.camPos.value) > 4 || lastF.dot(cam.camF.value) < .8) fresh = true; lastPos.copy(cam.camPos.value); lastF.copy(cam.camF.value); // a cut or a teleport: the old frames belong to another place
     VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (fresh) prevVP.copy(VP);
     // 1 volumetrics

@@ -1,6 +1,7 @@
 // The drowned that move. This file is the register and the rules they share; each kind is a small state machine in enemies-<kind>.js.
 // API: spawn(type, opts) -> e    push(n, {bloated})    hit(ray{origin,dir}, damage, {reach, arc, weapon}) -> e or null    clear(quiet)    distract(x, z, seconds)
 //      e { id, type, x, y, z, yaw, state, t, hp, max, beam, gone, human }
+//      active(going) how many are up and after something: never more than MAX_CLIMB (5)
 //      knock(e, metres) a shove away from you, taken over a third of a second    pin(e, seconds) nailed where he is    fx = enemies-fx.js (lamps, drops, bubbles)
 // Events: enemy:spawn/down/gone/glass{e}  enemy:warn{x,y,z,e}  enemy:letgo{e}  enemy:wind{e} he is about to take hold (always with a sound)  enemy:bite{e, n}
 // What is drawn never jumps: a place that changes at once in the rules is caught up with over a quarter of a second (see show()).
@@ -11,10 +12,10 @@ const MAX_CLIMB = 5, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export default function create(ctx) {
   const S = ctx.state, bus = ctx.bus, P = S.player, V = ctx.THREE.Vector3, v = new V(), wind = { e: null }, bite = { e: null, n: 0 }; let fx = null, nextId = 1, free = 0, queue = [], lure = { x: 0, z: 0, t: 0 }, quiet = 0, holding = 0;
   const api = {
-    TYPES, v, lure, MAX_CLIMB, get rush() { let n = 0; for (const e of S.enemies) if (!e.gone && e.state !== 'down' && e.type !== 'hermit' && e.type !== 'castaway' && e.state !== 'hide') n++; return n + queue.length; }, get quietFor() { return quiet; }, get holding() { return holding; }, get fx() { return fx; }, get juneQuiet() { return juneQuiet(S); },
+    TYPES, v, lure, MAX_CLIMB, active, get rush() { let n = 0; for (const e of S.enemies) if (!e.gone && e.state !== 'down' && e.type !== 'hermit' && e.type !== 'castaway' && e.state !== 'hide') n++; return n + queue.length; }, get quietFor() { return quiet; }, get holding() { return holding; }, get fx() { return fx; }, get juneQuiet() { return juneQuiet(S); },
     spawn(type, o = {}) {
       const T = TYPES[type]; if (!T) return null; const e = { id: nextId++, type, x: o.x ?? 0, y: o.y ?? 0, z: o.z ?? 0, yaw: o.yaw ?? 0, state: '', t: 0, hp: T.hp, max: T.hp, beam: 0, gone: false, human: null, o, next: 0, seen: 0, vx: 0, vy: 0, vz: 0, hitN: 0, sound: 0, lit: 0, pin: 0, kt: 0, kx: 0, kz: 0, d: null };
-      S.enemies.push(e); T.start(e, api, ctx); const m = o.model ?? T.model; if (ctx.renderer && m) { const h = ctx.sys.humans?.spawn?.(m, { pos: v.set(e.x, e.y, e.z), yaw: e.yaw, skin: o.skin }); e.human = h || null; } T.pose?.(e, api, ctx); bus.emit('enemy:spawn', { e }); return e;
+      S.enemies.push(e); T.start(e, api, ctx); const m = o.model ?? T.model; if (ctx.renderer && m) { const k = o.skin ?? T.skin, h = ctx.sys.humans?.spawn?.(m, { pos: v.set(e.x, e.y, e.z), yaw: e.yaw, ...(k ? { skin: k } : {}) }); e.human = h || null; } T.pose?.(e, api, ctx); if (type !== 'climber') room(); bus.emit('enemy:spawn', { e }); return e;
     },
     push(n = 2, o = {}) { const a = ctx.rng() * 6.28; for (let i = 0; i < n; i++) queue.push({ t: i * (2.5 + ctx.rng() * 3), type: o.bloated && i === n - 1 ? 'bloated' : 'climber', o: { angle: a + (i - (n - 1) / 2) * .55, planned: true } }); },
     go(e, state) { e.state = state; e.t = 0; TYPES[e.type].pose?.(e, api, ctx, state); },
@@ -53,9 +54,9 @@ export default function create(ctx) {
     reset() { api.clear(true); fx?.reset(); nextId = 1; free = 8; queue = []; lure.t = 0; quiet = 0; holding = 0; },
     fixed(dt) {
       if (lure.t > 0) lure.t -= dt; const live = S.mode === 'night' || S.mode === 'opening' || S.mode === 'dawn';
-      for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; q.t -= dt; if (q.t <= 0 && count('climber') < MAX_CLIMB) { queue.splice(i, 1); api.spawn(q.type, q.o); } }
+      for (let i = queue.length - 1; i >= 0; i--) { const q = queue[i]; q.t -= dt; if (q.t <= 0 && active() < MAX_CLIMB) { queue.splice(i, 1); api.spawn(q.type, q.o); } }
       if (S.mode === 'night' && S.clock.running) { // on their own, when the light is weak
-        const c = ctx.sys.lamp?.climb; if (c?.every > 0) { free -= dt; if (free <= 0) { free = c.every * (.85 + ctx.rng() * .3); if (count('climber') < MAX_CLIMB) api.spawn('climber', { angle: ctx.rng() * 6.28 }); } } else free = Math.min(free + dt * .5, 8);
+        const c = ctx.sys.lamp?.climb; if (c?.every > 0) { free -= dt; if (free <= 0) { free = c.every * (.85 + ctx.rng() * .3); if (active() < MAX_CLIMB) api.spawn('climber', { angle: ctx.rng() * 6.28 }); } } else free = Math.min(free + dt * .5, 8);
       }
       quiet = api.rush ? 0 : quiet + dt; holding = 0; fx.fixed(dt); if (!live) return;
       for (let i = S.enemies.length - 1; i >= 0; i--) { const e = S.enemies[i]; if (e.gone) { S.enemies.splice(i, 1); continue; } 
@@ -66,11 +67,14 @@ export default function create(ctx) {
     update(dt) { fx.update(dt); for (const e of S.enemies) { const h = e.human; if (!h?.root) continue; show(e, h, dt); TYPES[e.type].draw?.(e, dt, api, ctx); } },
     snapshot: () => ({ n: S.enemies.filter(e => !e.gone && e.type === 'climber').length }), restore() {},
   };
-  function count(type) { let n = 0; for (const e of S.enemies) if (e.type === type && !e.gone && e.state !== 'down') n++; return n; }
+  // everyone who is up and after something. A living man at the door is not one of them, nor is one who lies still. going: count the ones on their way back to the sea too
+  function active(going = true) { let n = 0; for (const e of S.enemies) if (!e.gone && e.state !== 'down' && e.state !== 'hide' && e.type !== 'castaway' && (going || e.state !== 'leave' && e.state !== 'flee' && e.state !== 'away')) n++; return n; }
+  // never more than five at once: when the story brings in a sixth, the Climber farthest from you who is not on the wall yet turns back
+  function room() { if (active(false) <= MAX_CLIMB) return; let b = null, d = -1; for (const e of S.enemies) if (e.type === 'climber' && !e.gone && (e.state === 'swim' || e.state === 'walk')) { const q = (e.x - P.x) ** 2 + (e.z - P.z) ** 2; if (q > d) { d = q; b = e; } } if (b) api.go(b, 'leave'); }
   // where he is drawn: where the rules have him, plus whatever he jumped by, fading out
   function show(e, h, dt) {
-    const d = e.d ??= { x: e.x, y: e.y, z: e.z, ox: 0, oy: 0, oz: 0, yaw: e.yaw }, jx = d.x - e.x, jy = d.y - e.y, jz = d.z - e.z, j = Math.hypot(jx, e.state === 'fall' ? 0 : jy, jz);
-    if (j > .07 + dt * 4 && j < 4) { d.ox += jx; d.oy += jy; d.oz += jz; } d.x = e.x; d.y = e.y; d.z = e.z; const k = Math.exp(-7 * dt); d.ox *= k; d.oy *= k; d.oz *= k; d.yaw += wrap(e.yaw - d.yaw) * (1 - Math.exp(-11 * dt)); h.root.position.set(e.x + d.ox, e.y + d.oy, e.z + d.oz); h.root.rotation.y = -d.yaw;
+    const d = e.d ??= { x: e.x, y: e.y, z: e.z, ox: 0, oy: 0, oz: 0, yaw: e.yaw, slow: 0 }; if (h.driven) { d.x = e.x; d.y = e.y; d.z = e.z; return; } /* limp: the physics has him */ const jx = d.x - e.x, jy = d.y - e.y, jz = d.z - e.z, j = Math.hypot(jx, e.state === 'fall' ? 0 : jy, jz);
+    if (j > .07 + dt * 4 && j < 4) { d.ox += jx; d.oy += jy; d.oz += jz; } d.x = e.x; d.y = e.y; d.z = e.z; if (d.slow > 0) d.slow -= dt; const k = Math.exp((d.slow > 0 ? -1.3 : -7) * dt); d.ox *= k; d.oy *= k; d.oz *= k; d.yaw += wrap(e.yaw - d.yaw) * (1 - Math.exp((d.slow > 0 ? -1.6 : -11) * dt)); h.root.position.set(e.x + d.ox, e.y + d.oy, e.z + d.oz); h.root.rotation.y = -d.yaw;
   }
   function shove(e, s) { // never through a wall, never over the rail
     e.kt -= s; const x = e.x + e.kx * s, z = e.z + e.kz * s, r = Math.hypot(x, z), top = e.y > TOP + 20.5, lo = e.inside ? 0 : top ? 3.2 : e.y > TOP - 1 ? 4.9 : 0, hi = e.inside ? 3.35 - Math.max(0, e.y - TOP) * .05 : top ? 4.5 : 1e9, now = Math.hypot(e.x, e.z); if (r < lo && r < now || r > hi && r > now) return; e.x = x; e.z = z;

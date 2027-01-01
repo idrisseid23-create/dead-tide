@@ -21,6 +21,10 @@ export default function create(ctx) {
     const { add } = makeSpots(ctx), an = (n, x, y, z) => anchorPos(ctx, 'tower', n, x, y, z);
     // ---- kitchen: Elias's mug
     add({ id: 'mug', pos: an(['mug'], 1.02, TOP + .8, .09), radius: 1.5, label: 'Touch the mug', when: () => P.room === 'kitchen' && !P.carry, use() { saw('mug'); note(ctx, look.mug === 'cold' ? 'It is cold.' : 'It is still hot.'); snd('click', v.set(1.02, TOP + .8, .09), { gain: .12, rate: .6 }); } });
+    // ---- the slot in the front door, when nobody has knocked (story/beats.js has its own for a caller)
+    const hole = new V(0, TOP + 1.55, 3.9); add({ id: 'slot.look', pos: hole, radius: 1.7, cone: .965, label: 'Look through the slot', hold: .3, when: () => P.room === 'kitchen' && S.door.open < .1 && S.door.hp > 0 && !P.carry && !ctx.sys.interact?.has?.('door.slot'), use() {
+      const T = ctx.sys.tower; T?.slot?.(true); snd('click', hole, { gain: .5, rate: .7 }); let near = false; for (const e of S.enemies) if (!e.gone && !e.inside && Math.hypot(e.x, e.z - 5.3) < 3.2 && e.y < TOP + 3) near = true; saw('slot');
+      note(ctx, near ? 'Something wet is leaning on the other side.' : night() === 2 ? 'White. Nothing else.' : 'Nobody. The path, and then the dark.'); ctx.after(5, () => { if (!ctx.sys.interact?.has?.('door.slot')) { T?.slot?.(false); snd('click', hole, { gain: .35, rate: .6 }); } }); } });
     // ---- bunk room: one of the beds is warm. Which one is never said
     for (let i = 1; i <= 4; i++) { const b = at(`bed_${i}_lie`, [0, 1.39, 1.39, -.52, -.52][i], TOP + (i % 2 ? 4.12 : 4.96) + 7.2, i < 3 ? 2.23 : 2.58); add({ id: 'bed.' + i, pos: b, radius: 1.5, label: 'Lay a hand on the bed', hold: .6, when: () => P.room === 'bunk' && !P.carry && S.mode === 'night', use() { const warm = i === api.warm; saw(warm ? 'warmBed' : 'coldBed'); snd('cloth', b, { gain: .35 }); note(ctx, warm ? 'This one is warm.' : look.beds === 'wet' ? 'Cold, and wet through.' : 'Cold.'); if (warm) snd('creak', v.copy(b).setY(b.y + 3.2), { gain: .3, delay: 1.4 }); } }); }
     // ---- radio: on or off. Leave it on and go away, and something answers in his voice

@@ -1,12 +1,12 @@
 // SECRETS: what happens at the places outside. Each place has a small file of its own (secrets-*.js); this one starts them, hands out shared helpers
 // and keeps what must be remembered. Run things live in state.run.flags, permanent ones in state.perm, tonight's in the files themselves.
-// API (ctx.sys.secrets): dock, rock, home, throat, pools, yard, land   the parts, each with what tests need to read
+// API (ctx.sys.secrets): dock, rock, home, throat, pools, yard, land, morgue   the parts, each with what tests need to read
 //      climb({pts:[[x,y,z]..], s, sound, done, yaw})  carries the keeper along a ladder or a rope in s seconds; climbing -> bool
 //      snapshot() / restore(o) for the half-night save (also carried by spots.snapshot, see js/story/spots.js)
 import { makeSpots, anchorPos } from '../game/lamp-spots.js';
 import { cutGround } from './secrets-cut.js';
-import throat from './secrets-throat.js'; import pools from './secrets-pools.js'; import dock from './secrets-dock.js'; import rock from './secrets-rock.js'; import home from './secrets-home.js'; import yard from './secrets-yard.js'; import land from './secrets-land.js';
-const MAKE = { throat, pools, dock, rock, home, yard, land };
+import throat from './secrets-throat.js'; import pools from './secrets-pools.js'; import dock from './secrets-dock.js'; import rock from './secrets-rock.js'; import home from './secrets-home.js'; import yard from './secrets-yard.js'; import land from './secrets-land.js'; import morgue from './secrets-morgue.js';
+const MAKE = { throat, pools, dock, rock, home, yard, land, morgue };
 
 export default function create(ctx) {
   const S = ctx.state, P = S.player, T = ctx.THREE, v = new T.Vector3(), parts = {}, list = []; let ride = null;

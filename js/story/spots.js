@@ -36,7 +36,7 @@ export default function create(ctx) {
     door(open) { if (D.barred && open) { snd('handle', { pos: pop.set(0, TOP + 1.1, 4) }); return; } D.want = open; snd(open ? 'door_open' : 'door_close', { pos: pop.set(0, TOP + 1.2, 4), gain: .9 }); },
     reset() { D.want = 0; D.open = 0; D.barred = false; D.hp = D.max; asking = false; ctx.sys.tower?.openDoor?.('front', 0); ctx.sys.tower?.bar?.(false); },
     fixed(dt) { if (D.hp <= 0) { D.want = 1; D.barred = false; } const w = D.want ?? 0; if (Math.abs(D.open - w) > .001) { D.open += Math.sign(w - D.open) * Math.min(Math.abs(w - D.open), dt / .9); ctx.sys.tower?.openDoor?.('front', D.open * D.open * (3 - 2 * D.open)); } },
-    snapshot: () => ({ hp: D.hp, barred: D.barred }), restore(o) { if (o) { D.hp = o.hp; D.barred = o.barred; } },
+    snapshot: () => ({ hp: D.hp, barred: D.barred, secrets: ctx.sys.secrets?.snapshot?.() }), restore(o) { if (o) { D.hp = o.hp; D.barred = o.barred; ctx.sys.secrets?.restore?.(o.secrets); } },      // the places outside are saved along with the door
   };
   function nextPage() { for (const [id, n] of PAGES) if (S.run.night >= n && !S.run.pages.includes(id)) return id; return null; }
   bus.on('tape:found', ({ n }) => { ctx.after(.8, () => { const h = snd('tape_hiss', { gain: .4, loop: true }); say('elias.tape' + n).then(() => h?.stop?.(1)); }); });

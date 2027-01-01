@@ -83,7 +83,7 @@ export function makeView(ctx, api) {
         const see = Math.atan2(C.x - o.x, -(C.z - o.z)) - o.yaw;
         for (const k in s.M.lamps) {
           const K = KIND[k]; if (!K) continue; v.copy(s.M.lamps[k]).applyMatrix4(s.root.matrixWorld); let on = 1; const A = ARC[k];
-          if (A) { let b = (see - (A[0] + A[1]) * .5 * D) / D; b = Math.abs(((b % 360) + 540) % 360 - 180); on = 1 - smooth(-1.5, 2.5, b - (A[1] - A[0]) * .5); }
+          if (A) { let b = (see - (A[0] + A[1]) * .5 * D) / D; b = Math.abs(((b % 360) + 540) % 360 - 180); on = 1 - smooth(0, 4, b - (A[1] - A[0]) * .5); }
           const c = s.swap && k === 'port' ? GREEN : s.swap && k === 'star' ? RED : K.c; put(v.x, v.y, v.z, c, K.k * on * s.power * (o.fake && k.startsWith('deck') ? .3 : 1), K.m);
         }
       }

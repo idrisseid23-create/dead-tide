@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { createBus } from './core/bus.js'; import { createState } from './core/state.js'; import { makeRng } from './core/rng.js'; import { createSettings } from './core/settings.js';
 import { createSave } from './core/save.js'; import { createAssets } from './core/assets.js'; import { LEVELS } from './core/quality.js'; import { SYSTEMS } from './core/systems.js'; import * as MAP from './core/map.js';
-const q = new URLSearchParams(location.search), flags = { debug: q.has('debug'), nodraw: q.has('nodraw'), speed: +q.get('speed') || 1, seed: +q.get('seed') || 0, only: q.get('only')?.split(','), touch: matchMedia('(pointer: coarse)').matches, manual: q.has('manual'), q: q.get('q') };
-const errors = []; addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => errors.push('promise: ' + (e.reason?.stack || e.reason)));
+const q = new URLSearchParams(location.search), flags = { debug: q.has('debug'), nodraw: q.has('nodraw'), hear: q.has('hear'), speed: +q.get('speed') || 1, seed: +q.get('seed') || 0, only: q.get('only')?.split(','), touch: matchMedia('(pointer: coarse)').matches, manual: q.has('manual'), q: q.get('q') };
+let noWasm = false; try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); } catch { noWasm = true; }   // the page may not allow WebAssembly: cannon-es and plain code take over, and what the libraries then say about it is no error
+const errors = []; addEventListener('error', e => errors.push(String(e.message))); addEventListener('unhandledrejection', e => { if (noWasm && /WebAssembly|CompileError/.test(String(e.reason))) { e.preventDefault(); return; } errors.push('promise: ' + (e.reason?.stack || e.reason)); });
 const canvas = document.getElementById('game'), bus = createBus(), state = createState(), settings = createSettings(bus), save = createSave(state), assets = createAssets(bus);
 save.loadPerm();
 const seed = flags.seed || (crypto.getRandomValues(new Uint32Array(1))[0] >>> 0) || 1;
-const ctx = { THREE, bus, state, settings, save, assets, flags, map: MAP, cfg: {}, rng: makeRng(seed), time: { now: 0, dt: 0, frame: 0, real: 0 }, sys: {}, errors, missing: [], levels: LEVELS };
+const ctx = { THREE, bus, state, settings, save, assets, flags, map: MAP, cfg: {}, rng: makeRng(seed), time: { now: 0, dt: 0, frame: 0, real: 0 }, sys: {}, errors, missing: [], levels: LEVELS, noWasm };
 const autoLevel = () => flags.touch ? 'low' : 'medium';
 ctx.setQuality = (name) => { ctx.quality = { ...(LEVELS[name] || LEVELS[autoLevel()]) }; bus.emit('quality', { name: ctx.quality.name }); };
 ctx.setQuality(flags.q || settings.quality);

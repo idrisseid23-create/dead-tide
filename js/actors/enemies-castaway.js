@@ -5,7 +5,7 @@ import { TOP } from '../core/map.js'; import { coast } from '../world/ground.js'
 const COST = 100, anim = (e, c, o) => e.human?.play?.(c, { loop: true, fade: .35, ...o });
 export function juneQuiet(S) { const q = S.run.flags.juneQuiet; if (!q) return false; const n = S.run.night, h = S.clock.h; return n === q.night && h >= q.h || n === q.night + 1 && h < q.h; }
 export default {
-  hp: 100, model: 'sailor4',
+  hp: 100, model: 'sailor4', skin: 'live',
   start(e, api) { e.x = 0; e.z = 5.7; e.y = TOP; e.yaw = 0; e.calm = true; e.drips = 0; e.wetT = 0; api.go(e, 'door'); },
   pose(e, api, ctx, s) { anim(e, { door: 'stand', in: 'walk_slow', warm: 'hands_out', away: 'walk_slow', struck: 'cover_face' }[s ?? e.state]); if (e.human) { e.human.breath = 1.1; e.human.sway = 1; } },
   step(e, dt, api, ctx) {

@@ -22,14 +22,16 @@ export function makeView(ctx, api, house) {
   }
   // Put the person where the body is. settle() lays chest, head and limbs on the sand; it is not cheap, so only when a body comes to rest.
   function lay(o, name, fade) {
-    const b = o.b, h = o.h; o.name = name; h.yaw = b.yaw; h.root.position.set(b.x, b.y, b.z); h.root.quaternion.setFromAxisAngle(UP, -h.yaw);
+    const b = o.b, h = o.h; if (o.limp) { o.limp = false; h.ragdoll(false); } o.name = name; h.yaw = b.yaw; h.root.position.set(b.x, b.y, b.z); h.root.quaternion.setFromAxisAngle(UP, -h.yaw);
     const flat = b.phase === 'bunk' || b.phase === 'named' || b.phase === 'saved', G = flat ? () => b.y : ground; h.pose(name); try { h.settle(G, { sink: flat ? .035 : .022, tilt: !flat }); } catch (x) { if (!o.warned) { o.warned = true; console.warn('[bodies] could not settle', h.name, x); } h.root.position.y = b.y - .78 * h.size; }
     o.lift = h.root.position.y - b.y; o.tilt.copy(h.root.quaternion); if (fade) { /* the turn itself is hidden by your own arms and the sheet of water running off him */ }
   }
   function make(b) {
-    const n = modelFor(b.model); if (!n) return null; const h = H().spawn(n, { pos: v.set(b.x, b.y, b.z), yaw: b.yaw, lod: 1, seed: b.id * 97 + b.who, skin: b.kind === 'survivor' ? undefined : 'dead' }); if (!h) return null;
-    const o = { b, h, name: '', lift: 0, tilt: new T.Quaternion(), going: 0, was: b.phase, jaw: 0, stir: 0, roll: 0, eyes: false, warned: false }; h.root.name = 'body ' + b.id; live.set(b.id, o); lay(o, poseName(b)); return o;
+    const n = modelFor(b.model); if (!n) return null; const h = H().spawn(n, { pos: v.set(b.x, b.y, b.z), yaw: b.yaw, lod: 1, seed: b.id * 97 + b.who, skin: b.kind === 'survivor' ? 'live' : 'dead' }); if (!h) return null;
+    const o = { b, h, name: '', lift: 0, tilt: new T.Quaternion(), going: 0, was: b.phase, jaw: 0, stir: 0, roll: 0, eyes: false, warned: false }; h.root.name = 'body ' + b.id; live.set(b.id, o); lay(o, poseName(b)); if (b.dropped > ctx.time.now - .6) { /* out of a Hermit's arms */ h.root.position.set(b.x, b.y + .12, b.z); h.root.quaternion.setFromAxisAngle(UP, -b.yaw); h.pose('limp'); slump(o); } return o;
   }
+  // Let go of him and he goes down like what he is: a real ragdoll, up metres above where he would lie. He stays as he falls until a hand moves him again.
+  function slump(o, up = 0) { const h = o.h; if (o.limp || !h.ragdoll || !ctx.sys.physics?.ragdoll) return; h.root.visible = true; h.root.position.y += up; h.root.updateMatrixWorld(true); o.limp = !!h.ragdoll(true, { mass: 82, damp: 1.15 }); }
   const end = (o) => { o.h.dispose(); live.delete(o.b.id); };
 
   const view = {
@@ -44,7 +46,7 @@ export function makeView(ctx, api, house) {
     add() {}, // made in update(), when it is near enough to matter
     drop(b) { const o = live.get(b.id); if (o) end(o); sig = -1; },
     lose(b) { const o = live.get(b.id); if (o) { o.going = .001; o.sea = o.was === 'ashore' || o.was === 'washing'; } sig = -1; },
-    pose(b) { const o = live.get(b.id); if (!o) return; if (b.phase === 'carried') { o.h.root.visible = false; return; } lay(o, poseName(b), true); o.roll = b.phase === 'open' ? .5 : 0; },
+    pose(b) { const o = live.get(b.id); if (!o) return; if (b.phase === 'carried') { o.h.root.visible = false; return; } if (b.phase === 'open' && o.name === 'lie_drag' && o.was === 'drag') { o.name = ''; o.roll = 0; slump(o, .02); return; } lay(o, poseName(b), true); o.roll = b.phase === 'open' ? .5 : 0; },
     sign(b, s) { const o = live.get(b.id); if (!o) return; const h = o.h;
       if (s === 'fingers') { if (H().CLIPS?.finger_curl) h.play('finger_curl', { loop: false, fade: .4 }); else if (h.A?.hand) { h.old.copy(h.now); h.A.hand('R', 'grip', .8); h.fade = 2.4; h.fadeT = 0; h.dirty = true; } }
       else if (s === 'chest') o.stir = 1.6; else if (s === 'keeper') o.jaw = 1.1; else if (s === 'cough') { o.stir = 1.1; o.jaw = .5; }
@@ -62,13 +64,13 @@ export function makeView(ctx, api, house) {
         if (b.phase === 'slab' || b.phase === 'logged') { end(o); sig = -1; continue; } if (b.phase === 'worn') { end(o); continue; } if (b.phase === 'carried') { r.visible = false; continue; }
         r.visible = d < FAR + 10; if (!r.visible) { if (d > FAR + 25) end(o); continue; }
         h.setLOD(d < 6 ? 0 : d < 20 ? 1 : 2);
-        if (b.phase !== o.was) { const a = o.was; o.was = b.phase; if (a === 'washing' || a === 'carried' || b.phase === 'named' && a !== 'bunk') lay(o, poseName(b)); }
+        if (b.phase !== o.was) { const a = o.was; o.was = b.phase; if (a === 'washing' || a === 'carried' || b.phase === 'named' && a !== 'bunk') lay(o, poseName(b)); if (a === 'carried' && b.phase === 'died') slump(o, .8); }
         if (b.phase === 'washing') { // rides in on the wash, rocking, legs last
           const sea = Math.sin(clock * 1.9 + b.id) * .5 + Math.sin(clock * 1.2) * .5, f = Math.min(1, Math.max(0, (b.x - b.x1) / 4)); r.position.set(b.x, b.y + o.lift + f * .03 * sea, b.z); q.setFromEuler(e.set(.05 * sea * f, 0, .12 * f * Math.sin(clock * 1.4 + b.id))); r.quaternion.copy(o.tilt).multiply(q);
         } else if (b.phase === 'drag') { // follows your hand; heels stay low
           h.yaw = b.yaw; const s = .6, fx = Math.sin(b.yaw), fz = -Math.cos(b.yaw), pit = Math.atan2(ground(b.x + fx * s, b.z + fz * s) - ground(b.x - fx * s, b.z - fz * s), s * 2), g = Math.min(1, dt * 10), jog = Math.min(1, Math.hypot(P.vx || 0, P.vz || 0)) * Math.sin(clock * 6.5);
           q.setFromEuler(e.set(pit + .05, -h.yaw, jog * .025)); r.quaternion.slerp(q, g); r.position.set(b.x, b.y + o.lift + .05, b.z);
-        } else if (o.roll > 0) { // turned over by the shoulder: the last of the turn is seen, the first is under your hands
+        } else if (o.roll > 0 && !o.limp) { // turned over by the shoulder: the last of the turn is seen, the first is under your hands
           o.roll = Math.max(0, o.roll - dt); const k = o.roll / .5; q.setFromAxisAngle(w.set(0, 0, 1), k * k * .85); r.quaternion.copy(o.tilt).multiply(q); r.position.set(b.x, b.y + o.lift + k * .05, b.z);
         }
         life(o, b, h, d, dt);

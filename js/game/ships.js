@@ -35,7 +35,7 @@ export default function create(ctx) {
         id: d.id, name: o.name || d.name, fake: !!o.fake, practice: !!o.practice, captain: d.captain, model: o.fake ? 'ghost' : d.model, len: d.len, tells: o.fake ? o.tells || tellsFor(S.run.night, d.id, rng) : [],
         x: x + rng.range(-20, 20), y: 0, z: z + rng.range(-25, 25), yaw: 0, roll: 0, pitch: 0, v: RULES.speed, phase: 'far', mark: 0, hold: 0, dark: 0, lost: 0, lit: 0, markLit: 0, gone: false, fade: 1, t: 0, horn: 6, talk: 12, sink: 0, bell: 3, found: -1,
       };
-      s.yaw = Math.atan2(ROAD.marks[0][0] - s.x, -(ROAD.marks[0][1] - s.z)); S.ships.push(s); view?.add(s); bus.emit('ship:spawn', { ship: s }); return s;
+      s.yaw = Math.atan2(-s.x, s.z); S.ships.push(s); view?.add(s); bus.emit('ship:spawn', { ship: s }); return s;
     },
     list: () => (ON_LIST[S.run.night] || []).map(id => byId(id).name), juneList: () => api.list(), onList: (name) => api.list().includes(name),
     checks: (s) => ({ name: !s.tells.includes('name'), lights: !s.tells.includes('lights'), echo: !s.tells.includes('echo'), talk: !s.tells.includes('talk') }),
@@ -66,7 +66,7 @@ export default function create(ctx) {
     else if (s.phase === 'drift') { [tx, tz] = ROAD.teeth; want = RULES.drift; if (Math.hypot(tx - s.x, tz - s.z) < 14) return wreck(s); }
     else { // on the road: heading for the next mark, offset a little to seaward so she passes it
       const m = ROAD.marks[s.mark]; tx = m[0] * 1.07; tz = m[1] * 1.07; const d = Math.hypot(tx - s.x, tz - s.z);
-      if (s.phase === 'far' && d < RULES.near) { s.phase = 'near'; }
+      if (s.phase === 'far') { if (d < RULES.near) s.phase = 'near'; else tx = tz = 0; }   // out there she still points straight at the lamp: that is when you see both her side lights
       if (d < 26) want = RULES.slow;
       s.v += (want - s.v) * Math.min(1, dt * .8); if (d < 9) { s.v = Math.min(s.v, .3); bobInPlace(s, dt); grope(s, dt); return; }
     }

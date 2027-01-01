@@ -12,7 +12,7 @@ function* lowTide(api) { // Elias's boots, half way into the Throat
   const off = ctx.sys.interact?.add?.(q) ?? (ctx.workSpots?.set(q.id, q), () => ctx.workSpots?.delete(q.id)); api.onEnd(() => off?.()); yield () => state.clock.h > 7.6; off?.();
 }
 export default {
-  title: 'Fog',
+  title: 'Fog', weather: [[0, 'fog', 0], [9.6, 'mist', 30]],      // all night, until it lifts
   setup(api, at) { const f = api.state.run.flags; f.soup = false; f.asked = false; f.atDoor = f.fakeOut = false; if (!at) { f.passenger = f.fakeHome = f.cellarSaid = false; } },
   events: [
     { h: .03, id: 'greeting', *run(api) { yield 3; yield* talk(api, 'june.n2.greeting', [['reply.n2.a', 'How many more?'], ['reply.n2.b', 'I’m listening.']], ['june.n2.re.a', 'june.n2.re.b']); yield 2; yield api.say('june.n2.list'); api.log('June’s list: Margaret Ross about eleven. Solan about five. Nobody else.'); yield 5; yield api.say('june.n2.forecast'); } },

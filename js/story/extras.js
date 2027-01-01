@@ -31,6 +31,7 @@ export function createExtras(ctx, api) {
     yield .9; api.caption('brass, being screwed shut'); for (let i = 0; i < 3; i++) { api.sound('bulb_screw', { gain: .9, rate: .55 - i * .03 }); yield 1.25; } api.sound('step_metal', { gain: .5, rate: .6 }); yield .8; const t0 = ctx.time.now; api.caption('breathing, inside the helmet'); bus.emit('tape:helmet', {});
     for (let i = 0; ctx.time.now - t0 < 10.9; i++) { api.sound(i % 2 ? 'breath_out' : 'breath_in', { gain: .9, rate: .7 }); yield Math.min(1.84, Math.max(.05, 11 - (ctx.time.now - t0))); } api.sound('click', { gain: .6 }); bus.emit('tape:end', { n: 7, breath: ctx.time.now - t0 });
   }
+  bus.on('tape:found', ({ n }) => { if (!state.perm.tapes.includes(n)) { state.perm.tapes.push(n); ctx.save.savePerm(); } });
   bus.on('voice:end', ({ line, done }) => { if (line === 'elias.tape7' && done) api.run(helmet(), 'helmet'); });
   return { start(n) { finds(); if (n < 3) api.run(restless(n), 'restless knocks'); } };
 }

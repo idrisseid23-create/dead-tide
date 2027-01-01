@@ -1,5 +1,5 @@
 // Grabber, Hermit, Bloated, Tangle and Passenger. Small state machines; the shared rules are in enemies.js. The Diver and Crowe are in enemies-deep.js.
-import { TOP, FLOOR_H, ROOMS } from '../core/map.js'; import { coast, groundHeight } from '../world/ground.js';
+import { TOP, FLOOR_H, ROOMS } from '../core/map.js'; import { coast, groundHeight } from '../world/ground.js'; import { limp } from './enemies-limp.js';
 const Y = Object.fromEntries(ROOMS.map(r => [r.id, r.y])), DOOR_Z = 5, anim = (e, c, o) => e.human?.play?.(c, { loop: true, fade: .3, ...o });
 const shore = (a) => { let r = 62; while (r > 20 && coast(Math.sin(a) * r, -Math.cos(a) * r) < -2.5) r -= .5; return [Math.sin(a) * r, -Math.cos(a) * r]; };
 const out = (e, api, sp, dt) => { const a = Math.atan2(e.x, -e.z); api.walk(e, Math.sin(a) * 90, -Math.cos(a) * 90, sp, dt); if (coast(e.x, e.z) < -2 || e.t > 60) { api.sound(e, 'splash_small', { gain: .5 }); api.remove(e); } };
@@ -68,7 +68,7 @@ export const tangle = {
     const S = ctx.state, P = S.player, d = Math.hypot(P.x - e.x, (P.y - e.y) * 1.2, P.z - e.z); e.sound -= dt; if (e.sound <= 0) { e.sound = 9 + ctx.rng() * 7; ctx.sys.voice?.say?.('tangle.' + ctx.rng.int(1, 3), { pos: api.v.set(e.x, e.y + 1, e.z) }); api.sound(e, 'rope', { gain: .9 }); }
     const fire = ctx.sys.money?.trapAt?.(e.x, e.y, e.z, 1.5); if (fire?.lit > 0) { e.hp -= 60 * dt; if (e.hp <= 0) return over(e, api, ctx, true); } if (api.burn(e, dt, 9)) return over(e, api, ctx, true); if (e.state !== 'over') block(e, P, ctx);
     switch (e.state) {
-      case 'up': { const top = Y.service, near = d < 2.1 && Math.abs(P.y - e.y) < 2; if (near) { api.go(e, 'wedge'); break; } api.stairs(e, top, 1.6 * .62, dt); if (Math.abs(e.y - top) < .05) { if (e.fused !== true) { e.fused = true; ctx.sys.lamp?.tripFuse?.(); } api.go(e, 'wedge'); } break; }
+      case 'up': { const top = Y.service, near = d < 2.1 && Math.abs(P.y - e.y) < 2; if (near) { api.go(e, 'wedge'); break; } api.stairs(e, top, 1.6 * .62 * (1 + .8 * Math.sin(e.t * 2.7)), dt); /* it heaves: a shove, a rest, the same pace in all */ if (Math.abs(e.y - top) < .05) { if (e.fused !== true) { e.fused = true; ctx.sys.lamp?.tripFuse?.(); } api.go(e, 'wedge'); } break; }
       case 'wedge': if (d < 2.2 && e.t > 1.4 && ctx.time.now > (e.tired || 0)) { api.wind(e, 'rope', { gain: 1.1 }); api.go(e, 'reach'); } else if (d > 5 && e.t > 9) api.go(e, 'up'); break;
       case 'reach': if (e.t > .7 && !e.bit) { e.bit = true; if (d < 2.3) { api.grabPlayer(e, 30); const a = Math.atan2(P.x - e.x, -(P.z - e.z)); ctx.sys.player?.push?.(Math.sin(a) * 3, -Math.cos(a) * 3); } } if (e.t > 1.6) { e.bit = false; api.go(e, 'wedge'); } break;
       case 'free': if (e.t > 1.5) api.go(e, e.men.length ? 'wedge' : 'over'); break;
@@ -86,7 +86,7 @@ function over(e, api, ctx, burnt) { ctx.bus.emit('tangle:over', { burnt, freed: 
 export const passenger = {
   hp: 120, model: 'passenger', burnt: 2,
   start(e, api) { e.x = 0; e.z = 5.7; e.y = TOP; e.yaw = 0; e.fuse = 0; api.go(e, 'door'); },
-  pose(e, api, ctx, s) { anim(e, { door: 'stand', in: 'walk_slow', fuses: 'work_bench', away: 'walk_slow', fall: 'fall' }[s ?? e.state]); },
+  pose(e, api, ctx, s) { if (s === 'fall' && limp(ctx, e)) return; anim(e, { door: 'stand', in: 'walk_slow', fuses: 'work_bench', away: 'walk_slow', fall: 'fall' }[s ?? e.state]); },
   step(e, dt, api, ctx) {
     const say = (id) => ctx.sys.voice?.say?.(id, { pos: api.v.set(e.x, e.y + 1.6, e.z) }); if (e.state !== 'away' && e.state !== 'fall' && api.burn(e, dt, 2)) { say('passenger.caught'); return api.go(e, 'fall'); }
     switch (e.state) {

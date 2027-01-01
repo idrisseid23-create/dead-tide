@@ -27,6 +27,15 @@ function* button(api, a, head) {
   const { ctx, state } = api; state.run.flags.buttonGiven = true; delete state.run.items.button; a?.play?.('offer', { loop: false }); api.sound('click', { pos: head, gain: .3 }); yield 1.4; yield api.say('annie.button', { pos: head });
   ctx.sys.bodies?.name?.(27, 'button'); ctx.bus.emit('achievement', { id: 'hold_on' }); api.log('I gave her the button. She shut her hand on it. Annie Crowe. I wrote her down.'); yield 1.2; a?.pose?.('stand', .6);
 }
+// Somebody comes up from the dock on foot and in at the front door, like a person who lives here. Barred: he goes up the wall like the others.
+// stop: nobody else sets out once this is true. Returns the one who came.
+export function walksIn(api, i = 0, { stop = null, at = null } = {}) {
+  const { ctx, state } = api, E = ctx.sys.enemies, D = state.door, e = E?.spawn?.('climber', { angle: Math.PI + Math.sin(i * 2.3) * .22, planned: true, walks: true }); if (!e) return null; if (at) { e.x = at[0]; e.z = at[1]; e.y = TOP; E.go(e, 'walk'); }
+  api.run((function* () {
+    const off = () => e.gone || stop?.() || !['swim', 'walk'].includes(e.state); yield () => off() || e.state === 'walk' && Math.hypot(e.x, e.z - 7) < 9; if (off() || D.barred && D.hp > 0) return; E.go(e, 'door');
+    yield () => e.gone || e.state !== 'door' || Math.hypot(e.x, e.z - 5.1) < 2.6; if (e.gone || e.state !== 'door' || D.open > .5) return; if (D.barred) return; ctx.sys.spots?.door?.(1); yield 7; if (!stop?.()) ctx.sys.spots?.door?.(0);
+  })(), 'comes in'); return e;
+}
 // Three knocks at the front door and someone outside. who: 'passenger' | 'castaway' | 'crowe'. Resolves to 'in' | 'away' | 'none' | 'self' (he let himself in)
 export function* caller(api, { who, lines, wait = 40, model = who, onSpawn = null }) {
   const { ctx, state } = api, P = state.player, V = ctx.THREE.Vector3, door = new V(0, TOP + 1.2, 4.2), mouth = new V(0, TOP + 1.62, 5.4), D = state.door, off = []; let asked = 0, out = null, talking = false, e = null, h = null;
@@ -38,7 +47,8 @@ export function* caller(api, { who, lines, wait = 40, model = who, onSpawn = nul
     yield .1; left -= .1; if (e?.gone || (e && e.state !== 'door')) { out = 'hit'; break; } if (D.open > .6 && P.room === 'kitchen') { out = 'in'; break; }
     if (talking) {
       ctx.sys.tower?.slot?.(true); ctx.sys.player?.freeze?.(true, { look: true }); api.sound('click', { pos: door }); yield .5; while (!out) {
-        const list = [...(asked < 2 ? [asked ? ['b', 'Why aren’t you wet?'] : ['a', 'Which ship are you from?']] : []), ['c', 'Go away.'], ['d', 'Come in.']];      // never more than three to pick from const i = yield api.choice(list.map(q => q[1]), { timeout: 14 }), k = i >= 0 ? list[i][0] : 'x'; if (k !== 'x') (state.run.flags.said ||= []).push('reply.door.' + k); yield .5;
+        const list = [...(asked < 2 ? [asked ? ['b', 'Why aren’t you wet?'] : ['a', 'Which ship are you from?']] : []), ['c', 'Go away.'], ['d', 'Come in.']];      // never more than three to pick from
+        const i = yield api.choice(list.map(q => q[1]), { timeout: 14 }), k = i >= 0 ? list[i][0] : 'x'; if (k !== 'x') (state.run.flags.said ||= []).push('reply.door.' + k); yield .5;
         if (k === 'a') { asked++; yield api.say(lines.ship, { pos: mouth }); } else if (k === 'b') { asked++; yield api.say(lines.wet, { pos: mouth }); } else if (k === 'c') { out = 'away'; if (lines.away) yield api.say(lines.away, { pos: mouth }); } else if (k === 'd') out = 'in'; else break;
       } ctx.sys.player?.freeze?.(false); ctx.sys.tower?.slot?.(false); talking = false;
     }

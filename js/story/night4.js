@@ -1,8 +1,10 @@
 // Night 4: No Fuel. One can. You put the light out yourself, and row.
-import { TOP, PLACES } from '../core/map.js'; import { groundHeight } from '../world/ground.js'; import { bell, annie } from './beats.js'; import { stairs, inCellar } from './silas.js';
+import { TOP, PLACES } from '../core/map.js'; import { groundHeight } from '../world/ground.js'; import { bell, annie, walksIn } from './beats.js'; import { stairs, inCellar } from './silas.js';
 const atWreck = (S) => Math.hypot(S.player.x - PLACES.wreck[0], S.player.z - PLACES.wreck[1]) < 24;
 function* trip(api) { // from the switch to the switch
   const { ctx, state } = api, L = state.lamp, P = state.player, f = state.run.flags, V = ctx.THREE.Vector3; yield () => !L.on || state.clock.h > 6.9; if (L.on) return; f.dark = true; ctx.sys.audio?.hush?.(4); yield 3.5; api.caption('the hum stops. Everything it was covering is still there');
+  // they come in quietly, one by one, and stand round the stove with their hands out. When the light is back they go
+  api.run((function* () { const lit = () => L.on; yield 9; for (let i = 0; i < 5 && !lit(); i++) { walksIn(api, i, { stop: lit }); yield 13 + ctx.rng() * 8; } })(), 'to the stove');
   api.run((function* () { yield 16; if (!atWreck(state)) yield api.say('dead.warm', { pos: new V(0, TOP + 1.5, 9) }); })(), 'warm'); let d = null;
   api.run((function* () { yield () => P.boat || state.clock.h > 7; if (!P.boat) return; yield 7; yield api.say('june.n4.rowing'); f.rowed = true; })(), 'rowing');
   api.run((function* () { yield () => atWreck(state) && !P.boat || state.clock.h > 7; if (!atWreck(state)) return; f.boarded = true; api.log('Aboard her. The table is laid. Somebody is winning at cards below.'); const p = ctx.sys.wreck?.patrol?.() || [[PLACES.wreck[0], PLACES.wreck[1]]]; d = ctx.sys.enemies?.spawn?.('diver', { x: p[2]?.[0] ?? p[0][0], z: p[2]?.[1] ?? p[0][1], y: p[0][2], path: p, face: ctx.rng.chance(.25) ? 'elias' : null }); yield () => !atWreck(state) || P.boat; if (d && !d.gone) ctx.sys.enemies?.remove?.(d); })(), 'diver');
@@ -19,7 +21,7 @@ function* washedUp(api) {
 }
 export default {
   title: 'No Fuel', checkpoint: 2.75,
-  setup(api, at) { const f = api.state.run.flags; f.soup = false; f.asked = false; if (!at) { f.dark = f.rowed = f.boarded = f.relit = false; } if (at > 2.77) api.run(trip(api), 'trip'); if (at >= 7) inCellar(api); },
+  setup(api, at) { const f = api.state.run.flags; if (!at) for (const h of api.state.run.hidden) if (h.night === 4 && h.i === 3) h.i = api.ctx.rng.pick([0, 2]);   /* the one with the tape really is dead */ f.soup = false; f.asked = false; if (!at) { f.dark = f.rowed = f.boarded = f.relit = false; } if (at > 2.77) api.run(trip(api), 'trip'); if (at >= 7) inCellar(api); },
   events: [
     { h: .05, id: 'quiet', *run(api) { yield 4; api.caption('the radio is silent'); } },
     { h: .5, id: 'sum', *run(api) { const L = api.state.lamp; const all = Math.round((L.fuel + L.cans * 25 + api.state.clock.h * 10) / 5) * 5; api.log(`${all} litres, and nothing else on the rock. The lamp drinks ten an hour. I have done the sum three times.`); yield 1; api.caption(all === 45 ? 'forty-five litres. The lamp burns ten an hour' : `${all} litres. The lamp burns ten an hour`); } },

@@ -1,5 +1,5 @@
 // The three endings. Each one is a short scene with the camera held, then a card, then the title.
-import { TOP } from '../core/map.js'; import { V, ease, LAMPF, move, card } from './shots.js';
+import { TOP } from '../core/map.js'; import { V, ease, LAMPF, move, card } from './shots.js'; import { walksIn } from './beats.js';
 export { endingTwo } from './rollcall.js';
 // ---- 1. Keep it lit
 export function* endingOne(api) {
@@ -12,7 +12,7 @@ export function* endingOne(api) {
 }
 // opened with too few names: they come in, and nobody knows them
 export function* panic(api, e) {
-  const { ctx, state } = api, S = ctx.sys, E = S.enemies; if (e) E.go(e, 'guest'); yield 1.5; yield api.say('silas.n5.warn', { pos: V(api, .9, TOP + 1.2, -.9) }); for (let i = 0; i < 5; i++) { const q = E?.spawn?.('climber', { angle: Math.PI + (i - 2) * .2, door: true }); void q; api.say('dead.oneofus' + (1 + i % 3), { over: true, pos: V(api, (i - 2) * .6, TOP + 1.5, 6) }); yield 1.4; } api.sound('crowd_panic', { gain: 1 }); yield 4; S.lamp?.trip?.(); state.lamp.on = false; yield 3; yield api.say('silas.n5.turning', { pos: V(api, .9, TOP + 1.2, -.9) }); yield 6; api.endingThree();
+  const { ctx, state } = api, S = ctx.sys, E = S.enemies; if (e) E.go(e, 'guest'); yield 1.5; yield api.say('silas.n5.warn', { pos: V(api, .9, TOP + 1.2, -.9) }); for (let i = 0; i < 5; i++) { walksIn(api, i, { at: [(i - 2) * .9, 6.6 + i % 2] }); api.say('dead.oneofus' + (1 + i % 3), { over: true, pos: V(api, (i - 2) * .6, TOP + 1.5, 6) }); yield 1.4; } api.sound('crowd_panic', { gain: 1 }); yield 4; S.lamp?.trip?.(); state.lamp.on = false; yield 3; yield api.say('silas.n5.turning', { pos: V(api, .9, TOP + 1.2, -.9) }); yield 6; api.endingThree();
 }
 // ---- 3. Lights out. It opens its eye, and it stands up
 export function* endingThree(api) {

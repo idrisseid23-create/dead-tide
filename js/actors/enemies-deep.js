@@ -1,5 +1,5 @@
 // The Diver (Night 4, aboard the wreck) and Captain Crowe (Night 5). Small state machines; the shared rules are in enemies.js.
-import { TOP, FLOOR_H } from '../core/map.js';
+import { TOP, FLOOR_H } from '../core/map.js'; import { groundHeight } from '../world/ground.js';
 const anim = (e, c, o) => e.human?.play?.(c, { loop: true, fade: .3, ...o });
 
 // THE DIVER. Walks straight at whoever is holding a light. Put it out and stand still, and he goes past.
@@ -9,7 +9,7 @@ export const diver = {
   pose(e, api, ctx, s) { anim(e, { patrol: 'diver_walk', hunt: 'diver_walk', hold: 'grab', open: 'diver_fall' }[s ?? e.state]); },
   step(e, dt, api, ctx) {
     const P = ctx.state.player, dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz), same = Math.abs(P.y - e.y) < 2.2, lit = same && P.light > .05 && d < 16; e.sound -= dt; if (e.sound <= 0) { e.sound = 1.6; api.sound(e, 'diver', { gain: .8, ref: 4 }); } P.bubbles = e.state === 'open' ? 0 : same && d < 20 ? Math.min(1, 1.15 - d / 20) : d < 9 ? .25 : 0;   /* before he comes into sight */
-    const go = (x, z, sp) => { const a = x - e.x, b = z - e.z, l = Math.hypot(a, b); if (l < 1e-4) return 0; e.x += a / l * sp * dt; e.z += b / l * sp * dt; e.yaw += Math.atan2(Math.sin(Math.atan2(a, -b) - e.yaw), Math.cos(Math.atan2(a, -b) - e.yaw)) * Math.min(1, dt * 2.5); const f = ctx.sys.wreck?.floorY?.(e.x, e.z, e.y + .3); if (f) e.y += (f - e.y) * Math.min(1, dt * 6); return l; };
+    const go = (x, z, sp) => { const a = x - e.x, b = z - e.z, l = Math.hypot(a, b); if (l < 1e-4) return 0; e.x += a / l * sp * dt; e.z += b / l * sp * dt; e.yaw += Math.atan2(Math.sin(Math.atan2(a, -b) - e.yaw), Math.cos(Math.atan2(a, -b) - e.yaw)) * Math.min(1, dt * 2.5); const f = ctx.sys.wreck?.floorY?.(e.x, e.z, e.y + .3), y = f && Math.abs(f - e.y) < 1.5 ? f : groundHeight(e.x, e.z); /* the ship's deck runs on for ever in that sum: off her, it is the ground */ if (!e.inside && Math.abs(y - e.y) < 1.5) e.y += (y - e.y) * Math.min(1, dt * 6); return l; };
     switch (e.state) {
       case 'patrol': { if (lit || (same && d < 3 && P.speed > .6)) { api.go(e, 'hunt'); break; } const q = e.path[e.k]; if (go(q[0], q[1], .8) < .4) e.k = (e.k + 1) % e.path.length; break; }
       case 'hunt': { if (lit || (same && P.speed > .6 && d < 5)) { e.lx = P.x; e.lz = P.z; e.lost = 0; } else e.lost = (e.lost || 0) + dt; if (d < 1.05 && (lit || P.speed > .6)) { api.wind(e, 'diver', { gain: 1.1 }); if (!e.face) { e.face = true; ctx.sys.audio?.play?.('sting_diver', { bus: 'scare' }); ctx.bus.emit('diver:face', { e }); } api.go(e, 'hold'); break; } if (go(e.lx ?? P.x, e.lz ?? P.z, 1.1) < .5 && e.lost > 2) api.go(e, 'patrol'); break; }

@@ -15,6 +15,7 @@ export default function create(ctx) {
     get on() { return !!E() && !E().over && (S.mode === 'night' || S.mode === 'dawn'); }, get open() { return Object.keys(S.perm.endings || {}).length > 0; }, get n() { return E()?.n || 0; }, get tonight() { return tonight; }, get links() { return E() ? tonight?.links ?? 28 : 28; }, day: D, get weekly() { return D.weekly; },
     get best() { return S.perm.endless || null; }, get saved() { const v = ctx.save.peekRun?.('long'); return v?.run?.endless ? { n: v.run.endless.n, names: v.run.named?.length || 0 } : null; },
     hand: (p = tonight) => p ? [...p.weather, p.trouble, ...(p.rule ? [p.rule] : [])].map(id => ({ id, name: CARD[id].name, text: cardText(id, p), kind: p.rule === id ? 'rule' : p.trouble === id ? 'trouble' : 'weather' })) : [],
+    word: wordFor, ruleName: (id) => CARD[id]?.name || '', dayHand: () => api.hand(plan(D.seed, 1, D.rule)),
     weeklyPage: (n) => PAGE[n] && (S.perm.weekly || []).includes(n) ? { name: PAGE[n][0], text: PAGE[n][1] } : null, score: () => ({ nights: E()?.done || 0, names: run().named.length }),
     start({ seed } = {}) { if (!api.open) return false; api.leave(); ctx.save.use?.('long'); fresh(seed ?? (ctx.flags.seed || ctx.rng() * 4294967295), null); ctx.save.saveRun({ night: 2, h: 0 }); night(1); return true; },
     resume() { api.leave(); ctx.save.use?.('long'); if (!ctx.save.loadRun() || !E()) { ctx.save.use?.('run'); return false; } ctx.rng.seed(run().seed); night(E().n); return true; },

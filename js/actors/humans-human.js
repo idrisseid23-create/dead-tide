@@ -61,7 +61,12 @@ export function createHumanClass(ctx, mats) {
     face(name, v) { for (const m of this.morphs) { const i = m.morphTargetDictionary?.[name]; if (i !== undefined) m.morphTargetInfluences[i] = v; } return this; }
     reach(s, p, k = 1) { const n = 'hand' + s; this.ik[n] = p ? Object.assign(this.ik[n] || { p: V() }, { k }) : null; if (p) this.ik[n].p.copy(p); this.dirty = true; return this; }
     plant(s, p, k = 1) { const n = 'foot' + s; this.ik[n] = p ? Object.assign(this.ik[n] || { p: V() }, { k }) : null; if (p) this.ik[n].p.copy(p); this.dirty = true; return this; }
-    ragdoll(on, o) { if (on) { this.driven = ctx.sys.physics?.ragdoll?.(this, o || {}) || null; return this.driven; } this.driven?.stop?.(); this.driven = null; this.dirty = true; return null; }
+    ragdoll(on, o) { if (on) { this.driven = ctx.sys.physics?.ragdoll?.(this, o || {}) || null; return this.driven; } if (this.driven) { this.driven.stop?.(); this.driven = null; if (!this.dead) this.caught(o?.y); } this.dirty = true; return null; }
+    // after a ragdoll: the same bones in the same place, but the root back on the ground under him and the head along his yaw, so a clip can take over without a jump
+    caught(y) {
+      const H = this.bones.hips, r = this.root, N = this.now, L = this.list, i = this.index.hips; r.updateWorldMatrix(true, true); v1.setFromMatrixPosition(H.matrixWorld); H.getWorldQuaternion(q1); v2.setFromMatrixPosition(this.bones.head.matrixWorld).sub(v1); if (Math.hypot(v2.x, v2.z) > .2) this.yaw = Math.atan2(v2.x, -v2.z);
+      for (let k = 0; k < L.length; k++) L[k].quaternion.toArray(N.q, k * 4); r.position.set(v1.x, y ?? v1.y - .17, v1.z); r.quaternion.setFromAxisAngle(Y, -(this.yaw ?? 0)); r.updateWorldMatrix(true, true); H.parent.getWorldQuaternion(q2).invert().multiply(q1).toArray(N.q, i * 4); N.p.copy(H.parent.worldToLocal(v1)).sub(this.rest[i]); this.was.copy(r.position); this.A.copy(N); this.static = true; this.clip = null; this.clipName = null; this.poseName = null;
+    }
     setLOD(n) { n = clamp(n | 0, 0, 2); if (n === this.lod) return; this.lod = n; for (let i = 0; i < 3; i++) for (const m of this.levels[i]) m.visible = i === n && !m.userData.hide; }
     hideHead(on = true) { for (const m of this.skinned) { const g = m.name + (m.parent?.name || ''); if (g.includes('_head')) { m.userData.hide = on; m.visible = !on && this.levels[this.lod].includes(m); } } return this; }
     dispose() { this.ragdoll(false); this.root.removeFromParent(); for (const m of this.skinned) m.skeleton?.dispose?.(); this.dead = true; }

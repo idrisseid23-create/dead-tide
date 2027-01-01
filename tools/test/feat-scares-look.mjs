@@ -1,5 +1,5 @@
 // Pictures of the small events, as he sees them. node tools/test/feat-scares-look.mjs <sheet name> 1,2,3b,...      Q=medium W=960   -> out/scares/<sheet>.png
-import { open } from './lib.mjs'; import { execSync } from 'child_process'; import { mkdirSync } from 'fs';
+import { open } from './lib.mjs'; import { execSync } from 'child_process'; import { mkdirSync, readFileSync, existsSync } from 'fs';
 // each: night, h, js(H, D, V) run before the picture. look: a point, or from+look. The last frames are drawn with him standing still.
 const S = {
   1: [2, 2.35, `await H.both('kitchen', .5); await H.f(1); await H.adv(1); H.go('bunk'); H.near(H.at('coat_extra'), 1.5, -.5);`],
@@ -50,6 +50,7 @@ const S = {
   42: [3, 3.35, `D.dread.tidy('chain'); H.go('workshop'); H.near(D.dread.things.chain.pos(), 1.5);`],
   ...Object.fromEntries([1, 2, 3, 4, 5].map(n => ['m' + n, [n, 2, `DT.dbg.weather('calm'); await H.adv(1); D.dread.mist.k = .999; H.tp(-30, DT.sys.physics.terrain(-30, 14) + .1, 14); H.look(new V(0, 19, 0)); await H.adv(3); H.zoom(62);`]])),
 };
+if (process.env.MORE && existsSync(process.env.MORE)) Object.assign(S, JSON.parse(readFileSync(process.env.MORE, 'utf8')));   // extra shots: {name: [night, h, js, weather, dark]}
 const sheet = process.argv[2], list = process.argv[3].split(','), W = +(process.env.W || 960), g = await open({ query: `debug&manual&seed=5&q=${process.env.Q || 'medium'}`, width: W, height: Math.round(W * 9 / 16), timeout: 300000 }), files = []; mkdirSync('out/scares', { recursive: true });
 await g.page.evaluate(async () => {
   const M = await import('/tools/test/feat-scares-page.js'), S = DT.state, P = S.player, V = DT.THREE.Vector3; S.perm.seenWarning = S.perm.openingDone = true; DT.bot = { choose: () => 0 }; const H = window.H = M.makeStage(DT); window.D = DT.sys.scares; window.V = V; H.both = async (r, s) => { H.go(r); await H.adv(s); }; let fov = null; const names = ['sailor1', 'sailor2', 'sailor3', 'sailor4', 'sailor5', 'sailor6', 'keeper', 'climber', 'silas', 'wick', 'maud', 'joss']; await DT.sys.humans.load(names);
@@ -59,9 +60,9 @@ await g.page.evaluate(async () => {
 });
 for (const n of list) {
   const s = S[n]; if (!s) { console.log('no shot', n); continue; }
-  const r = await g.page.evaluate(async ([n, night, h, js]) => {
-    const P = DT.state.player; H.fov = 0; DT.sys.scares.sweep(); D.played.clear(); await H.night(night, h); DT.sys.render?.fade?.(0, 0); H.caps.length = 0; DT.state.lamp.beam.locked = false; try { await (0, eval)(`(async () => { ${js} })()`); } catch (e) { return { threw: e.stack }; }
-    DT.state.clock.running = false; const y = P.yaw, q = P.pitch, c = DT.camera; for (let i = 0; i < 14; i++) { P.yaw = y; P.pitch = q; DT.advance(i < 12 ? 1 / 30 : 1 / 60); await null; if (H.fov) { c.fov = H.fov; c.updateProjectionMatrix(); } DT.draw(1 / 30); } DT.state.clock.running = true; const k = DT.renderer.info.render; return { at: [P.x, P.y, P.z].map(v => +v.toFixed(2)), room: P.room, caps: H.caps.map(c => c.x), tris: k.triangles, calls: k.calls };
+  const r = await g.page.evaluate(async ([n, night, h, js, wx, dark]) => {
+    const P = DT.state.player; H.fov = 0; DT.sys.scares.sweep(); D.played.clear(); await H.night(night, h); DT.sys.render?.fade?.(0, 0); H.caps.length = 0; DT.state.lamp.beam.locked = false; P.flash = !dark; if (wx) DT.dbg?.weather?.(wx); await H.adv(1); H.caps.length = 0; try { await (0, eval)(`(async () => { ${js} })()`); } catch (e) { return { threw: e.stack }; }
+    DT.state.clock.running = false; const y = P.yaw, q = P.pitch, c = DT.camera; for (let i = 0; i < 13; i++) { P.yaw = y; P.pitch = q; if (i < 12) DT.advance(1 / 60); await null; if (H.fov) { c.fov = H.fov; c.updateProjectionMatrix(); } if (i === 10) for (let j = 0; j < 4; j++) DT.sys.render.render(.5); DT.draw(1 / 60); } DT.state.clock.running = true; const k = DT.renderer.info.render; return { at: [P.x, P.y, P.z].map(v => +v.toFixed(2)), room: P.room, caps: H.caps.map(c => c.x), tris: k.triangles, calls: k.calls };
   }, [n, ...s]); console.log(n, JSON.stringify(r).slice(0, 500)); await g.shot(`scares/s-${n}`); files.push(`out/scares/s-${n}.png`);
 }
 console.log('errors', JSON.stringify(await g.errors()).slice(0, 1500), g.log.filter(l => !/GL Driver|ReadPix|404/.test(l)).slice(0, 6).join('\n').slice(0, 900)); await g.close(); const c = files.length > 4 ? 3 : Math.min(2, files.length); execSync(`montage -label '%t' ${files.join(' ')} -tile ${c}x -geometry 640x360+3+3 out/scares/${sheet}.png`);

@@ -1,0 +1,11 @@
+window.X = (() => { const S = DT.state, P = S.player, v = { x: 0, y: 0, z: 0 }, V = DT.camera ? new DT.camera.position.constructor() : new DT.THREE.Vector3();
+  const aim = (x, y, z) => { const dx = x - P.x, dy = y - P.y - (P.eye || 1.6), dz = z - P.z; P.yaw = Math.atan2(dx, -dz); P.pitch = Math.max(-1.45, Math.min(1.45, Math.atan2(dy, Math.hypot(dx, dz)))); };
+  return { S, P, s: DT.sys.secrets, aim, at: (x, y, z, yaw = 0, pitch = 0) => DT.sys.player.teleport(x, y, z, yaw * Math.PI / 180, pitch * Math.PI / 180), adv: (s) => DT.advanceA(s), pos: () => [P.x, P.y, P.z].map(k => +k.toFixed(2)),
+    async night(n, h) { DT.sys.night.start(n, { at: h }); await DT.advanceA(2); DT.sys.ui?.close?.(); },
+    face(id) { const it = DT.sys.interact.get(id); if (!it) throw new Error('no spot ' + id); const p = typeof it.pos === 'function' ? it.pos(V) || V : it.pos; aim(p.x, p.y, p.z); return [p.x, p.y, p.z].map(k => +k.toFixed(2)); },
+    // a fair try: stand, look, hold
+    async use(id, more = 0) { const it = DT.sys.interact.get(id); if (!it) return 'no spot ' + id; X.face(id); const can = DT.sys.interact.can(id); if (!can) return 'not allowed ' + id; let got = false; const off = DT.bus.on('interact:done', (m) => { if (m.id === id) got = true; }); const hold = typeof it.hold === 'function' ? it.hold() : it.hold || 0; DT.sys.interact.tryUse(id); await DT.advanceA(hold + .4, () => got); off?.(); DT.sys.interact.stop(); if (more) await DT.advanceA(more); return got ? 'done' : 'out of reach ' + id + ' from ' + X.pos(); },
+    // walk on real input to a point; gives up after max seconds
+    async walk(tx, tz, max = 12, near = .45, o = {}) { let t = 0; const D = DT.sys.input; while (t < max) { const d = Math.hypot(tx - P.x, tz - P.z); if (d < near) break; P.yaw = Math.atan2(tx - P.x, -(tz - P.z)); P.pitch = 0; D.drive({ mx: 0, mz: 1, sprint: false, use: false, crouch: false, ...o }); await DT.advanceA(.1); t += .1; } D.drive(null); await DT.advanceA(.05); return t < max ? +t.toFixed(1) : 'stuck ' + X.pos(); },
+    snd: [], keys: [] }; })();
+{ const a = DT.sys.audio, p0 = a?.play; if (p0) a.play = function (n, o) { X.snd.push([+DT.time.now.toFixed(2), n, o?.gain ?? 1]); return p0.call(a, n, o); }; DT.bus.on('sound:key', (m) => X.keys.push(m.text)); }

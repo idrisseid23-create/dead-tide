@@ -1,5 +1,5 @@
 // Night 3: Storm. Water comes up the well. Then it all stops, and there are ten of them on the sand.
-import { TOP, PLACES } from '../core/map.js'; import { DIST } from '../world/north.js'; import { knocks } from './night1.js'; import { bell, annie, caller, CASTAWAY } from './beats.js';
+import { TOP, PLACES } from '../core/map.js'; import { DIST } from '../world/north.js'; import { knocks } from './night1.js'; import { bell, annie, caller, walksIn, CASTAWAY } from './beats.js';
 // From this night a real castaway sometimes knocks. Turn him away and you hear about it. Hit him and June goes quiet.
 function* castaway(api) {
   const { ctx, state } = api, f = state.run.flags; if (f.castaway || ctx.rng.chance(.35)) return; f.castaway = true; const n = ctx.rng.pick([1, 2]), r = yield* caller(api, { who: 'castaway', model: n === 1 ? 'sailor4' : 'sailor1', lines: CASTAWAY(n), wait: 45 });
@@ -19,7 +19,7 @@ const FAR = 1600, NEAR = 900;       // where the other island lies, metres north
 export default {
   title: 'Storm',
   before(api, at) { DIST[3] = at > .5 ? NEAR : FAR; },
-  setup(api, at) { api.onEnd(() => { DIST[3] = NEAR; }); const f = api.state.run.flags; f.soup = false; f.asked = false; if (!at) { f.castaway = false; } },
+  setup(api, at) { api.onEnd(() => { DIST[3] = NEAR; }); let n = 0; const out = api.ctx.bus.on('flood:drain', () => { const two = !n++; api.caption('the water goes out. Somebody was waiting for the door'); walksIn(api, 0, { at: [2.3, 7.4] }); if (two || api.ctx.rng.chance(.4)) walksIn(api, 1, { at: [-2.6, 8.1] }); }); api.onEnd(() => out?.()); const f = api.state.run.flags; f.soup = false; f.asked = false; if (!at) { f.castaway = false; } },
   events: [
     { h: .03, id: 'greeting', *run(api) { yield 3; yield api.say('june.n3.greeting'); yield 1.5; yield api.say('june.n3.list'); api.log('June’s list: Corran at quarter past eleven. Dunlin at six, if she is still coming.'); yield 3; yield api.say('june.n3.forecast'); } },
     { h: .5, id: 'nearer', *run(api) { // one flash shows it where it was last night. In the dark after that it comes on, and the next flash shows it again

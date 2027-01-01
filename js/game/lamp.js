@@ -4,6 +4,7 @@
 //   beamHits(pos, radius) 0..1 x level      beamOnDeep() 0..1          aim(yaw,pitch) / aimAt(x,y,z) turn there at wheel speed, then stop
 //   lensHits(x,z) 0..1 x level: what the glass does to someone standing in the lamp room, by which way the lens is turned (Crowe)
 //   lock(on)  grab(on)  setOn(on)           handFeed(on)  pour()  wipe(pane)  changeBulb()  breakBulb()  fault()  tap()
+//   blow(n) lightning in the tower: n fuses go (once, on Night 3)
 //   tripFuse() -> fuses left (the Passenger uses this; at 0 the lamp is out until someone resets them)   trip() all at once   resetFuses()
 //   lose20() the light loses a fifth, in a way you can mend (also on 'player:rescued')      addCan(litres) one more can in the shed      dropCan()
 //   climb -> { mode, speed, every, breakGlass } what the dead do at this light (see lamp-rules.js CLIMB)
@@ -18,11 +19,12 @@ import { makeProps } from './lamp-props.js';
 import { setCarry } from './lamp-spots.js';
 // Engine faults come between the pushes, never on top of one (game hours)
 const FAULT = { 2: [[2.7, 5], [6.5, 7.2]], 3: [[2.2, 2.7], [4.2, 7]], 4: [[1.9, 2.4]], 5: [[1.1, 1.9]] };
-const NIGHT_KEYS = ['on', 'level', 'bulbs', 'spare', 'fuel', 'fuelMax', 'cans', 'hand', 'handOn', 'fault', 'gen', 'breaker', 'fuses', 'winch', 'loose', 'mirrorUsed', 'derrick', 'canL', 'canStock', 'tugs', 'bulbAt', 'bulbClock', 'faultAt'];
+const BLOWN = [1.5, 1.9];      // Night 3: lightning finds the tower, and two of the four fuses go
+const NIGHT_KEYS = ['fuseAt', 'on', 'level', 'bulbs', 'spare', 'fuel', 'fuelMax', 'cans', 'hand', 'handOn', 'fault', 'gen', 'breaker', 'fuses', 'winch', 'loose', 'mirrorUsed', 'derrick', 'canL', 'canStock', 'tugs', 'bulbAt', 'bulbClock', 'faultAt'];
 
 export default function create(ctx) {
   const S = ctx.state, L = S.lamp, bus = ctx.bus;
-  Object.assign(L, { cap: 1, handOn: false, fuses: LAMP.fuses, winch: { at: 'none', L: 0 }, loose: [], fix: { stage: 0, hits: 0, t: 0 }, tugs: 0, shown: 0, mirrorUsed: {}, derrick: false, canL: 0, canStock: [25, 25, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0], roping: false, bulbAt: 4, bulbClock: 0, faultAt: [] });
+  Object.assign(L, { cap: 1, handOn: false, fuses: LAMP.fuses, winch: { at: 'none', L: 0 }, loose: [], fix: { stage: 0, hits: 0, t: 0 }, tugs: 0, shown: 0, mirrorUsed: {}, derrick: false, canL: 0, canStock: [25, 25, 25, 0, 0, 0, 0, 0, 0, 0, 0, 0], roping: false, bulbAt: 4, bulbClock: 0, faultAt: [], fuseAt: 99 });
   const beam = makeBeam(ctx); let jobs, props, lastPct = -1, low = false, wasLit = false;
 
   const api = {
@@ -39,6 +41,7 @@ export default function create(ctx) {
       L.bulbClock = 0; L.bulbAt = nextBulb(); L.faultAt.length = 0;
       // about one engine fault a night from Night 2, never in the first hour, never while Night 4's lamp is meant to be off
       const W = FAULT[S.run.night]; if (W) { const w = rng.pick ? rng.pick(W) : W[rng.int(0, W.length - 1)]; L.faultAt.push(rng.range(w[0], w[1])); if (w === W[0] && W.length > 1 && rng.chance(.25)) L.faultAt.push(rng.range(W[1][0], W[1][1])); }
+      L.fuseAt = S.run.night === 3 ? BLOWN[0] + (BLOWN[1] - BLOWN[0]) * ((S.run.seed >>> 5) % 97) / 97 : 99;
       beam.reset(); L.level = lightLevel(L); L.shown = L.level; lastPct = -1; low = false; wasLit = L.level > 0;
     },
     fixed(dt) {
@@ -73,6 +76,10 @@ export default function create(ctx) {
     // ---- power
     setOn(on) { if (L.on === on) return; L.on = on; ctx.sys.audio?.play?.('switch'); },
     tripFuse() { if (L.fuses > 0) L.fuses--; if (L.fuses === 0) L.breaker = true; bus.emit('lamp:fuse', { left: L.fuses }); return L.fuses; },
+    blow(n = 2) { // struck. The glass holds, the fuses do not
+      const b = (S.run.seed % 628) / 100, p = new ctx.THREE.Vector3(.9, 26.6, 2.3); ctx.sys.weather?.strike?.(0, b, { tower: true }); for (let i = 0; i < n; i++) ctx.after(.12 + i * .5, () => { api.tripFuse(); ctx.sys.audio?.play?.('switch', { pos: p, gain: 1, rate: .7 }); ctx.sys.particles?.burst?.('sparks', p, { n: 14 }); });
+      ctx.after(1.6, () => bus.emit('sound:key', { text: 'two sharp cracks from the room below the lamp' }));
+    },
     trip() { L.breaker = true; bus.emit('lamp:fuse', { left: 0 }); },
     resetFuses() { L.breaker = false; L.fuses = LAMP.fuses; bus.emit('lamp:fuse', { left: L.fuses }); },
     fault() { if (L.fault || !L.gen) return false; L.fault = true; L.fix.stage = 0; bus.emit('gen:fault'); return true; },
@@ -113,6 +120,7 @@ export default function create(ctx) {
       if (L.fuel < LAMP.fuelLow && !low) { low = true; bus.emit('fuel:low'); } else if (L.fuel >= LAMP.fuelLow) low = false;
     }
     if (L.level > 0) { L.bulbClock += dh; if (L.bulbClock >= L.bulbAt) { L.bulbClock = 0; L.bulbAt = nextBulb(); api.breakBulb(); } }
+    if (S.clock.h >= L.fuseAt && L.fuses === LAMP.fuses && !L.breaker) { const late = S.clock.h > L.fuseAt + .5; L.fuseAt = 99; if (!late) api.blow(2); }
     if (L.faultAt.length && S.clock.h >= L.faultAt[0]) { L.faultAt.shift(); api.fault(); }
   }
   function beatStep(dt) { const f = L.fix; f.t += dt; if (f.t >= LAMP.beat) { f.t -= LAMP.beat; bus.emit('gen:beat'); } }
