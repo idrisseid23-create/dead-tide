@@ -61,8 +61,8 @@ export default function create(ctx) {
     const q = ctx.quality; sizePool(); beam.shadow.mapSize.set(q.beamMap, q.beamMap); flash.shadow.mapSize.set(q.flashMap, q.flashMap);
     moon.castShadow = q.moonMap > 0; if (q.moonMap) moon.shadow.mapSize.set(q.moonMap, q.moonMap); age.beam = age.flash = age.moon = 999;
   }
-  const flickerOf = (h, t) => { const f = h.flicker; if (!f) return 1; const s = h.seed;
-    if (f === 'fire') return .82 + .2 * wob(t * .9, s) + .08 * wob(t * 2.6, s + 1); if (f === 'tube') return wob(t * .7, s) > .62 && wob(t * 6, s) > 0 ? .25 : .97 + .03 * Math.sin(t * 90); if (f === 'gen') return .93 + .07 * Math.sin(t * 27) + .05 * wob(t, s); if (f === 'bulb') return .97 + .03 * wob(t * 1.4, s) - (wob(t * .31, s) > .86 ? .35 : 0);
+  const flickerOf = (h, t) => { const f = h.flicker; if (!f) return 1; const s = h.seed, A = ctx.state.weather, w = h.room ? 0 : Math.min(1, (A.now || 0) / 20); // a flame outdoors ducks and gutters with the gusts
+    if (f === 'fire') return .82 + .2 * wob(t * .9, s) + .08 * wob(t * 2.6, s + 1) - w * (.22 * A.gust - .24 * wob(t * 1.9, s + 2)); if (f === 'tube') return wob(t * .7, s) > .62 && wob(t * 6, s) > 0 ? .25 : .97 + .03 * Math.sin(t * 90); if (f === 'gen') return .93 + .07 * Math.sin(t * 27) + .05 * wob(t, s); if (f === 'bulb') return .97 + .03 * wob(t * 1.4, s) - (wob(t * .31, s) > .86 ? .35 : 0);
     return 1 - f * (.3 + .35 * wob(t, s)); };
 
   // ---- shared little vectors

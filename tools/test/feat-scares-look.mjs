@@ -2,14 +2,14 @@
 import { open } from './lib.mjs'; import { execSync } from 'child_process'; import { mkdirSync, readFileSync, existsSync } from 'fs';
 // each: night, h, js(H, D, V) run before the picture. look: a point, or from+look. The last frames are drawn with him standing still.
 const S = {
-  1: [2, 2.35, `await H.both('kitchen', .5); await H.f(1); await H.adv(1); H.go('bunk'); H.near(H.at('coat_extra'), 1.5, -.5);`],
+  1: [2, 2.35, `await H.both('kitchen', .5); await H.f(1); await H.adv(1); const c = H.at('coat_extra'); H.tp(c.x + .3, 18, c.z + 2); H.look(c.clone().setY(19.1));`],
   2: [1, 2.35, `H.go('bunk'); DT.state.player.flash = true; const q = D.kit.nearWindow(); H.near(q.p, 1.7); await H.f(2); for (let i = 0; i < 400 && !(D.props.made.torch?.visible && D.props.made.torch.scale.x > 1.42); i++) await H.adv(1 / 60);`],
   3: [1, 2.35, `await H.both('radio', .5); await H.f(3); await H.adv(.2); H.tp(.2, 7.2, 2.3); H.look(new V(-.6, 7.5, -1.6));`],
   '3b': [1, 2.35, `await H.both('radio', .5); await H.f(3); await H.adv(.2); H.tp(-2.2, 7.2, .4); H.look(new V(-.5, 7.5, -1.7));`],
   5: [2, 2.35, `await H.both('kitchen', .5); await H.f(5); const p = D.lastPath; H.tp(-Math.sin(p.a) * 1.5, H.Y[p.room], Math.cos(p.a) * 1.5); if (!(DT.sys.physics.groundAt(DT.state.player.x, DT.state.player.z, H.Y[p.room] + .3) > H.Y[p.room] - .05)) H.go(p.room); H.look(p.mid.clone().setY(p.mid.y + .55));`],
-  6: [2, 2.35, `await H.f(6); await H.adv(3); const s = D.lastShape; H.tp(s.x - 2.6, s.y + .1, s.z + .6); H.look(new V(s.x, s.y, s.z));`],
-  7: [1, 2.35, `const L = DT.state.lamp; L.bulbs[0] = 0; L.spare = 3; H.tp(.95, 28.8, -.95); const p = H.at('bulb_change'); H.look(p); D.event(7).armed = true; await H.adv(.5); DT.sys.interact.tryUse('lamp.bulb'); await H.stare(p, 2, () => DT.sys.input.drive?.({ use: true }));`],
-  '7b': [1, 2.35, `H.tp(.95, 28.8, -.95); H.face('lamp_bulb_1'); DT.state.lamp.on = false; await H.f(7); await H.adv(3); H.zoom(18);`],
+  6: [2, 2.35, `await H.f(6); await H.adv(3); const s = D.lastShape; H.tp(s.x - 1.9, s.y + .1, s.z + .5); H.look(new V(s.x, s.y, s.z)); await H.adv(1);`],
+  7: [1, 2.35, `const L = DT.state.lamp; L.bulbs[0] = 0; L.spare = 3; H.tp(.95, 28.8, -.95); const p = H.at('bulb_change'); H.look(p); D.event(7).armed = true; await H.adv(.5); DT.sys.interact.tryUse('lamp.bulb'); await H.stare(p, 2, () => DT.sys.input.drive?.({ use: true })); H.hold = true;`],
+  '7b': [1, 2.35, `H.tp(.95, 28.8, -.95); const p = H.at('lamp_bulb_1'); p.y += .2; H.look(p); await H.f(7); await H.adv(3);`],
   9: [1, 2.35, `H.tp(3.3, 28.9, 0, 90, -25); await H.adv(.5); DT.state.lamp.beam.locked = true; DT.state.lamp.beam.yaw = 1.0; await H.f(9); await H.adv(1); H.sweep(1.57);`],
   '9b': [1, 2.35, `H.shore(); await H.f(9); await H.adv(.3); H.sweepTo(() => D.heads.list[0]); await H.adv(.2);`],
   '9c': [1, 2.35, `H.shore(); await H.f(9); for (let k = 0; k < 3; k++) { H.sweepTo(() => D.heads.list[0]); await H.adv(.5); DT.state.lamp.beam.yaw += 1.5; await H.adv(2.2); } H.sweepTo(() => D.heads.list[0]); await H.adv(.1); H.look(new V(D.heads.list[0].x, .2, D.heads.list[0].z));`],
@@ -17,7 +17,7 @@ const S = {
   '11b': [2, 2.35, `H.store(4); await H.both('kitchen', .5); await H.f(11); await H.adv(.5); const p = D.lastPlace; H.tp(p.x - .9, 1.85, p.z + 1.1); H.look(p); await H.adv(1);`],
   13: [2, 2.35, `await H.both('kitchen', .5); await H.f(13); H.go('watch'); H.near(H.at('photo_7'), 1.1);`],
   '13b': [2, 2.35, `H.go('watch'); H.near(H.at('photo_7'), 1.1);`],
-  14: [2, 5.1, `await H.f(14); await H.adv(.5); H.tp(-5.4, 1.95, 46.4); H.look(new V(-6, .7, 50.6)); await H.adv(1);`],
+  14: [2, 5.1, `await H.f(14); await H.adv(.5); H.tp(-6.6, 1.95, 48.2); H.look(new V(-6, .3, 51)); await H.adv(1);`],
   15: [2, 2.35, `const a = .8; H.tp(Math.sin(a) * 26, DT.sys.physics.terrain(Math.sin(a) * 26, -Math.cos(a) * 26) + .1, -Math.cos(a) * 26); await H.f(15); H.look(D.lastPlace.clone().setY(30.2)); await H.adv(1); H.zoom(24);`],
   '15w': [2, 2.35, `const a = .8; H.tp(Math.sin(a) * 26, DT.sys.physics.terrain(Math.sin(a) * 26, -Math.cos(a) * 26) + .1, -Math.cos(a) * 26); await H.f(15); H.look(D.lastPlace.clone().setY(30.2)); await H.adv(1);`],
   17: [2, 2.35, `H.go('kitchen'); H.near(H.at('sink_hair'), 1.15, .35); await H.f(17); await H.adv(6.5);`],
@@ -61,8 +61,9 @@ await g.page.evaluate(async () => {
 for (const n of list) {
   const s = S[n]; if (!s) { console.log('no shot', n); continue; }
   const r = await g.page.evaluate(async ([n, night, h, js, wx, dark]) => {
-    const P = DT.state.player; H.fov = 0; DT.sys.scares.sweep(); D.played.clear(); await H.night(night, h); DT.sys.render?.fade?.(0, 0); H.caps.length = 0; DT.state.lamp.beam.locked = false; P.flash = !dark; if (wx) DT.dbg?.weather?.(wx); await H.adv(1); H.caps.length = 0; try { await (0, eval)(`(async () => { ${js} })()`); } catch (e) { return { threw: e.stack }; }
-    DT.state.clock.running = false; const y = P.yaw, q = P.pitch, c = DT.camera; for (let i = 0; i < 13; i++) { P.yaw = y; P.pitch = q; if (i < 12) DT.advance(1 / 60); await null; if (H.fov) { c.fov = H.fov; c.updateProjectionMatrix(); } if (i === 10) for (let j = 0; j < 4; j++) DT.sys.render.render(.5); DT.draw(1 / 60); } DT.state.clock.running = true; const k = DT.renderer.info.render; return { at: [P.x, P.y, P.z].map(v => +v.toFixed(2)), room: P.room, caps: H.caps.map(c => c.x), tris: k.triangles, calls: k.calls };
+    const P = DT.state.player; H.fov = 0; H.hold = false; DT.sys.scares.sweep(); D.played.clear(); await H.night(night, h); DT.sys.render?.fade?.(0, 0); H.caps.length = 0; DT.state.lamp.beam.locked = false; P.flash = !dark; if (wx ?? (night === 2)) DT.dbg?.weather?.(wx || 'mist');   // Night 2 is thick fog until two: the pictures are taken in the thin hour
+ await H.adv(1); H.caps.length = 0; try { await (0, eval)(`(async () => { ${js} })()`); } catch (e) { return { threw: e.stack }; }
+    DT.state.clock.running = false; const y = P.yaw, q = P.pitch, c = DT.camera; for (let i = 0; i < 13; i++) { P.yaw = y; P.pitch = q; if (H.hold) DT.sys.input.drive?.({ use: true }); if (i < 12) DT.advance(1 / 60); await null; if (H.fov) { c.fov = H.fov; c.updateProjectionMatrix(); } if (i === 10) for (let j = 0; j < 4; j++) DT.sys.render.render(.5); DT.draw(1 / 60); } DT.state.clock.running = true; for (const e of document.querySelectorAll('div,span')) if (!e.children.length && /^Click to look|^\d+(:\d+)? [ap]m$/.test(e.textContent)) e.style.visibility = 'hidden'; const k = DT.renderer.info.render; return { at: [P.x, P.y, P.z].map(v => +v.toFixed(2)), room: P.room, caps: H.caps.map(c => c.x), tris: k.triangles, calls: k.calls };
   }, [n, ...s]); console.log(n, JSON.stringify(r).slice(0, 500)); await g.shot(`scares/s-${n}`); files.push(`out/scares/s-${n}.png`);
 }
 console.log('errors', JSON.stringify(await g.errors()).slice(0, 1500), g.log.filter(l => !/GL Driver|ReadPix|404/.test(l)).slice(0, 6).join('\n').slice(0, 900)); await g.close(); const c = files.length > 4 ? 3 : Math.min(2, files.length); execSync(`montage -label '%t' ${files.join(' ')} -tile ${c}x -geometry 640x360+3+3 out/scares/${sheet}.png`);

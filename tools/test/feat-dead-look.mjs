@@ -1,6 +1,6 @@
 // Pictures for the "dead" area: people, enemies, ships, hits, in the real game with the real light.
 // node tools/test/feat-dead-look.mjs <name> '<json list>' | @file.json     Q=low|medium|high W=640 C=columns
-// shot: { n, night, h, restart, js (async page code, runs once; set window.T = things to keep), cam:[x,y,z] or js expression string, look:[..] or expression, fov, t: seconds to run first, flash, at:[x,y,z,yawDeg] player, ui: false hides words }
+// shot: { n, night, h, restart, js (async page code, runs once; set window.T = things to keep), cam:[x,y,z] or js expression string, look:[..] or expression, fov, t: seconds to run first, flash, at:[x,y,z,yawDeg] player, ui: true shows the words and the gauge }
 import { open } from './lib.mjs'; import { execSync } from 'child_process'; import fs from 'fs';
 const name = process.argv[2], arg = process.argv[3], shots = JSON.parse(arg[0] === '@' ? fs.readFileSync(arg.slice(1), 'utf8') : arg), W = +(process.env.W || 640), H = Math.round(W * 9 / 16);
 const g = await open({ query: `debug&manual&seed=${process.env.SEED || 5}&q=${process.env.Q || 'low'}`, width: W, height: H, timeout: 300000 }); const files = []; const t0 = Date.now();
@@ -15,7 +15,7 @@ for (const s of shots) {
     if (s.t) step(Math.round(s.t * 30)); const place = () => { if (!s.cam) return; const p = V(ev(s.cam)), l = V(ev(s.look)), dx = l.x - p.x, dy = l.y - p.y, dz = l.z - p.z; D.dbg.camera(p.x, p.y, p.z, Math.atan2(dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))); c.fov = s.fov || 50; c.updateProjectionMatrix(); }; if (s.cam) place(); else { D.dbg.camera(); }
     for (let i = 0; i < (s.settle ?? 6); i++) { place(); if (s.still) D.draw(0); else step(1, true); } if (s.snap !== false) D.sys.render?.snapExposure?.(); D.draw(s.still ? 0 : 1 / 60); const i = D.renderer.info.render; return { out, tris: i.triangles, calls: i.calls, en: D.state.enemies.map(e => e.type + ':' + e.state) };
   }, s).catch(e => ({ threw: e.message.slice(0, 500) }));
-  const f = await g.shot(`dead/${name}-${s.n}`); files.push(f); console.log(s.n, ((Date.now() - t0) / 1000).toFixed(0) + 's', JSON.stringify(info));
+  await g.page.evaluate((on) => { const u = document.getElementById('ui'); if (u) u.style.visibility = on ? '' : 'hidden'; }, !!s.ui); const f = await g.shot(`dead/${name}-${s.n}`); files.push(f); console.log(s.n, ((Date.now() - t0) / 1000).toFixed(0) + 's', JSON.stringify(info));
 }
 console.log('errors', JSON.stringify(await g.errors()).slice(0, 1500), g.log.filter(l => !/GL Driver|ReadPix|swiftshader/i.test(l)).slice(0, 8).join('\n').slice(0, 1500)); await g.close();
 const c = +(process.env.C || Math.min(3, files.length)); execSync(`montage ${files.join(' ')} -tile ${c}x -geometry ${W}x${H}+3+3 out/dead/${name}.png`);

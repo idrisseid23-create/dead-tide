@@ -6,7 +6,7 @@ export function* talk(api, line, options, replies) { yield api.say(line); const 
 // the cellar: three knocks, slow and polite. One run in fifty it is four (scare 36), once. under: the water is over the trapdoor
 export function* knocks(api, n = 3, { under = false, quiet = false } = {}) {
   const { ctx, state } = api, p = new ctx.THREE.Vector3(1.6, TOP - .4, 1.4); ctx.sys.tower?.anchor?.('trapdoor', p); if (under) p.y -= 1.2; ctx.sys.audio?.duck?.(quiet ? 5 : 8); yield 1.5; const four = n === 3 && state.run.seedRoll?.four && !state.run.scares.includes(36); if (four) { n = 4; state.run.scares.push(36); ctx.bus.emit('scare', { n: 36 }); }
-  for (let i = 0; i < n; i++) { api.sound('knock_cellar', { pos: p, gain: under ? .9 : 1.1, ref: 6, rate: under ? .68 : 1 }); if (under) { api.sound('bubbles', { pos: p, gain: .5, ref: 4, delay: .15 }); ctx.sys.particles?.burst?.('bubbles', p, { n: 10, spread: .6 }); } ctx.bus.emit('knock', { n: i + 1, of: n, under }); if (!i) api.caption(under ? 'three knocks, from under the water' : n === 4 ? 'four knocks, below' : 'three knocks, below'); yield 1.7; }
+  for (let i = 0; i < n; i++) { api.sound('knock_cellar', { pos: p, gain: under ? .9 : 1.1, ref: 6, rate: under ? .68 : 1 }); if (under) { api.sound('bubbles', { pos: p, gain: .5, ref: 4, delay: .15 }); ctx.sys.particles?.burst?.('bubbles', p, { n: 10, spread: .6 }); } ctx.bus.emit('knock', { n: i + 1, of: n, under }); if (!i) api.caption(under ? (n === 4 ? 'four' : 'three') + ' knocks, from under the water' : n === 4 ? 'four knocks, below' : 'three knocks, below'); yield 1.7; }
   state.run.flags.knocking = ctx.time.now + 75;
 }
 // Annie, sitting at the end of the dock with her back to you.

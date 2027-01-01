@@ -21,9 +21,9 @@ export function outEvents(ctx, D, K, X, add) {
     } }); }
   // 9 a head in the water, closer after every sweep of the light, then gone
   { let glow = null; const off = () => { D.heads.hide(); glow?.remove?.(); glow = null; }, near = () => high() || P.room === 'outside' && Math.abs(coast(P.x, P.z)) < 16; add(9, 1, .2, { bg: true, off, can: () => S.lamp.on && S.lamp.level > .1 && near() && !D.heads.on && !!water(), *run(forced) {
-    const w0 = water(); if (!w0) return; const a = w0.a, sx = Math.sin(a), sz = -Math.cos(a); D.lastHeads = []; glow = spill(0, 2, 0, 10);
+    const w0 = water(); if (!w0) return; const a = w0.a, sx = Math.sin(a), sz = -Math.cos(a); D.lastHeads = []; glow = spill(0, 2, 0, high() ? 15 : 10);
     for (const far of high() ? [40, 27, 15, 6] : [44, 24, 11, 4.5]) { const x = w0.x + sx * far, z = w0.z + sz * far, q = { x, y: .2, z }; D.heads.at(x, z, Math.atan2(P.x - x, -(P.z - z))); D.lastHeads.push({ x: +x.toFixed(1), z: +z.toFixed(1), far: +Math.hypot(x - P.x, z - P.z).toFixed(1) }); const t0 = D.clock;
-      if (glow) { const k = high() ? .012 : .05; glow.pos.set(x + (P.x - x) * k, high() ? 3.4 : 2.6, z + (P.z - z) * k); }; const swept = () => { if (glow) { let d = ang(q) - S.lamp.beam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); glow.intensity = S.lamp.on ? 46 * S.lamp.level * Math.exp(-((d / .16) ** 2)) : 0; } return K.lit(q, .1); };
+      if (glow) { const k = high() ? .012 : .05; glow.pos.set(x + (P.x - x) * k, high() ? 3.4 : 2.6, z + (P.z - z) * k); }; const swept = () => { if (glow) { let d = ang(q) - S.lamp.beam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); glow.intensity = S.lamp.on ? (high() ? 170 : 46) * S.lamp.level * Math.exp(-((d / .16) ** 2)) : 0; } return K.lit(q, .1); };
       const ok = yield* K.wait(swept, 75, 1 / 30); if (!ok && !forced) break; yield* K.wait(() => { swept(); return !K.lit(q, .3) && D.clock - t0 > 1.5; }, 30, 1 / 30); } off();
   } }); }
   function water() { // the nearest sea in front of him: where it starts (a metre off the rock) and which way it lies. From high up it keeps out of the line from the lamp through his own head, or the passing light would blind him to it

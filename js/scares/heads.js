@@ -17,7 +17,7 @@ export function makeHeads(ctx) {
   }
   function rings() { // a soft disc that lies on the waves, with three broken rings of foam
     const n = 128, d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = (x + .5) / n * 2 - 1, v = (y + .5) / n * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u), w = r + .02 * Math.sin(a * 5 + r * 9) + .012 * Math.sin(a * 13 + 2), b = .55 + .45 * Math.sin(a * 7 + w * 20) * Math.sin(a * 3 + 1), k = (Math.exp(-(((w - .2) / .05) ** 2)) + .75 * Math.exp(-(((w - .47) / .04) ** 2)) * b + .5 * Math.exp(-(((w - .76) / .045) ** 2)) * b) * step(1, .8, r), i = (y * n + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 255 * Math.min(1, k); }
-    const tx = new THREE.DataTexture(d, n, n); tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true; const g = new THREE.PlaneGeometry(4.4, 4.4, 7, 7).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, color: 0x9fb0ac, roughness: .9, metalness: 0, transparent: true, depthWrite: false, opacity: .5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.frustumCulled = false; o.name = 'rings in the water'; o.renderOrder = 3; ctx.scene.add(o); return o;
+    const tx = new THREE.DataTexture(d, n, n); tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.needsUpdate = true; const g = new THREE.PlaneGeometry(4.4, 4.4, 7, 7).rotateX(-Math.PI / 2), o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tx, color: 0xc2cdc8, roughness: .9, metalness: 0, transparent: true, depthWrite: false, opacity: .7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); o.frustumCulled = false; o.name = 'rings in the water'; o.renderOrder = 3; ctx.scene.add(o); return o;
   }
   const gone = () => { man?.dispose?.(); man = null; if (ring) ring.visible = false; };
   return {
@@ -33,7 +33,7 @@ export function makeHeads(ctx) {
     },
     hide() { on = false; list.length = 0; gone(); if (mesh) mesh.visible = false; },
     update(dt) {
-      if (!on) return; t += dt; if (man) { const h = list[0], y = ctx.sys.ocean?.height?.(h.x, h.z) ?? 0; man.root.position.set(h.x, y - tall + .075 + Math.sin(t * .7) * .012, h.z); const a = ring.geometry.attributes.position, k = .86 + .14 * Math.sin(t * .55); ring.scale.set(k, 1, k); ring.material.opacity = .42 + .14 * Math.sin(t * .55 + 2); for (let i = 0; i < a.count; i++) a.setY(i, (ctx.sys.ocean?.height?.(h.x + a.getX(i) * k, h.z + a.getZ(i) * k) ?? 0) + .035); a.needsUpdate = true; return; } if (!mesh?.visible) return;
+      if (!on) return; t += dt; if (man) { const h = list[0], y = ctx.sys.ocean?.height?.(h.x, h.z) ?? 0; man.root.position.set(h.x, y - tall + .075 + Math.sin(t * .7) * .012, h.z); const a = ring.geometry.attributes.position, k = .86 + .14 * Math.sin(t * .55); ring.scale.set(k, 1, k); ring.material.opacity = .62 + .14 * Math.sin(t * .55 + 2); for (let i = 0; i < a.count; i++) a.setY(i, (ctx.sys.ocean?.height?.(h.x + a.getX(i) * k, h.z + a.getZ(i) * k) ?? 0) + .035); a.needsUpdate = true; return; } if (!mesh?.visible) return;
       for (let i = 0; i < mesh.count; i++) { const h = list[i]; if (!h) continue; const y = ctx.sys.ocean?.height?.(h.x, h.z) ?? 0; p.set(h.x, y + .05 - h.dip + Math.sin(t * .7 + h.k * 9) * .015, h.z); e.set(.04 + h.k * .05, -h.yaw, (h.k - .5) * .14); q.setFromEuler(e); s.setScalar(.95 + h.k * .12); m.compose(p, q, s); mesh.setMatrixAt(i, m); } mesh.instanceMatrix.needsUpdate = true;
     },
   };

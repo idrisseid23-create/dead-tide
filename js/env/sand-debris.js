@@ -1,5 +1,5 @@
 // What lies on the sand: pebbles, black mussel shells, broken shell and clumps of dark weed along the wash lines.
-// Three kinds, each drawn twice: full shapes within about 3 m, much simpler ones further out. They sit on the moving sand (height read from the sand maps) and loose ones roll up and back
+// After a storm (storm = true) there is a second, heavier line of weed and shell higher up. Three kinds, each drawn twice: full shapes within about 3 m, much simpler ones further out. They sit on the moving sand (height read from the sand maps) and loose ones roll up and back
 // with each wave. Only pieces near the eye are sent to the graphics card, from lists sorted by 2 m squares.
 import * as THREE from 'three';
 import { makeRng } from '../core/rng.js'; import { noise, coast, beachAt } from '../world/ground.js'; import { SAND_GLSL } from './sand-mat.js'; import { X0, Z0 } from './sand-field.js';
@@ -18,11 +18,12 @@ function weedGeo(far) { // a mat of wet strands like hair, combed by the last wa
 }
 const wrack = (z, i) => 1.15 * i + 1.7 + (noise(z * .9 + i * 9, 2) - .5) * 1.3; // the same wash lines the sand material draws
 export function createDebris(ctx, U, sw) {
-  const rng = makeRng(4107), kinds = [], spots = { pebble: [], shell: [], weed: [] }, xOf = (d, z) => { let x = 46.5; while (x > X0 + 1 && coast(x, z) < d) x -= .12; return x; };
-  const put = (k, x, z, size, loose) => { if (x > X0 + .5 && beachAt(x, z) > .75) spots[k].push([x, z, size, k === 'weed' ? (rng.chance(.7) ? 1.5708 + (rng() - .5) * 1.3 : rng() * 6.283) : rng() * 6.283, rng(), rng(), loose, rng()]); };
+  const rng = makeRng(4107), kinds = [], spots = { pebble: [], shell: [], weed: [] }; let late = 0; const xOf = (d, z) => { let x = 46.5; while (x > X0 + 1 && coast(x, z) < d) x -= .12; return x; };
+  const put = (k, x, z, size, loose) => { if (x > X0 + .5 && beachAt(x, z) > .75) spots[k].push([x, z, size, k === 'weed' ? (rng.chance(.7) ? 1.5708 + (rng() - .5) * 1.3 : rng() * 6.283) : rng() * 6.283, rng(), rng(), loose, rng(), late]); };
   for (let n = 0; n < 420; n++) { const z = rng.range(-3, 25), line = rng.chance(.62), d = line ? wrack(z, rng.int(0, 2)) - .6 + rng.range(-.25, .25) : rng.range(-2.2, 12.5), x = xOf(d, z), m = rng.int(3, 15), sp = rng.range(.10, .55); for (let i = 0; i < m; i++) { const q = rng(); put('pebble', x + (rng() - .5) * sp, z + (rng() - .5) * sp * 2.4, .004 + q * q * q * .030, d < 3.4 && q < .8 ? rng() : 0); } }
   for (let n = 0; n < 520; n++) { const z = rng.range(-3, 25), d = rng.chance(.7) ? wrack(z, rng.int(0, 2)) - .6 + rng.range(-.12, .12) : rng.range(-1, 11); put('shell', xOf(d, z), z, rng.range(.022, .062), d < 2.6 ? rng() * .8 : 0); }
   for (let n = 0; n < 250; n++) { const z = rng.range(-3, 25), d = rng.chance(.8) ? wrack(z, rng.int(0, 2)) - .6 + rng.range(-.15, .15) : rng.range(-1.5, 6); put('weed', xOf(d, z), z, rng.range(.28, .8), d < 2.4 ? rng() * .5 : 0); }
+  late = 1; for (let n = 0; n < 230; n++) { const z = rng.range(-3, 25), heap = .5 + .5 * Math.sin(z * .9 + 2 * Math.sin(z * .37)); if (rng() > .25 + heap) continue; put('weed', xOf(3.5 + rng.range(-.35, .35) + .5 * heap, z), z, rng.range(.45, 1.15), 0); if (rng.chance(.5)) put('shell', xOf(3.6 + rng.range(-.3, .3), z), z, rng.range(.03, .07), 0); } late = 0;
   const mat = (kind) => { const m = new THREE.MeshStandardMaterial({ name: 'sand ' + kind, side: kind === 'pebble' ? THREE.FrontSide : THREE.DoubleSide, roughness: .6 }); m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, sw.SWASH_UNIFORMS); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${sw.SWASH_GLSL}${SAND_GLSL}\nattribute vec4 iA,iB; uniform float uRainW; varying vec3 vL; varying vec4 vI;`)
       .replace('#include <beginnormal_vertex>', `float cy=cos(iA.w),sy=sin(iA.w); mat3 R=mat3(cy,0.,sy,0.,1.,0.,-sy,0.,cy); vec2 c0=iA.xy; float cd=sBase(c0).y, e=swash(c0.y), cv=smoothstep(0.,1.3,e-cd), sh=iB.z*cv*.5; c0.x-=sh; c0.y+=sin(iB.w*40.)*sh*.3;
@@ -35,19 +36,20 @@ ${kind === 'pebble' ? 'float ra=sh/iA.z; mat3 Q=mat3(cos(ra),sin(ra),0.,-sin(ra)
           : 'vec3 c=mix(vec3(.034,.035,.019),vec3(.062,.038,.021),vI.x); c*=.6+.8*pN(vL*vec3(33.,9.,33.)); c=mix(c,vec3(.029,.034,.024),step(.7,vI.y)); gR=mix(.42,.16,vI.z); diffuseColor.rgb=c*mix(.55,.34,vI.z);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gR;'); if (kind === 'weed') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal*=faceDirection;'); }; // thin strands are lit the same from both sides
   m.customProgramCacheKey = () => 'sanddebris4' + kind; return m; };
-  for (const [kind, geos, caps] of [['pebble', [pebbleGeo(), pebbleGeo(true)], [240, 760]], ['shell', [shellGeo(), shellGeo(true)], [50, 230]], ['weed', [weedGeo(), weedGeo(true)], [16, 100]]]) {
+  for (const [kind, geos, caps] of [['pebble', [pebbleGeo(), pebbleGeo(true)], [240, 760]], ['shell', [shellGeo(), shellGeo(true)], [50, 230]], ['weed', [weedGeo(), weedGeo(true)], [18, 150]]]) {
     const L = spots[kind], cell = (s) => Math.min(CZ - 1, Math.max(0, Math.floor((s[1] - Z0) / CS))) * CX + Math.min(CX - 1, Math.max(0, Math.floor((s[0] - X0) / CS))); L.sort((a, b) => cell(a) - cell(b));
-    const A = new Float32Array(L.length * 8), start = new Int32Array(CX * CZ + 1); L.forEach((s, i) => { A.set(s, i * 8); start[cell(s) + 1]++; }); for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
+    const A = new Float32Array(L.length * 8), storm = new Uint8Array(L.length), start = new Int32Array(CX * CZ + 1); L.forEach((s, i) => { storm[i] = s.pop(); A.set(s, i * 8); start[cell(s) + 1]++; }); for (let i = 1; i < start.length; i++) start[i] += start[i - 1];
     const parts = [], ma = mat(kind); for (let f = 0; f < 2; f++) { const geo = geos[f], cap = caps[f], g = new THREE.InstancedBufferGeometry(); g.index = geo.index; g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, ma); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'sand ' + kind; mesh.visible = false; ctx.scene.add(mesh); parts.push({ mesh, a, b, cap, g, n: 0 }); }
-    kinds.push({ kind, A, start, parts });
+    kinds.push({ kind, A, start, parts, storm });
   }
-  let last = -1;
+  let last = -1, after = false;
   return {
+    get storm() { return after; }, set storm(on) { if (on !== after) { after = on; last = -1; } },
     kinds, counts: () => kinds.map(k => k.parts.map(p => p.n)),
     update(x, z, r) { // refill when the eye enters another square
       const cx = Math.floor((x - X0) / CS), cz = Math.floor((z - Z0) / CS), key = cx * 1000 + cz + r * 1e6; if (key === last) return; last = key; const q = Math.ceil(r / CS), few = ctx.quality.name === 'low' ? .4 : 1;
-      for (const k of kinds) { const [p0, p1] = k.parts, far = p1.cap * few | 0, near = p0.cap * (few < 1 ? .6 : 1) | 0; p0.n = p1.n = 0; for (let rr = 0; rr <= q && p1.n < far; rr++) for (let j = -rr; j <= rr; j++) for (let i = -rr; i <= rr; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== rr) continue; const a = cx + i, b = cz + j; if (a < 0 || b < 0 || a >= CX || b >= CZ) continue; const c = b * CX + a; for (let s = k.start[c]; s < k.start[c + 1] && p1.n < far; s++) { const p = rr < 2 && p0.n < near ? p0 : p1, n = p.n++; for (let e = 0; e < 4; e++) { p.a.array[n * 4 + e] = k.A[s * 8 + e]; p.b.array[n * 4 + e] = k.A[s * 8 + 4 + e]; } } }
+      for (const k of kinds) { const [p0, p1] = k.parts, far = p1.cap * few | 0, near = p0.cap * (few < 1 ? .6 : 1) | 0; p0.n = p1.n = 0; for (let rr = 0; rr <= q && p1.n < far; rr++) for (let j = -rr; j <= rr; j++) for (let i = -rr; i <= rr; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== rr) continue; const a = cx + i, b = cz + j; if (a < 0 || b < 0 || a >= CX || b >= CZ) continue; const c = b * CX + a; for (let s = k.start[c]; s < k.start[c + 1] && p1.n < far; s++) { if (k.storm[s] && !after) continue; const p = rr < 2 && p0.n < near ? p0 : p1, n = p.n++; for (let e = 0; e < 4; e++) { p.a.array[n * 4 + e] = k.A[s * 8 + e]; p.b.array[n * 4 + e] = k.A[s * 8 + 4 + e]; } } }
         for (const p of k.parts) { p.g.instanceCount = p.n; p.mesh.visible = p.n > 0; p.a.needsUpdate = p.b.needsUpdate = true; } }
     },
     hide() { for (const k of kinds) for (const p of k.parts) p.mesh.visible = false; last = -1; },

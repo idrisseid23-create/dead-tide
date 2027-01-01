@@ -15,7 +15,7 @@ export default function create(ctx) {
   const { state, bus, settings, save } = ctx, root = document.getElementById('ui'), off = !!ctx.flags.nodraw; root.innerHTML = '';
   const add = (c, h) => { const e = el('div', c, h); root.append(e); return e; }, lidT = add('lid t'), lidB = add('lid b'), dot = add('dot'), prompt = add('prompt', '<span class="key"><i></i><b>E</b></span><span class="say"></span>'), subs = add('subs'), dial = add('dial', GAUGE), needle = dial.querySelector('.needle'), slots = add('slots'), hint = add('hint'), card = add('card', '<h2></h2><p></p><div class="deal"></div>'), edge = add('edge'); subs.setAttribute('aria-live', 'polite');
   const pKey = prompt.querySelector('b'), pFill = prompt.querySelector('i'), pText = prompt.querySelector('.say'), IN = () => ctx.sys.input, real = () => performance.now() / 1000;
-  let screen = null, screenName = null, resolver = null, chooser = null, cardOff = null, lastP = null, lidsNow = -1, needleNow = null, lastSlot = '', slotUntil = 0, now = [], toasts = [], lvl = -1, dialUntil = 0, hintNow = '', hintUntil = 0, savedOnce = false, padWas = [], padAt = 0;
+  let screen = null, screenName = null, resolver = null, chooser = null, cardOff = null, lastP = null, lidsNow = -1, needleNow = null, lastSlot = '', slotUntil = 0, now = [], toasts = [], lvl = -1, dialUntil = 0, hintNow = '', hintUntil = 0, savedOnce = false, savedAt = '', padWas = [], padAt = 0;
   const size = () => { const r = document.documentElement.style; r.setProperty('--ts', settings.textSize); r.setProperty('--tp', 1 + (settings.textSize - 1) * .5); }; size(); bus.on('settings', size);
   const playing = () => PLAY.includes(state.mode), lockOff = () => { if (document.pointerLockElement) document.exitPointerLock(); }, lockOn = () => { IN()?.capture?.(); };
   // ---- subtitles
@@ -24,7 +24,7 @@ export default function create(ctx) {
   bus.on('sound:key', (d) => show(`<em>${esc(d.text)}</em>`, 2.6));
   // ---- a line at the edge of the screen, in real seconds: an achievement, or that the night was saved
   function toast(html, cls, s = 6) { if (off) return; const e = el('div', 'slipin ' + cls, html); toasts.push({ e, s, t: 0 }); }
-  save.onSaved = (at, kept) => { if (off) return; if (!kept) toast('This browser will not keep a save. Close the page and the night is gone.', 'warn', 9); else toast(savedOnce ? 'Saved.' : 'Saved. It stays on this device, in this browser.', 'saved', savedOnce ? 3 : 7); savedOnce = true; };
+  save.onSaved = (at, kept) => { const k = [at?.night, at?.h, state.run.endless?.n].join(); if (off || k === savedAt) return; savedAt = k; /* dying writes the same save again */ if (!kept) toast('This browser will not keep a save. Close the page and the night is gone.', 'warn', 9); else toast(savedOnce ? 'Saved.' : 'Saved. It stays on this device, in this browser.', 'saved', savedOnce ? 3 : 7); savedOnce = true; };
   const api = {
     root, get el() { return screen; }, get choosing() { return !!chooser; }, get openName() { return screenName; }, lastWatch: null, lastTab: null, stopBench: null,
     choice(items, { timeout = 12, title } = {}) { // list of strings or {label}
@@ -41,7 +41,7 @@ export default function create(ctx) {
     open(name, data = {}) {
       if (off) return Promise.resolve(ctx.bot?.screen?.(name, data)); if (screen) finish(undefined);
       return new Promise(res => {
-        resolver = res; screenName = state.menu = name; lockOff(); screen = el('div', 'screen'); screen.dataset.name = name; screen.setAttribute('role', 'dialog'); screen.setAttribute('aria-modal', 'true'); screen.setAttribute('aria-label', name); root.append(screen); root.classList.add('menu');
+        resolver = res; screenName = state.menu = name; lockOff(); screen = el('div', 'screen'); screen.dataset.name = name; screen.setAttribute('role', 'dialog'); screen.setAttribute('aria-modal', 'true'); screen.setAttribute('aria-label', name); root.append(screen); root.classList.add('menu'); root.classList.toggle('over', STAY.includes(name));
         screens[name](screen, data); (screen.querySelector('.main:not([disabled])') || screen.querySelector('.list button:not([disabled]),[role=tab][aria-selected=true]') || focusables()[0])?.focus({ preventScroll: true }); if (STILL.includes(name) && playing()) setPause(true);
       });
     },
@@ -61,13 +61,15 @@ export default function create(ctx) {
       const L = state.lamp, lv = L.level, P = state.player; if (Math.abs(lv - lvl) > .05) { if (lvl >= 0) dialUntil = t + 4; lvl = lv; } const a = Math.round(TURN(lv)); if (a !== needleNow) { needleNow = a; needle.style.transform = `rotate(${a}deg)`; } dial.classList.toggle('on', play && state.mode !== 'opening' && (lv < .6 || t < dialUntil || P.pitch < -.5)); dial.classList.toggle('low', lv < .3);
       const w = !P.carry && P.held !== 'flash' ? P.held : null, am = AMMO[w], s = P.carry ? CARRY[P.carry] ?? P.carry : w && ARM[w] ? ARM[w] + (am ? `, ${state.run.ammo[am]} ${am}${state.run.ammo[am] === 1 ? '' : 's'}` : '') : ''; if (s !== lastSlot) { lastSlot = s; slotUntil = P.carry ? 1e12 : t + 3; if (s) slots.textContent = s; } slots.classList.toggle('on', play && !!s && t < slotUntil);
       const I = IN(), want = play && !touch && !padOn && I && !I.locked && !state.player.frozen ? (I.dragMode ? (t < hintUntil ? 'Hold the left button to look. Swing with the right.' : '') : document.hasFocus() || ctx.flags.manual ? 'Click to look around' : '') : ''; if (want !== hintNow) { hintNow = want; hint.textContent = want; hint.classList.toggle('on', !!want); }
-      const q = toasts[0]; if (q) { const n = real(); if (!q.t) { q.t = n; edge.append(q.e); } else if (n - q.t > q.s + .6) { q.e.remove(); toasts.shift(); } else if (n - q.t > q.s) q.e.classList.add('out'); }
+      const q = toasts[0]; if (q && screenName && !STAY.includes(screenName)) { if (q.t) q.t = real() - .7; } /* it waits until he has put the paper away */ else if (q) { const n = real(); if (!q.t) { q.t = n; edge.append(q.e); } else if (n - q.t > q.s + .6) { q.e.remove(); toasts.shift(); } else if (n - q.t > q.s) q.e.classList.add('out'); }
       if (screenName || api.stopBench) pad();
     },
     reset() { if (screen && !STAY.includes(screenName)) finish(); chooser?.end(-1); for (const n of now) n.p.remove(); now = []; card.classList.remove('on'); },
   };
   function setPause(v) { if (state.paused === v) return; state.paused = v; root.classList.toggle('still', v); bus.emit('paused', { on: v }); }
   function finish(v) { const r = resolver; api.turn = api.nudge = null; screen?.remove(); screen = null; screenName = null; state.menu = null; resolver = null; root.classList.remove('menu'); r?.(v); }
+  // stopped means silent too. Any key or click wakes the sound (audio.js), so it is put back to sleep for as long as the game stands still
+  let deaf = null; function hush(on) { const ac = ctx.sys.audio?.context; if (!ac?.suspend) return; if (deaf !== ac) { deaf = ac; ac.addEventListener?.('statechange', () => { if (state.paused && ac.state === 'running') ac.suspend().catch(() => {}); }); } (on ? ac.suspend() : ac.resume()).catch(() => {}); }
   const screens = createScreens(ctx, api); api.screens = screens;
   // ---- moving about a screen without a mouse
   const focusables = () => screen ? [...screen.querySelectorAll('button:not([disabled]),input')].filter(x => x.offsetParent) : [];
@@ -95,7 +97,7 @@ export default function create(ctx) {
   addEventListener('keyup', (e) => { if (screenName) e.stopImmediatePropagation(); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden && !ctx.flags.debug) api.pause(); });
   // the mouse was let go, the window lost the keyboard, or Menu was pressed on a controller: input.js stops the game, and here is the menu for it
-  bus.on('paused', ({ on }) => { root.classList.toggle('still', on); if (off) return; if (on) { if (!screenName && playing()) api.open('pause'); } else if (screenName === 'pause') { finish(); lockOn(); } });
+  bus.on('paused', ({ on }) => { root.classList.toggle('still', on); hush(on); if (off) return; if (on) { if (!screenName && playing()) api.open('pause'); } else if (screenName === 'pause') { finish(); lockOn(); } });
   bus.on('input:drag', () => { hintUntil = ctx.time.now + 8; });
   bus.on('endless:over', (d) => { api.lastWatch = d; }); bus.on('endless:night', () => { api.lastWatch = null; if (off) return; const h = ctx.sys.endless?.hand?.(); if (!h?.length) return; ctx.after(.1, () => { card.children[2].append(cards(h)); card.classList.add('on'); cardOff?.(); cardOff = ctx.after(9, () => card.classList.remove('on')); }); });
   return api;

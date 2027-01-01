@@ -6,7 +6,7 @@ const X = -6, Z0 = 31, MOTHS = 13, NIGHTLY = [0, 120, 120, 120, 120, 120];
 const C = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export default function create(h) {
-  const { ctx, S, P } = h, V = (x, y, z) => new THREE.Vector3(x, y, z); let U = null, men = [], spots = [], rest = 0, held = 0, eyeG = null, lidA = null, lidB = null, iris = null, mothM = null, tarpM = null, TU = null, chains = [], lastPlank = -1, scared = 0, gustWas = 0, dipV = 0, near = false, tick = 0, slack = [];
+  const { ctx, S, P } = h, V = (x, y, z) => new THREE.Vector3(x, y, z); let U = null, men = [], spots = [], rest = 0, held = 0, eyeG = null, lidA = null, lidB = null, iris = null, mothM = null, tarpM = null, TU = null, chains = [], lastPlank = -1, scared = 0, gustWas = 0, snapTick = 0, dipV = 0, near = false, tick = 0, slack = [];
   const nine = V(-5.8, DECK, 32.72), lamp = V(-7.45, 4.99, 47.8), hold = { pos: V(0, 0, 0), look: V(0, 0, 0) }, M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), a3 = V(), s3 = V();
   const onDock = (m = 0) => Math.abs(P.x - X) < 2.45 + m && P.z > Z0 - .3 - m && P.z < (api.broken ? 40.2 : 49.1) + m && P.y > DECK - .5 && P.y < DECK + 1;
   const api = {
@@ -35,7 +35,7 @@ export default function create(h) {
       // ---- moths feel it first
       const busy = (ctx.sys.enemies?.rush || 0) > 0 || api.hands || P.caught > 0 || S.stir > 82 || S.weather.wind > 15 || S.weather.rain > .5 || api.broken; if (busy) { scared = 14 + 8 * ctx.rng(); api.moths = 0; } else if (scared > 0) scared -= dt; else if (api.moths < MOTHS && tick % 50 === 0) api.moths++;
       // ---- the tarpaulin
-      const g = S.weather.wind * (1 + S.weather.gust); if (g > 5 && g > gustWas + .9 && tick % 9 === 0 && h.dist(-1.9, 29.6) < 30) { api.snaps++; h.snd('sheet', -1.9, 2.8, 29.6, { gain: C(g / 26, .1, .8), rate: .8 + ctx.rng() * .5 }); } gustWas += (g - gustWas) * Math.min(1, dt * .8);
+      const g = S.weather.wind * (1 + S.weather.gust); if (g > 5 && g > gustWas + .9 && tick > snapTick && h.dist(-1.9, 29.6) < 30) { api.snaps++; snapTick = tick + 45 + (ctx.rng() * 120 | 0); h.snd('sheet', -1.9, 2.8, 29.6, { gain: C(g / 26, .1, .8), rate: .8 + ctx.rng() * .5 }); } gustWas += (g - gustWas) * Math.min(1, dt * .8);
       if (api.eye >= 0) { api.eye += dt; if (api.eye > 6.4 || P.hp <= 0 || P.caught > 0) end(); }
     },
     update(dt) {

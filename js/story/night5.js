@@ -20,11 +20,13 @@ function* joss(api) { // a wave takes your legs, something takes your ankle, and
   const up = V3(api, x0 + Math.sin(a) * 1.5, 0, z0 - Math.cos(a) * 1.5); up.y = groundHeight(up.x, up.z); const h = ctx.sys.humans?.spawn?.('joss', { pos: up, yaw: a + Math.PI, lod: 0 }); h?.pose?.('haul'); h?.play?.('haul', { loop: true }); api.onEnd(() => h?.dispose?.()); ctx.sys.audio?.hush?.(3); ctx.sys.body?.heldHand?.(h); yield .8; yield api.say('joss.n5.hold', { pos: V3(api, up.x, up.y + 1.5, up.z), over: true });
   P.caught = 0; ctx.sys.player?.release?.(); ctx.sys.player?.freeze?.(true, { look: true }); for (let t = 0; t < 5; t += 1 / 30) { const k = t / 5 * 6, x = x0 + Math.sin(a) * k, z = z0 - Math.cos(a) * k, y = groundHeight(x, z); ctx.sys.player?.teleport?.(x, y, z); if (h?.root) { h.root.position.set(x + Math.sin(a) * 1.4, groundHeight(x + Math.sin(a) * 1.4, z - Math.cos(a) * 1.4), z - Math.cos(a) * 1.4); } yield 1 / 30; } ctx.sys.player?.freeze?.(false); P.hp = Math.max(P.hp, 60); yield 2.5; h?.dispose?.(); ctx.bus.emit('joss:held', {}); api.log('Striped shirt. He had me by the wrist. He pulled me up, not down.');
 }
-function* waves(api) { // every unnamed one climbs once, and no more: 38 less those you laid to rest. Never more than five at a time
-  const { ctx, state } = api, E = ctx.sys.enemies, f = state.run.flags; f.toClimb ??= ctx.sys.bodies?.unnamed?.() ?? 20; f.climbed ??= 0;
-  while (f.climbed < f.toClimb && state.clock.h < 9.7 && !f.letIn) {
-    const left = f.toClimb - f.climbed, h = state.clock.h, live = Math.max(0, (E?.rush ?? 0) - (state.enemies.some(e => e.type === 'crowe' && !e.gone) ? 1 : 0)), rush = h < 5; if (live < (rush ? 5 : left > 8 ? 3 : 2)) { E?.push?.(1, { bloated: left % 7 === 3 }); f.climbed++; }
-    yield rush ? Math.max(3, 2.3 * 72 / Math.max(6, f.toClimb)) : Math.min(21, Math.max(6, (9.5 - h) * 72 / left)) * (.8 + ctx.rng() * .4);
+function* waves(api) { // every unnamed one climbs once, and no more: 38 less those you laid to rest. Fives until the knock, then small groups, and 20 quiet seconds after each one is over. Never more than five at a time
+  const { ctx, state } = api, E = ctx.sys.enemies, f = state.run.flags, C = state.clock, now = () => ctx.time.now, live = () => Math.max(0, (E?.rush ?? 0) - (state.enemies.some(e => e.type === 'crowe' && !e.gone) ? 1 : 0)); f.toClimb ??= ctx.sys.bodies?.unnamed?.() ?? 20; f.climbed ??= 0; let k = 0;
+  while (f.climbed < f.toClimb && C.h < 9.7 && !f.letIn) {
+    if (C.h > 4.35 && C.h < 5.3) { yield 1; continue; }      // nothing climbs while he knocks
+    const left = f.toClimb - f.climbed, size = C.h < 5 ? 5 : Math.min(5, Math.max(2, Math.ceil(left / Math.max(1, Math.floor((9.4 - C.h) * 72 / 52))))), n = Math.min(left, size, 5 - live()); if (n > 0) { E?.push?.(n, { bloated: k++ === 1 }); f.climbed += n; }
+    // the next ones come when the rocks have been empty for 21 seconds. If some are still on the wall a minute later, they come anyway: then there was no quiet to break
+    const t0 = now(); let clear = 0; yield 1; yield () => { if (live()) clear = 0; else clear ||= now(); return clear && now() - clear > 21 || live() && live() < 5 && now() - t0 > 62; };
   }
 }
 // Pulling the switch yourself tonight is an answer too

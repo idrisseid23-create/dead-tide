@@ -16,7 +16,7 @@ export function makeProps(ctx) {
   return {
     // list: [{p, n: out of the wall, t: the way the toes point}]
     feet(list) {
-      const f = once('feet', () => { const i = new THREE.InstancedMesh(new THREE.PlaneGeometry(.115, .27), wet({ map: foot(), opacity: .8 }), 40); i.frustumCulled = false; i.name = 'bare feet'; i.renderOrder = 2; ctx.scene.add(i); return i; }); if (!f) return null;
+      const f = once('feet', () => { const i = new THREE.InstancedMesh(new THREE.PlaneGeometry(.122, .285), wet({ map: foot(), opacity: .94 }), 40); i.frustumCulled = false; i.name = 'bare feet'; i.renderOrder = 2; ctx.scene.add(i); return i; }); if (!f) return null;
       list.slice(0, 40).forEach((s, k) => { x.crossVectors(s.t, s.n).normalize(); m4.makeBasis(x.multiplyScalar(k % 2 ? 1 : -1), s.t, s.n).setPosition(s.p.x + s.n.x * .006, s.p.y + s.n.y * .006, s.p.z + s.n.z * .006); f.setMatrixAt(k, m4); }); f.count = Math.min(40, list.length); f.material.side = THREE.DoubleSide; f.instanceMatrix.needsUpdate = true; f.visible = true; return f;
     },
     // a back tooth, clean and dry, five centimetres from root to crown

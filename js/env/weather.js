@@ -5,9 +5,9 @@
 //   fog       0..1, 1 = you see 18 m  fogTop   metres      vis   about how far you can see, metres
 //   fogX,fogZ how far the fog has drifted, metres (on some nights against the wind)
 //   rain hail storm cloud wet moon 0..1, temp C, pressure hPa, waveH metres (written by ocean.js), moon by sky.js
-// API: set(name, seconds), strike(distance, bearing, {tower}), hush(seconds), auto(on), names
+// API: set(name, seconds), strike(distance, bearing, {tower, power}), hush(seconds), auto(on), names
 // set() takes over from the hidden schedule for the rest of the night. auto(true) gives it back, isAuto tells.
-// Extra events: 'lightning' also carries {tower:true} when it hits the lamp room. 'weather:jump' {name}. 'weather:hush' {seconds}.
+// Extra events: 'lightning' also carries {tower:true} when it hits the lamp room, and {power:true} when that stops the engine (gusts.js). 'weather:jump' {name}. 'weather:hush' {seconds}.
 export const STATES = { //      wind cloud rain fog fogTop temp press storm hail
   calm: [1.2, .3, 0, .02, 6, 6, 1022, 0, 0], clear: [4, .12, 0, 0, 6, 3.5, 1027, 0, 0], mist: [1.6, .5, 0, .2, 5, 5, 1018, 0, 0], fog: [2.2, .8, 0, 1, 48, 5, 1015, 0, 0],
   drizzle: [6, .85, .18, .1, 40, 7, 1006, 0, 0], rain: [10, .95, .5, .1, 60, 6.5, 999, .05, 0], downpour: [11.5, 1, 1, .2, 60, 6, 995, .15, 0], hail: [14, 1, .22, .1, 60, 2, 993, .3, 1],
@@ -58,7 +58,7 @@ export default function create(ctx) {
   }
   function strike(dist, bearing, o) {
     if (dist < 7 && Math.abs(bearing) > 7) { const d = bearing; bearing = dist; dist = d; } // called the other way round
-    const e = { dist, bearing, tower: !!o?.tower }; lastStrike = ctx.time.now; if (e.tower) lastTower = lastStrike;
+    const e = { dist, bearing, tower: !!o?.tower, power: !!o?.power }; lastStrike = ctx.time.now; if (e.tower) lastTower = lastStrike;
     for (const h of thunder) if (!h.on) { h.on = true; h.at = ctx.time.now + dist / 343; h.dist = dist; h.bearing = bearing; break; }
     ctx.bus.emit('lightning', e);
   }
@@ -67,7 +67,7 @@ export default function create(ctx) {
     if (s < .1) return; cell += dt * TAU / 260; const D = 350 + 7500 * (.5 + .5 * Math.cos(cell)); nextStrike -= dt * (.3 + s) * (D < 2500 ? 1.7 : 1);
     if (nextStrike > 0 || ctx.time.now - lastStrike < 1.3) return; nextStrike = 4 + ctx.rng() * 15;
     const dist = D * (.35 + ctx.rng() * 1.1), b = bear + Math.sin(cell * .5) * 2.4 + (ctx.rng() - .5) * 1.1;
-    if (D < 1100 && s > .7 && ctx.time.now - lastTower > 240 && ctx.rng() < .1) strike(0, b, { tower: true }); else strike(Math.max(90, dist), b);
+    if (D < 1100 && s > .7 && ctx.time.now - lastTower > 240 && ctx.rng() < .1) strike(0, b, { tower: true, power: true }); else strike(Math.max(90, dist), b);
   }
   return {
     names: Object.keys(STATES), set(name, seconds = 45) { auto = false; go(name, seconds); }, strike, auto(on) { auto = on; }, get isAuto() { return auto; },

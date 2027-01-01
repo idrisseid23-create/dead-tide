@@ -1,5 +1,5 @@
 // Rain, hail and, under water, drifting specks. All drops live in a box that moves with the eye; the graphics card does the falling.
-// Also the little rings and crowns where drops land near you, and a few sheets of low mist.
+// Also the little rings and crowns where drops land near you, hailstones that bounce where they land, and a few sheets of low mist.
 import * as THREE from 'three';
 import { AIR_LIGHT, lit } from './particles-glsl.js';
 import { groundHeight } from '../world/ground.js';
@@ -31,14 +31,15 @@ varying vec4 vC; varying vec3 vQ; void main(){ float e=vQ.z>.5?smoothstep(1.,.3,
  gl_FragColor=vec4(gl_FragColor.rgb*a,a*.35); }` })); rain.frustumCulled = false; rain.renderOrder = 20; rain.name = 'rain';
     nSplash = q.name === 'low' ? 70 : q.name === 'high' ? 220 : 140; const P = new THREE.InstancedBufferAttribute(new Float32Array(nSplash * 4).fill(-99), 4).setUsage(THREE.DynamicDrawUsage);
     splash = new THREE.Mesh(quads(nSplash, { aP: P }), new THREE.ShaderMaterial({ uniforms: lit({ ...U, tS: sprite }), lights: true, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      vertexShader: `${AIR_LIGHT} attribute vec4 aP; uniform float uT; uniform vec3 uCam; varying vec4 vC; varying vec3 vQ; void main(){ float h=fract(aP.x*7.31+aP.z*3.17), up=step(h,.45), life=up>.5?.13:.34, t=(uT-aP.w)/life; vec3 p=aP.xyz; vec2 c=vec2(position.x,position.y*2.-1.);
-  if(up>.5){ vec3 s=normalize(vec3(uCam.z-p.z,0.,p.x-uCam.x)+1e-4); p+=s*c.x*(.022+.03*t)+vec3(0.,1.,0.)*(.5+.5*c.y)*(.03+.05*h)*sin(clamp(t,0.,1.)*2.6+.4); } else p.xz+=c*(.012+.05*t); vec4 mvPosition=viewMatrix*vec4(p,1.); gl_Position=t<0.||t>1.?vec4(2.,2.,2.,1.):projectionMatrix*mvPosition; gl_Position.z-=.0004*gl_Position.w*(up>.5?0.:1.); vC=vec4(airLight(mvPosition.xyz)*.75,(1.-t)*(1.-t)*smoothstep(8.,5.,length(mvPosition.xyz))); vQ=vec3(c,up);
+      vertexShader: `${AIR_LIGHT} attribute vec4 aP; uniform float uT,uPx; uniform vec3 uCam; uniform vec4 uAmt; varying vec4 vC; varying vec3 vQ; void main(){ float h=fract(aP.x*7.31+aP.z*3.17), g=fract(aP.x*3.73+aP.z*9.1), up=step(h,.45); bool ice=g<uAmt.y*.8; float life=ice?.62:up>.5?.13:.34, t=(uT-aP.w)/life; vec3 p=aP.xyz; vec2 c=vec2(position.x,position.y*2.-1.);
+  if(ice){ float q=t<.62?t/.62:(t-.62)/.38; p.y+=(t<.62?.07+.24*h:.02+.05*h)*4.*q*(1.-q)+.004; p.xz+=vec2(cos(g*90.),sin(g*90.))*.16*t; up=2.; } // a stone bounces twice and lies still
+  else if(up>.5){ vec3 s=normalize(vec3(uCam.z-p.z,0.,p.x-uCam.x)+1e-4); p+=s*c.x*(.022+.03*t)+vec3(0.,1.,0.)*(.5+.5*c.y)*(.03+.05*h)*sin(clamp(t,0.,1.)*2.6+.4); } else p.xz+=c*(.012+.05*t); vec4 mvPosition=viewMatrix*vec4(p,1.); if(ice) mvPosition.xy+=c*max(.0045+.004*h,uPx*-mvPosition.z*.7); gl_Position=t<0.||t>1.?vec4(2.,2.,2.,1.):projectionMatrix*mvPosition; gl_Position.z-=.0004*gl_Position.w*(up>.5?0.:1.); vC=vec4(airLight(mvPosition.xyz)*.75,(ice?smoothstep(1.,.8,t):(1.-t)*(1.-t))*smoothstep(8.,5.,length(mvPosition.xyz))); vQ=vec3(c,up);
   #include <fog_vertex>
 }`, fragmentShader: `#include <common>
 #include <fog_pars_fragment>
-uniform sampler2D tS; varying vec4 vC; varying vec3 vQ; void main(){ float r=length(vQ.xy), a=vQ.z>.5?texture2D(tS,vec2(.75,.75)+vQ.xy*.24).r*1.2:smoothstep(.22,.0,abs(r-.74))*.55; a*=vC.a; gl_FragColor=vec4(vC.rgb,1.);
+uniform sampler2D tS; varying vec4 vC; varying vec3 vQ; void main(){ float r=length(vQ.xy), a=vQ.z>1.5?smoothstep(1.,.5,r):vQ.z>.5?texture2D(tS,vec2(.75,.75)+vQ.xy*.24).r*1.2:smoothstep(.22,.0,abs(r-.74))*.55; a*=vC.a; gl_FragColor=vec4(vC.rgb,1.);
 #include <fog_fragment>
- gl_FragColor=vec4(gl_FragColor.rgb*a,a*.4); }` })); splash.frustumCulled = false; splash.renderOrder = 19; splash.name = 'rain_splash';
+ gl_FragColor=vec4(gl_FragColor.rgb*a,a*(vQ.z>1.5?.8:.4)); }` })); splash.frustumCulled = false; splash.renderOrder = 19; splash.name = 'rain_splash';
     // Mist: a handful of wide soft sheets standing in the low air, never more than `m` of them
     const m = q.name === 'low' ? 3 : q.name === 'high' ? 7 : 5, a = new Float32Array(m * 4); for (let i = 0; i < m; i++) { const g = (i + rng() * .6) / m * 6.283; a[i * 4] = Math.sin(g) * (9 + 9 * rng()); a[i * 4 + 1] = Math.cos(g) * (9 + 9 * rng()); a[i * 4 + 2] = rng(); a[i * 4 + 3] = 9 + rng() * 7; }
     sheets = new THREE.Mesh(quads(m, { aM: new THREE.InstancedBufferAttribute(a, 4) }), new THREE.ShaderMaterial({ uniforms: lit({ ...U, tF: foam }), lights: true, fog: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,

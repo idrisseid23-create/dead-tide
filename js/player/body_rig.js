@@ -31,8 +31,8 @@ export function makeRig(human) {
       if (arm) { const H = R.hand[s]; H.pos.copy(from).addScaledVector(a1, d); if (endQ) H.quat.copy(endQ); } return want - d;
     },
     gloved(on) { if (on === R.inGlove) return; R.inGlove = on; for (const s of ['L', 'R']) for (const f of FIN) { const b = B[`f${f}${s}_1`]; if (b) b.scale.setScalar(on ? .3 : 1); } }, // fingers vanish inside a boxing glove
-    // curl: thumb, index, middle, ring, little, 0 open .. 1 fist. spread in degrees
-    fingers(s, c, spread = 0) { const g = s === 'L' ? 1 : -1; for (const f of FIN) { const k = c[f - 1]; for (let j = 1; j < 4; j++) { const b = B[`f${f}${s}_${j}`] || NAMES; if (!b.isBone) return; if (f === 1) e1.set((j === 1 ? -6 : 10) * k * .01745, (j === 1 ? 50 : 14) * k * -g * .01745, (j === 1 ? 22 * g : -38 * g) * k * .01745, 'XZY'); // the thumb comes across the palm and closes on the other side
+    // curl: thumb, index, middle, ring, little, 0 open .. 1 fist, or [first, middle, last joint] for a finger that wraps round a thing. spread in degrees
+    fingers(s, c, spread = 0) { const g = s === 'L' ? 1 : -1; for (const f of FIN) { const q = c[f - 1]; for (let j = 1; j < 4; j++) { const k = q.length ? q[j - 1] : q, b = B[`f${f}${s}_${j}`] || NAMES; if (!b.isBone) return; if (f === 1) e1.set((j === 1 ? -6 : 10) * k * .01745, (j === 1 ? 50 : 14) * k * -g * .01745, (j === 1 ? 22 * g : -38 * g) * k * .01745, 'XZY'); // the thumb comes across the palm and closes on the other side
       else e1.set(j === 1 ? (3 - f + .5) * spread * .01745 : 0, 0, (j === 1 ? 72 : j === 2 ? 92 : 58) * k * g * .01745, 'XZY'); b.quaternion.setFromEuler(e1); } } },
   };
   return R;
