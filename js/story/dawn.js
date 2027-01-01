@@ -1,6 +1,6 @@
 // Dawn: 90 seconds. Count the bodies, buy from Pell, go to bed. The clock stops while you count, search the boathouse or stand at the crate.
 import { PLACES } from '../core/map.js';
-export const DAWN_S = 90;
+export const DAWN_S = 90; const LINES = { 1: ['pell.dawn.face'], 2: ['pell.dawn2.fog'], 3: ['pell.dawn3.june', 'pell.dawn4.can'], 4: ['pell.dawn.still'] };
 const WORDS = ['no one', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 export function* dawn(api) {
   const { ctx, state, bus } = { ctx: api.ctx, state: api.state, bus: api.ctx.bus }, n = state.run.night, P = state.player, V = ctx.THREE.Vector3, S = ctx.sys, f = state.run.flags; let t = 0, over = false, counted = false, pellSaid = false, tried = 0; const off = [];
@@ -14,8 +14,9 @@ export function* dawn(api) {
     Promise.resolve(S.ui?.open?.('number', { title: 'How many are in the boathouse?', text: M ? `You logged ${WORDS[M.logged] ?? M.logged}.` : '', start: M?.logged ?? 0 })).then(v => { if (v == null || v < 0) return; tried++; const r = S.bodies.house.count ? S.bodies.count(v) : { right: true }; if (r.right) { counted = true; api.caption('you write it down. It is right'); api.sound('pen', {}); } else { api.caption(tried > 1 ? 'that is not what is lying there' : 'you look again'); if (tried === 2) api.say('pell.dawn.miscount'); } });
   } });
   const bed = new V(1.8, ctx.map.TOP + 10.8 + .6, -1.2); S.tower?.anchor?.('bed', bed); add({ id: 'dawn.sleep', pos: bed, radius: 2.4, label: 'Sleep', hold: 1, when: () => !over && t > 8, use() { over = true; } });
-  api.run((function* () { yield 4; yield api.say(`june.n${n}.signoff`); })(), 'signoff');
-  const point = api.run((function* () { yield () => near(boat.x, boat.z, 11); yield .6; pell?.look?.(new V(P.x, P.y + 1.5, P.z)); pell?.play?.('point', { loop: false }); yield 1; yield api.say(n >= 4 ? 'pell.dawn.two' : 'pell.dawn.one', { pos: head }); pellSaid = true; yield 2; if (n === 1) yield api.say('pell.dawn.face', { pos: head }); })(), 'pell');
+  if (S.voice?.line?.(`june.n${n}.signoff`) !== undefined || !S.voice) api.run((function* () { yield 4; yield api.say(`june.n${n}.signoff`); })(), 'signoff');
+  const point = api.run((function* () { yield () => near(boat.x, boat.z, 11); yield .6; pell?.look?.(new V(P.x, P.y + 1.5, P.z)); pell?.play?.('point', { loop: false }); yield 1; if (n !== 3) yield api.say(n === 4 ? 'pell.dawn.onetwo' : 'pell.dawn.one', { pos: head }); pellSaid = true; yield 2; for (const id of LINES[n] || []) { yield api.say(id, { pos: head }); yield 1.4; }
+    if (f.hugh && !f.hughSaid) { f.hughSaid = n; yield api.say('pell.hugh', { pos: head }); } else if (f.hughSaid && f.hughSaid < n) { pell?.play?.('step_dock', { loop: false }); yield api.say('pell.hugh.dock', { pos: head }); } })(), 'pell');
   const busy = () => state.menu === 'shop' || state.menu === 'number' || (S.bodies?.house?.inHouse?.(P.x, P.z, .5) ?? false);
   let left = false; while (!over) {
     yield .1; if (!busy()) t += .1; state.clock.h = 10 + t / 900; state.env.dawn = Math.min(1, .35 + t / DAWN_S * .65);

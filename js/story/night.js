@@ -4,7 +4,7 @@ import { createRunner } from './script.js'; import { createSay } from './say.js'
 import { opening } from './opening.js'; import { dawn } from './dawn.js'; import { createTitle } from './title.js';
 import night1 from './night1.js'; import night2 from './night2.js'; import night3 from './night3.js'; import night4 from './night4.js'; import night5 from './night5.js';
 const NIGHTS = [null, night1, night2, night3, night4, night5], WORD = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
-const KEEP = ['tide', 'lamp', 'stir', 'ships', 'bodies', 'money', 'enemies', 'spots', 'flood', 'scares']; // systems that can be saved half way through a night
+const KEEP = ['tide', 'lamp', 'stir', 'ships', 'bodies', 'money', 'enemies', 'spots', 'flood', 'scares', 'wreck', 'marigold']; // systems that can be saved half way through a night
 export default function create(ctx) {
   const { state, bus, save } = ctx, R = createRunner(ctx), C = state.clock; let def = null, done = new Set(), lastHour = -1, over = false, title = null, cleanups = [];
   const api = {

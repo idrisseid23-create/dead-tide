@@ -36,7 +36,7 @@ def window(room, tag, a, R, yb):
     for p in group(all_): p.ry(-a)
     room.add(*all_)
     gl = patch([-w, y0, -g - .01], [w, y0, -g - .01], [w, y0 + h, -g - .01], [-w, y0 + h, -g - .01], 'winglass', 2, 2, off=False, tile=1); gl.U = (gl.L - gl.L.reshape(-1, 2).min(0)) / np.array([w * 2, h]); gl.move(0, 0, g)
-    room.prop(f'win_{id}_{tag}', gl, at=(*(W(a, g, 0)[[0]]), yb - FLOOR[id] + 0, W(a, g, 0)[2]), yaw=-a, move=True, lit=False) if False else room.props.append(_raw(f'win_{id}_{tag}', [gl], W(a, g, 0), -a))
+    room.props.append(_raw(f'win_{id}_{tag}', [gl], W(a, g, 0), -a))
     # boards, hidden until someone nails them up
     bs = [rbox(1.22, .17, .028, 'wood', .004, (4, 1, 1)).warp(.004, 4, k).rz((-4, 3, -2, 5, -3)[k]).move((k % 2) * .03, yb + 1.2 + k * .24, 0).dirty(.4, 3, k) for k in range(5)]
     for k, b in enumerate(list(bs)):
@@ -93,12 +93,12 @@ def shell_room(i):
         for p in fl:
             q = p.P.reshape(-1, 3); rr = np.hypot(q[:, 0], q[:, 2]); k = (.72 + .5 * np.exp(-((rr - 1.15) / .45) ** 2)) * (1 - .45 * np.exp(-np.maximum(R - rr, 0) * 7)) * (1 - .35 * fbm3(q, 1.6, 3, 8)); p.C *= k.reshape(p.P.shape[:2])[..., None]   # worn walk round the shaft, dirt at the wall
         rm.add(*fl); rm.col('wood', col_sector(.5, Rc, 0, 360, y), col_sector(Rc, R + .02, th - LAND, th + 230, y))
-        rm.add(lathe([(.5, y - .33), (.47, y - .33), (.47, y + .025), (.5, y + .035), (.57, y + .03), (.575, y)], 'iron', 48).flip() if False else lathe([(.505, y - .34), (.47, y - .33), (.465, y + .02), (.475, y + .032), (.57, y + .03), (.578, y + .001)][::-1], 'iron', 48).dirty(.3)); rm.add(*rail_ring(.545, y + .02, 1.0)); rm.col('iron', col_ring(.56, y, y + 1.02, n=16))
+        rm.add(lathe([(.505, y - .34), (.47, y - .33), (.465, y + .02), (.475, y + .032), (.57, y + .03), (.578, y + .001)][::-1], 'iron', 48).dirty(.3)); rm.add(*rail_ring(.545, y + .02, 1.0)); rm.col('iron', col_ring(.56, y, y + 1.02, n=16))
         partition(rm, i)
     ceiling(rm, i)
     # collision of the wall
     rm.col('stone', col_wall(R, y, y + CEIL + .28, holes)); rm.col('wood', ceil_col(i))
-    rm.mark('room_' + id, at=(0, 0, 0)); rm.mark(f'landing_{id}', th - 11, R - .55, 0) if i else None
+    rm.mark('centre_' + id, at=(0, 0, 0)); rm.mark(f'landing_{id}', th - 11, R - .55, 0) if i else None
     return rm
 
 
@@ -244,7 +244,6 @@ def cellar():
     for z in (-1.1, .25, 1.6, 2.75): L = 2 * np.sqrt(R * R - z * z) - .02; rm.add(rbox(L, .2, .16, 'wood', .012, (10, 1, 1), 2).warp(.008, 2, 3).move(0, c - .1, z).tint(.42).dirty(.4))
     # well
     wx, wz = WELL; rm.add(lathe([(.99, -.1), (.985, .36), (.96, .43), (.9, .455), (.8, .45), (.755, .41), (.75, .3), (.75, -3.6)], 'stone', 48).bend(lambda p: p + np.c_[noise3(p, 5, 1) - .5, noise3(p, 5, 2) - .5, noise3(p, 5, 3) - .5] * .03).move(wx, y, wz).tint(.55).dirty(.5, 2)); rm.add(lathe([(0, 0), (.76, 0)][::-1], 'wellwater', 32).move(wx, y - 3.1, wz))
-    for k in range(9): a = k * 40 + 7; rm.add(put([rbox(.012, .012, .5, 'iron', .003)], at=(wx + .74 * np.sin(np.radians(a)), y - .4 - k * .28, wz - .74 * np.cos(np.radians(a))), yaw=-a)) if False else None
     path, ln = hatch_path(); d = np.gradient(path, axis=0); hd = np.stack([d[:, 0], d[:, 2]], 1); hd /= np.linalg.norm(hd, axis=1, keepdims=True); nr = np.stack([-hd[:, 1], hd[:, 0]], 1)
     s = np.r_[0, np.cumsum(np.hypot(d[1:, 0], d[1:, 2]))]; ys = path[:, 1]; n = 22
     for k in range(1, n):
@@ -258,12 +257,11 @@ def cellar():
     # collision
     A, B = path + np.c_[nr[:, 0] * .5, np.zeros(len(path)), nr[:, 1] * .5], path - np.c_[nr[:, 0] * .5, np.zeros(len(path)), nr[:, 1] * .5]; rm.col('wood', strip(B[::4], A[::4]), strip(A[::4] - [0, .25, 0], B[::4] - [0, .25, 0]))
     hs = [h for h in range(0, len(path), 6) if path[h, 1] < c - .2]
-    for sd in (.49, -.49): E = path + np.c_[nr[:, 0] * sd, np.zeros(len(path)), nr[:, 1] * sd]; E = E[hs]; t = strip(E, E + [0, 1, 0]); rm.col('wood', t, t[:, ::-1]) if sd > 0 or True else None
+    for sd in (.49, -.49): E = path + np.c_[nr[:, 0] * sd, np.zeros(len(path)), nr[:, 1] * sd]; E = E[hs]; t = strip(E, E + [0, 1, 0]); rm.col('wood', t, t[:, ::-1])
     rm.col('stone', col_wall(R, y, c, [])); rm.col('dirt', plan_grid(R, y, 'tower_dirt', circles=[(*WELL, .9)], step=.4)); rm.col('stone', plan_grid(R, c, 'brick', [hole], up=False, step=.6))
-    for v in range(4): pass
     rm.col('stone', quad(P(x0, c, z1), P(x0, c, z0), P(x0, 0, z0), P(x0, 0, z1)), quad(P(x0, c, z0), P(1.62, c, z0), P(x1, 0, z0), P(x0, 0, z0)), quad(P(1.62, c, hole[3]), P(x0, c, hole[3]), P(x0, 0, z1), P(x1, 0, z1)), quad(P(1.62, c, z0), P(1.62, c, hole[3]), P(x1, 0, z1), P(x1, 0, z0)))
     wr = np.array([W(a, .97) for a in np.linspace(0, 360, 17)]) + [wx, y, wz]; wi = np.array([W(a, .75) for a in np.linspace(0, 360, 17)]) + [wx, y, wz]; U = np.array([0, .45, 0]); rm.col('stone', strip(wr + U, wr), strip(wi + U, wr + U), strip(wi - [0, 3.5, 0], wi + U)); wt = strip(wr, wr + U)
-    rm.mark('hatch_top', at=(x0 - .1, 4.5, -2.3), yaw=-90); rm.mark('hatch_bottom', at=(path[-1, 0], 0, path[-1, 2] + .3)); rm.mark('well', at=(wx, .45, wz)); rm.mark('room_cellar', at=(0, 0, 0)); return rm
+    rm.mark('hatch_top', at=(x0 - .1, 4.5, -2.3), yaw=-90); rm.mark('hatch_bottom', at=(path[-1, 0], 0, path[-1, 2] + .3)); rm.mark('well', at=(wx, .45, wz)); rm.mark('centre_cellar', at=(0, 0, 0)); return rm
 
 
 def hatch_path():

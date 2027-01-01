@@ -30,7 +30,7 @@ void main(){ vec2 p=(vUv-.5)*${FW.toFixed(1)}+uFoamAt.xy; SeaLocal s=seaLocal(p)
   float shallow=(1.-s.beach)*sst(1.6,.5,s.dep/(.25*uSea.y+.2))*step(.02,s.dep)*sst(.1,.7,uSea.y);               // water torn up against rock
   br=max(br,s.brk*(.38+.62*sst(.25,.75,t2.r*.6+t.b*.4))); br=max(br,shallow*(.25+.55*t.b));
   for(int i=0;i<8;i++){ vec4 b=uBursts[i]; if(b.w>0.){ float q=length(p-b.xy)/b.z; br=max(br,b.w*sst(1.,.35,q+(.5-t.b)*.7)); } }
-  if(uBoil.w>0.){ vec2 q=p-uBoil.xy; float r=length(q)/uBoil.z; if(r<1.6){ float a=texture2D(uFoamTex,p*.061+vec2(uT*.013,-uT*.009)).b, c=texture2D(uFoamTex,p*.113-vec2(uT*.017,uT*.021)).b, up=sst(.52,.8,a*.55+c*.55)*sst(1.25,.6,r+(.5-t.b)*.5)*uBoil.w; br=max(br,up*.8); } } // upwellings that open and close
+  if(uBoil.w>0.){ vec2 q=p-uBoil.xy; float r=length(q)/uBoil.z; if(r<1.6){ float a=texture2D(uFoamTex,p*.061+vec2(uT*.013,-uT*.009)).b, c=texture2D(uFoamTex,p*.113-vec2(uT*.017,uT*.021)).b, up=sst(.52,.8,a*.55+c*.55)*sst(1.25,.6,r+(.5-t.b)*.5)*uBoil.w; br=max(br,up*.45); } } // upwellings that open and close
   vec2 drift=uWind.xy*(.012*uWind.z)*uDt, u=vUv+uShift-drift*${(1 / FW).toFixed(6)}; vec4 o=texture2D(uOld,u); float in1=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.)*uKeep; o*=in1;
   vec2 e=vec2(.35/${FW.toFixed(1)}); vec4 bl=(texture2D(uOld,u+e)+texture2D(uOld,u-e)+texture2D(uOld,u+vec2(e.x,-e.y))+texture2D(uOld,u+vec2(-e.x,e.y)))*.25*in1; o=mix(o,bl,min(1.,uDt*1.3));
   vec4 n; n.r=max(o.r*exp(-uDt*.95),br); n.g=max(o.g*exp(-uDt*.085)-uDt*.006,min(1.,br*1.5)*.9); n.b=max(o.b*exp(-uDt*.28),br*.95); n.a=1.;
@@ -39,6 +39,7 @@ void main(){ vec2 p=(vUv-.5)*${FW.toFixed(1)}+uFoamAt.xy; SeaLocal s=seaLocal(p)
   const pass = (mat, target) => { quad.material = mat; r.setRenderTarget(target); r.render(quad, cam); };
   SIM_UNIFORMS.uRip.value = rip.texture;
   return {
+    dispose() { rip.dispose(); fa.dispose(); fb.dispose(); quad.geometry.dispose(); ripM.dispose(); foamM.dispose(); },
     clear() { last = -1; px = 1e9; },
     run(t, x, z, wind, dir) {
       const dt = last < 0 ? 0 : Math.min(.25, Math.max(0, t - last)), first = last < 0; last = t; const prev = r.getRenderTarget(), ac = r.autoClear; r.autoClear = false;

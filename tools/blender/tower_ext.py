@@ -62,8 +62,8 @@ def gallery():
     ring = lambda r, w, h, yy, n=96, m='iron': lathe([(r - w / 2, yy - h), (r + w / 2, yy - h), (r + w / 2, yy), (r - w / 2, yy), (r - w / 2, yy - h)], m, n, angle=20)
     g.add(lathe([(2.70, y - .15), (3.03, y - .15), (3.03, y + .004), (2.7, y + .004)], 'metalpaint', 96, angle=20).tint(.3, .28, .26).dirty(.5))
     gr = []                                                                       # real bars, so the drop shows between them
-    for k in range(23): gr.append(ring(r0 + .045 + k * .046, .009, .03, y, 84))
-    for k in range(112): a = k * 360 / 112; gr.append(put([rbox(.007, .012, r1 - r0, 'iron', .0015)], a, (r0 + r1) / 2, y - .004))
+    for k in range(23): r = r0 + .045 + k * .046; gr.append(lathe([(r + .0045, y - .03), (r + .0045, y), (r - .0045, y), (r - .0045, y - .03)], 'iron', 64, angle=20))
+    for k in range(112): a = k * 360 / 112; b = box12(.007, .012, r1 - r0); b.mat = 'iron'; gr.append(put([b], a, (r0 + r1) / 2, y - .004))
     gr = group(gr)
     g.props.append(_raw('grating', gr, (0, 0, 0), 0)); g.props[-1]['lit'] = False
     g.add(ring(r1, .05, .12, y + .012), ring(r0 + .012, .03, .1, y)); [g.add(put([rbox(.05, .05, r1 - r0, 'iron', .004)], k * 15 + 7.5, (r0 + r1) / 2, y - .056)) for k in range(24)]
@@ -79,8 +79,8 @@ def gallery():
     g.props.append(_raw2('balcony_mirror', [p.move(0, y, 0) for p in arm], (0, y, 0), 0)); fl = [rbox(.86, .62, .012, 'mirror', .004, (1, 1, 1)).move(0, .33, 0)] + [rbox(w, h, .03, 'brass', .006, (2, 2, 1)).move(x, yy, 0) for x, yy, w, h in ((0, .02, .92, .04), (0, .64, .92, .04), (-.44, .33, .04, .6), (.44, .33, .04, .6))] + [rbox(.84, .6, .008, 'brass', .002).move(0, .33, .012)]
     g.props.append(_raw2('balcony_mirror_flap', fl, (0, y + .8, -(rl + .1)), 0, parent='balcony_mirror')); [p.update(lit=False) for p in g.props]
     g.col('iron', col_sector(2.62, r1 + .02, 0, 360, y, 40), col_sector(2.62, r1 + .02, 0, 360, y - .06, 40)[:, ::-1]); g.col('iron', col_ring(rl, y, y + 1.12, n=40))
-    for n, a in (('n', 0), ('e', 90), ('s', 180), ('w', 270)): g.mark('balcony_' + n, a, 3.5, 0)
-    g.mark('wick', 0, 3.75, 0, yaw=0); return g
+    for n, a in (('n', 0), ('e', 90), ('s', 180), ('w', 270)): g.mark('balcony_' + n, a, 3.5, y)
+    g.mark('wick', 0, 3.75, y, yaw=0); return g
 
 
 def roof():
@@ -124,7 +124,7 @@ def lamp_room():
     for k in range(16): rm.add(tube(smooth_path([W(k * 22.5, r, y + h) for r, h in ((2.58, 3.67), (1.9, 4.08), (1.1, 4.4), (.56, 4.5))], 4), .025, 'metalpaint', 6, flat=.6).tint(*W_T).dirty(.5))
     rm.add(torus(.56, .035, 'metalpaint', 40, 8).move(0, y + 4.5, 0).tint(*W_T))
     hh = [(0, 360)]; w = [v for v in np.linspace(s0, s1, 42)]; rm.col('iron', strip([W(v, R, y + H) for v in w], [W(v, R, y) for v in w]), strip([W(v, R + .1, y) for v in w], [W(v, R + .1, y + H) for v in w])); rm.col('glass', strip([W(v, R + .03, T1) for v in w], [W(v, R + .03, y + H) for v in w]), strip([W(v, R + .04, y + H) for v in w], [W(v, R + .04, T1) for v in w])); dw = [s1 - 360, s0]; dg_ = strip([W(v, R + .03, T1) for v in dw], [W(v, R + .03, y + 2.24) for v in dw]); rm.col('glass', dg_, dg_[:, ::-1]); cl = np.linspace(0, 360, 17); rm.col('iron', strip([W(v, .1, y + 4.5) for v in cl], [W(v, R, y + 3.66) for v in cl]))
-    rm.mark('room_lamp', at=(0, 0, 0)); rm.mark('landing_lamp', th - 11, R - .55, 0); rm.mark('balcony_door_in', DOOR_A, 2.1, 0); rm.mark('balcony_door_out', DOOR_A, 3.5, 0); return rm
+    rm.mark('centre_lamp', at=(0, 0, 0)); rm.mark('landing_lamp', th - 11, R - .55, 0); rm.mark('balcony_door_in', DOOR_A, 2.1, 0); rm.mark('balcony_door_out', DOOR_A, 3.5, 0); return rm
 
 
 def grid_tri(nu, nv): return tris(grid_faces(nu, nv))

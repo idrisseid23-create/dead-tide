@@ -25,6 +25,7 @@ export default function create(ctx) {
   const api = {
     async init() { jobs = makeJobs(ctx, beam, api); if (ctx.renderer) { props = makeProps(ctx); await props.init(); } api.reset(); },
     reset() {
+      if (S.player.carry === 'can') setCarry(ctx, null);
       const u = S.run.upgrades, it = S.run.items, n = nightFuel(S.run.night, u.bigTank), rng = ctx.rng;
       L.fuelMax = n.max; L.fuel = n.fuel; L.hand = n.hand; L.handOn = false; L.canL = 0; L.canStock.fill(0); L.cans = 0; L.loose.length = 0;
       if (!n.bought) it.cans = 0;                              // Pell took back what he could

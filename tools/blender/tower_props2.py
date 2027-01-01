@@ -135,11 +135,16 @@ def bunk(rm):
     for x in (-.55, 0, .5): X = np.linspace(-1, 1, 21); hang = np.maximum(0, np.abs(X) - .55); P = np.stack([x + .03 * np.sin(X * 3 + x * 5), .43 + .008 * np.sin(X * 9) - hang * .6, X * .44 * (1 - hang * .3)], 1); G_ = np.stack([P + [-.028, 0, 0], P + [.028, 0, 0]], 1); o += [cloth(G_[::-1], 'fabric', .006).tint(.16, .1, .06), box(.05, .01, .07, 'brass', .003).move(x + .03, .44, .16)]
     rm.prop('bed_5', o, at=at, yaw=-a); rm.prop('bed_5_scratch', [pic('scratch', .62, .155, mat='atlas_decal').rx(-90)], at=W(a, r5 - .1, .012), yaw=-a); rm.colbox(a, r5, 0, (L, .44, w), surface='iron'); rm.mark('bed', th + 121, r_ - .5, .6); rm.mark('pillow', at=W(th + 164.5, r_, .5))
     def locker(): return [q for s in (-1, 1) for q in (box(.36, 1.7, .34, 'metalpaint', .01, (1, 5, 1), 2).move(s * .185, .87, -.02).tint(.28, .33, .32), box(.32, 1.62, .016, 'metalpaint', .005, (1, 5, 1)).move(s * .185, .87, .155).tint(.3, .36, .34), *[box(.16, .006, .006, 'metalpaint', .001).move(s * .185, 1.5 + k * .03, .164).tint(.05) for k in range(4)], box(.014, .07, .02, 'brass', .003).move(s * .185 + .12, .9, .168))]
-    Rc = R - 1.2; rm.prop('lockers', [p.dirty(.5, 2, 4, low=0) for p in locker()], th + 262, Rc - .2); rm.colbox(th + 262, Rc - .2, 0, (.74, 1.74, .36), surface='iron'); rm.prop('hooks_bunk', hooks(3, .5), th + 297, Rc - .03, 1.7); rm.mark('bunk_hook', th + 297, Rc - .12, 1.68)
+    Rc = R - 1.2; rm.prop('lockers', [p.dirty(.5, 2, 4, low=0) for p in locker()], th + 262, Rc - .2); rm.colbox(th + 262, Rc - .2, 0, (.74, 1.74, .36), surface='iron'); rm.prop('hooks_bunk', hooks(3, .5), th + 297, Rc - .03, 1.7); rm.mark('coat_hook', th + 297, Rc - .12, 1.68)
     nl = [box(.14, .2, .02, 'metalpaint', .004).tint(.2), tube(smooth_path([[0, .04, .01], [0, .07, .07], [0, .05, .11]], 4), .008, 'iron', 8), lathe([(.06, -.03), (.055, .0), (.03, .04), (.012, .055)], 'metalpaint', 22).tint(.1, .14, .18).move(0, .0, .11)]; rm.prop('night_lamp', nl, th + 235.5, Rc + .55, 1.5, yaw=-(th + 230) + 90); q = W(th + 235.5, Rc + .55, 1.5) + rot('y', -(th + 230) + 90) @ np.array([0, -.02, .11]); rm.prop('night_lamp_bulb', [lathe([(0, -.03), (.022, -.02), (.026, 0), (.014, .03)], 'glow_night', 14)], at=q, yaw=0, move=True, lit=False); rm.mark('light_night', at=q - [0, .06, 0])
     for k, x in enumerate((-.12, .05)): rm.prop(f'boot_{k + 1}', boot(), at=W(th + 142, 1.95) + [x, 0, .04 * k], yaw=-(th + 142) + 12 * k, move=True)
     rp = smooth_path([W(a - 4, r5, .5), W(a - 9, R - .3, .9), W(th + 195, R - .02, 1.1), W(th + 195, R + .35, 1.16)], 9); rm.prop('blanket_rope', [tube(rp, .035 + .012 * np.sin(np.arange(len(rp)) * 1.3), 'fabric', 9, lobes=3, twist=14).tint(.33, .36, .38), *[torus(.03, .024, 'fabric', 14, 8).rx(90).move(*rp[k]).tint(.33, .36, .38) for k in (8, 17)]], at=(0, 0, 0), yaw=0, move=True, hide=True); light(rm, 'bunk', th + 175, 1.1, 3.3, .7); rm.prop('mirror_bunk', mirror_arm(), at=(0, 0, 0), yaw=-60, move=True, hide=True)
 def boot(): s = [(0, .0, .045), (0, .02, .046), (.0, .07, .043), (-.005, .12, .042), (-.01, .2, .05), (-.01, .3, .056)]; leg_ = lathe([(r, y) for _, y, r in s], 'metalpaint', 18).tint(.05); foot = tube(smooth_path([[0, .045, -.045], [0, .048, .0], [0, .04, .09], [0, .032, .16], [0, .03, .19]], 4), np.r_[np.linspace(.035, .046, 6), np.linspace(.046, .036, 9), [.024, .008]], 'metalpaint', 14, flat=1.05).tint(.05); return [leg_, foot, extrude([(-.045, -.07), (.045, -.07), (.05, .05), (.045, .16), (.0, .2), (-.045, .16), (-.05, .05)], .022, 'metalpaint', .004).rx(90).move(0, .011, 0).tint(.035), lathe([(.054, .3), (.06, .296), (.06, .31), (.052, .31), (.046, .24)], 'metalpaint', 18).tint(.05).move(0, 0, 0)]
+
+
+def book_far(w, h, t, c):
+    """A shelved book: plain cover box and page block."""
+    a, b = box12(w, h, t), box12(w - .004, h - .012, t - .006); a.mat, b.mat = 'fabric', 'plaster'; return [a.tint(*c), b.move(.004, 0, 0).tint(.6, .54, .42)]
 
 
 # ---------- watch room ----------
@@ -168,14 +173,16 @@ def watch(rm):
     sh = [box(.03, 1.5, .24, 'wood', .004, (1, 4, 1)).move(x, .75, 0).tint(.45) for x in (-.36, .36)] + [box(.72, .022, .24, 'wood', .004, (2, 1, 1)).move(0, y, 0).tint(.5) for y in (.1, .46, .82, 1.18, 1.48)]; r = np.random.default_rng(9)
     for y in (.11, .47, .83, 1.19):
         x = -.33
-        while x < .3: t, hh = r.uniform(.025, .05), r.uniform(.2, .28); sh += [q.ry(90).rz(-r.uniform(0, 5)).move(x + t / 2, y + .004 + hh / 2, .01) for q in book(.17, hh, t, tuple(r.uniform(.05, .2, 3)))]; x += t + .003 + (r.random() > .88) * .08
+        while x < .3: t, hh = r.uniform(.025, .05), r.uniform(.2, .28); sh += [q.ry(90).rz(-r.uniform(0, 5)).move(x + t / 2, y + .004 + hh / 2, .01) for q in book_far(.17, hh, t, tuple(r.uniform(.05, .2, 3)))]; x += t + .003 + (r.random() > .88) * .08
     rm.prop('log_shelf', [p.dirty(.4, 3, 3, low=0) for p in sh], th + 219, R - .2); rm.colbox(th + 219, R - .2, 0, (.76, 1.5, .26)); frames(rm, R - 1.2, th); light(rm, 'watch_hang', th + 185, 1.15, 3.3, .8)
 
 
 def frames(rm, Rc, th):
     """Twenty keepers in two rows. Each frame is its own object, pivoted on its nail wire, so it can turn to the sea."""
     w, h = .165, .215
+    dark = (.3, .3, .7, .45)                                                   # a plain patch of the prop sheet, tinted, so a frame is one draw
     for k in range(20):
-        c, row = k % 10, k // 10; a = th + 239 + c * 9.7; fr = [*[box(w, .018, .018, 'wood', .004).move(0, s * (h / 2 - .009), 0) for s in (-1, 1)], *[box(.018, h, .018, 'wood', .004).move(s * (w / 2 - .009), 0, 0) for s in (-1, 1)], box(w - .01, h - .01, .004, 'wood', .001).move(0, 0, -.007), pic('portraits', w - .034, h - .034, ((k % 5) / 5 + .012, (k // 5) / 4 + .01, (k % 5) / 5 + .188, (k // 5) / 4 + .24)).move(0, 0, -.003)]
-        for p in fr[:5]: p.tint(.35 + .1 * (k % 3))
+        c, row = k % 10, k // 10; a = th + 239 + c * 9.7; n = .22 + .07 * (k % 3); fr = [*[box(w, .018, .018, 'atlas', .004).move(0, s * (h / 2 - .009), 0) for s in (-1, 1)], *[box(.018, h, .018, 'atlas', .004).move(s * (w / 2 - .009), 0, 0) for s in (-1, 1)], box(w - .01, h - .01, .004, 'atlas', .001).move(0, 0, -.007)]; u0, v0, u1, v1 = rect('list', dark)
+        for p in fr: p.U = np.array([u0, v0]) + (p.U - p.U.reshape(-1, 2).min(0)) % 1. * .2 * np.array([u1 - u0, v1 - v0]); p.tint(n, n * .78, n * .6)
+        fr.append(pic('portraits', w - .034, h - .034, ((k % 5) / 5 + .012, (k // 5) / 4 + .01, (k % 5) / 5 + .188, (k // 5) / 4 + .24)).move(0, 0, -.003))
         rm.prop(f'photo_{k + 1}', [p.density(1.5) for p in fr], a, Rc - .022, 1.76 - row * .3, move=True)

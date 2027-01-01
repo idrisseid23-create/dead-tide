@@ -1,13 +1,14 @@
 """The covered dead and the fuel can: assets/models/sheets.glb (sheet_a, sheet_b, sheet_folded, sheet_tie, sheet_label) and assets/models/can.glb.
 The sheets are a real cloth fall over a plain lying shape, then thinned out. Game axes: y up, head towards -z, origin on the boards under the middle of the back.
-Run: flock /tmp/dt-blender.lock /opt/dt-tools/bpy/bin/python tools/blender/sheets.py [preview]"""
+Each cloth fall takes about a minute, so it is run on its own and kept in /tmp/dt-sheets; the last call puts the files together:
+   flock /tmp/dt-blender.lock /opt/dt-tools/bpy/bin/python tools/blender/sheets.py a ; ... sheets.py b ; ... sheets.py [preview]"""
 import sys, os, math
 import numpy as np, bpy, bmesh
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(__file__))
 from lib_mat import ROOT, bl_material
-PRE = 'preview' in sys.argv
+PRE = 'preview' in sys.argv; KEEP = '/tmp/dt-sheets'
 def g2b(x, y, z): return (x, -z, y)
 def new(name, v, f, uv=None, mat=None, smooth=True):
     me = bpy.data.meshes.new(name); me.from_pydata([g2b(*p) for p in v], [], f); ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob)
@@ -39,19 +40,22 @@ def shade(ob, blocks, dark=.5, wet=True):
 def drape(name, kind, seed):
     body = blob(person(kind)); bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 0, 0)); floor = bpy.context.object
     for o, th in ((body, .004), (floor, .003)): m = o.modifiers.new('c', 'COLLISION'); o.collision.thickness_outer = th; o.collision.cloth_friction = 12 if o is body else 25; o.collision.damping = .6
-    W, L, nx, nz = 1.3, 2.06, 78, 122; rnd = np.random.default_rng(seed); ph = rnd.random(8) * 6.28
+    W, L, nx, nz = 1.32, 2.42, 58, 106; rnd = np.random.default_rng(seed); ph = rnd.random(8) * 6.28
     v, uv = [], []
     for j in range(nz + 1):
-        for i in range(nx + 1): x, z = (i / nx - .5) * W, (j / nz - .5) * L; y = .30 + .012 * math.sin(x * 11 + ph[0] + z * 2) + .010 * math.sin(z * 9 + ph[1] + x * 3) + .006 * math.sin(x * 23 + z * 17 + ph[2]); a = .03 * math.sin(ph[3]); v.append((x + z * a, y, z - .01)); uv.append((x / .8 + .5, z / .8))
+        for i in range(nx + 1): x, z = (i / nx - .5) * W, (j / nz - .5) * L; y = .30 + .012 * math.sin(x * 11 + ph[0] + z * 2) + .010 * math.sin(z * 9 + ph[1] + x * 3) + .006 * math.sin(x * 23 + z * 17 + ph[2]); a = .03 * math.sin(ph[3]); v.append((x + z * a, y, z + .1)); uv.append((x / .8 + .5, z / .8))
     f = [(j * (nx + 1) + i, (j + 1) * (nx + 1) + i, (j + 1) * (nx + 1) + i + 1, j * (nx + 1) + i + 1) for j in range(nz) for i in range(nx)]; ob = new(name, v, f, uv)
-    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 7; s.mass = .35; s.tension_stiffness = s.compression_stiffness = 22; s.shear_stiffness = 6; s.bending_stiffness = .35; s.air_damping = 1.5; s.tension_damping = s.compression_damping = 8; s.bending_damping = .6; k = c.collision_settings; k.collision_quality = 3; k.distance_min = .004; k.use_self_collision = True; k.self_distance_min = .003; c.point_cache.frame_end = 64
-    sc = bpy.context.scene; sc.frame_start = 1; sc.frame_end = 64
-    for fr in range(1, 65): sc.frame_set(fr)
+    c = ob.modifiers.new('cloth', 'CLOTH'); s = c.settings; s.quality = 5; s.mass = .35; s.tension_stiffness = s.compression_stiffness = 22; s.shear_stiffness = 6; s.bending_stiffness = .35; s.air_damping = 1.5; s.tension_damping = s.compression_damping = 8; s.bending_damping = .6; k = c.collision_settings; k.collision_quality = 2; k.distance_min = .004; k.use_self_collision = True; k.self_distance_min = .003; c.point_cache.frame_end = 46
+    sc = bpy.context.scene; sc.frame_start = 1; sc.frame_end = 46
+    for fr in range(1, 47): sc.frame_set(fr)
     bpy.context.view_layer.objects.active = ob; me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); ob.modifiers.clear(); ob.data = me
-    d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = .135; me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); ob.modifiers.clear(); ob.data = me; me.name = name
+    d = ob.modifiers.new('d', 'DECIMATE'); d.ratio = .21; d.use_collapse_triangulate = True; bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); ob.modifiers.clear(); ob.data = me; me.name = name
+    os.makedirs(KEEP, exist_ok=True); np.savez(f'{KEEP}/{name}.npz', v=np.array([q.co[:] for q in me.vertices]), f=np.array([p.vertices[:] for p in me.polygons]), uv=np.array([l.uv[:] for l in me.uv_layers[0].data])); print(name, 'fell', len(me.polygons), 'tris', 'top', round(max(q.co.z for q in me.vertices), 3), flush=True)
+def kept(name):
+    d = np.load(f'{KEEP}/{name}.npz'); me = bpy.data.meshes.new(name); me.from_pydata(d['v'].tolist(), [], d['f'].tolist()); l = me.uv_layers.new(name='UVMap'); [setattr(l.data[i], 'uv', c) for i, c in enumerate(d['uv'].tolist())]; ob = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(ob); bpy.ops.mesh.primitive_plane_add(size=6); floor = bpy.context.object
     for p in me.polygons: p.use_smooth = True
     for q in me.vertices: q.co.z = max(.004, q.co.z)
-    shade(ob, [ob, floor]); bpy.data.objects.remove(body); bpy.data.objects.remove(floor); print(name, len(me.polygons), 'tris', 'top', round(max(q.co.z for q in me.vertices), 3), flush=True); return ob
+    shade(ob, [ob, floor]); bpy.data.objects.remove(floor); print(name, len(me.polygons), 'tris', 'top', round(max(q.co.z for q in me.vertices), 3), flush=True); return ob
 def folded():
     """Folded in four and squared off, the way he was taught. That is the worst of it."""
     v, f, uv = [], [], []; r = np.random.default_rng(5)
@@ -111,7 +115,8 @@ def can():
 def export(name, obs):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; out = os.path.join(ROOT, 'assets/models', name + '.glb'); bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_all_vertex_colors=True, export_vertex_color='ACTIVE', export_materials='NONE', export_animations=False); print(name, sum(len(p.vertices) - 2 for o in obs for p in o.data.polygons), 'tris', os.path.getsize(out) // 1024, 'KB', flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-a = drape('sheet_a', 'a', 1); b = drape('sheet_b', 'b', 2); fo = folded(); ti = tie(a); la = label(); ca = can(); export('sheets', [a, b, fo, ti, la]); export('can', [ca])
+if sys.argv[1:] in (['a'], ['b']): drape('sheet_' + sys.argv[1], sys.argv[1], ord(sys.argv[1]) - 96); sys.exit()
+a = kept('sheet_a'); b = kept('sheet_b'); fo = folded(); ti = tie(a); la = label(); ca = can(); export('sheets', [a, b, fo, ti, la]); export('can', [ca])
 if PRE:
     for o, x in ((a, 0), (b, 1.1), (fo, 2), (ti, 0), (la, 2), (ca, 2)): o.location.x = x
     fo.location.y = .5; la.location = (1.1, -.9, .1); ca.location.y = -.35; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.cycles.use_denoising = False; sc.render.resolution_x, sc.render.resolution_y = 1000, 560; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = .25; m = bpy.data.materials.new('p'); m.use_nodes = True; t = m.node_tree; vc = t.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; t.links.new(vc.outputs[0], t.nodes['Principled BSDF'].inputs['Base Color']); [o.data.materials.append(m) for o in (a, b, fo, ti, la, ca)]; bpy.ops.mesh.primitive_plane_add(size=9)

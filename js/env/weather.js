@@ -57,6 +57,7 @@ export default function create(ctx) {
     const wet = clamp(W.rain * 1.6 + W.fog * .45 + W.hail * .3 + .22, 0, 1); W.wet += (wet - W.wet) * (1 - Math.exp(-dt / (wet > W.wet ? 12 : 140)));
   }
   function strike(dist, bearing, o) {
+    if (dist < 7 && Math.abs(bearing) > 7) { const d = bearing; bearing = dist; dist = d; } // called the other way round
     const e = { dist, bearing, tower: !!o?.tower }; lastStrike = ctx.time.now; if (e.tower) lastTower = lastStrike;
     for (const h of thunder) if (!h.on) { h.on = true; h.at = ctx.time.now + dist / 343; h.dist = dist; h.bearing = bearing; break; }
     ctx.bus.emit('lightning', e);

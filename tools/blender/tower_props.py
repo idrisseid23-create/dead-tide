@@ -12,7 +12,7 @@ def pic(name, w, h, sub=None, mat='atlas', nu=2):
 def on_cyl(p, R, a=0):
     """Bends a flat card (in xy, facing +z) on to the inside of a round wall of radius R at angle a."""
     q = p.P.reshape(-1, 3); t = np.radians(a) + q[:, 0] / R; rr = R - q[:, 2]; p.P = np.stack([rr * np.sin(t), q[:, 1], -rr * np.cos(t)], 1).reshape(p.P.shape); p.N = corner_normals(p.P, 50); return p
-box = lambda w, h, d, m='wood', b=.006, s=(1, 1, 1), seg=1: rbox(w, h, d, m, b, s, seg)
+def box(w, h, d, m='wood', b=.006, s=(1, 1, 1), seg=1, grain=None): return rbox(w, h, d, m, b, s, seg, grain)
 def bolt(x, y, z, r=.008, m='iron'): return lathe([(0, r * .7), (r * .7, r * .6), (r, 0)][::-1], m, 7).rx(90).move(x, y, z)
 def bar(p, q, r, m='iron', seg=8, n=2): return tube(np.linspace(np.array(p, float), np.array(q, float), n + 1), r, m, seg)
 def leg(p, q, r0, r1, m='wood', seg=9): t = np.linspace(0, 1, 6); return tube(np.array(p, float) + (np.array(q, float) - np.array(p, float)) * t[:, None], r0 + (r1 - r0) * t + .004 * np.sin(t * np.pi * 2), m, seg)
@@ -21,7 +21,7 @@ def panel_door(w, h, m='wood', t=.022):
     f = .055; return [box(f, h, t, m, .004, (1, 3, 1)).move(-w / 2 + f / 2, 0, 0), box(f, h, t, m, .004, (1, 3, 1)).move(w / 2 - f / 2, 0, 0), *[box(w - 2 * f, f, t, m, .004, (2, 1, 1)).move(0, s * (h / 2 - f / 2), 0) for s in (-1, 1)], box(w - 2 * f + .01, h - 2 * f + .01, t * .5, m, .003, (2, 2, 1))]
 def pull(w=.09): return [tube(smooth_path([[-w / 2, 0, 0], [-w / 2, 0, .022], [0, -.006, .03], [w / 2, 0, .022], [w / 2, 0, 0]], 4), .0045, 'brass', 7)]
 def jar(r, h, m='glassjar', lid='metalpaint', c=(.3, .3, .3)): return [lathe([(0, 0), (r * .95, 0), (r, .008), (r, h * .8), (r * .75, h * .92), (r * .75, h)], m, 18), lathe([(r * .8, h), (r * .8, h + .018), (r * .7, h + .022), (0, h + .022)], lid, 18).tint(*c)]
-def tin(r, h, c, label=None): o = [lathe([(0, 0), (r, 0), (r + .002, .004), (r, .008), (r, h - .008), (r + .002, h - .004), (r, h), (r - .006, h), (r - .007, h - .006), (0, h - .006)], 'metalpaint', 22).tint(*c).dirty(.5, 8, 2)]; o += [on_cyl(pic('labels', r * 1.9, h * .62, (label * .25, 0, label * .25 + .25, 1), nu=8).move(0, h * .5, 0), -r - .0015).flip() if False else wrap(pic('labels', r * 2.1, h * .64, (label * .25, 0, label * .25 + .25, 1), nu=9).move(0, h * .5, 0), r + .0015)] if label is not None else []; return o
+def tin(r, h, c, label=None): o = [lathe([(0, 0), (r, 0), (r + .002, .004), (r, .008), (r, h - .008), (r + .002, h - .004), (r, h), (r - .006, h), (r - .007, h - .006), (0, h - .006)], 'metalpaint', 22).tint(*c).dirty(.5, 8, 2)]; o += [wrap(pic('labels', r * 2.1, h * .64, (label * .25, 0, label * .25 + .25, 1), nu=9).move(0, h * .5, 0), r + .0015)] if label is not None else []; return o
 def wrap(p, R):
     """Bends a card on to the outside of a tin of radius R, facing +z."""
     q = p.P.reshape(-1, 3); t = q[:, 0] / R; p.P = np.stack([R * np.sin(t), q[:, 1], R * np.cos(t)], 1).reshape(p.P.shape); p.N = corner_normals(p.P, 60); return p
@@ -39,7 +39,7 @@ def chair(seed=0):
     top = lambda x: np.array([x, .88 - .1 * x * x * 4, -.245 + .9 * x * x])
     for x in (-.165, .165): o.append(tube(smooth_path([[x * .95, .44, -.165], [x * 1.02, .62, -.195], top(x * 1.08) + [0, .03, 0]], 5), np.linspace(.015, .011, 11), 'wood', 9))
     for x in (-.1, -.05, 0, .05, .1): o.append(tube(smooth_path([[x * .9, .45, -.172], [x, .66, -.215], top(x)], 4), .0065, 'wood', 7))
-    X = np.linspace(-.21, .21, 11); C = np.array([top(x) for x in X]); G = np.stack([C + [0, h, d] for h, d in ((-.032, .008), (-.032, -.008), (-.02, -.012), (.028, -.012), (.04, -.005), (.04, .005), (.028, .011), (-.02, .012), (-.032, .008))], 1); rail = surf(G, 'wood', flip=True, angle=40); o += [rail, surf(G[[0, 0]] * np.array([1, 1, 1]), 'wood') if False else box(.006, .06, .02, 'wood', .003).move(-.21, top(-.21)[1] + .004, top(-.21)[2]), box(.006, .06, .02, 'wood', .003).move(.21, top(.21)[1] + .004, top(.21)[2])]
+    X = np.linspace(-.21, .21, 11); C = np.array([top(x) for x in X]); G = np.stack([C + [0, h, d] for h, d in ((-.032, .008), (-.032, -.008), (-.02, -.012), (.028, -.012), (.04, -.005), (.04, .005), (.028, .011), (-.02, .012), (-.032, .008))], 1); rail = surf(G, 'wood', flip=True, angle=40); o += [rail, box(.006, .06, .02, 'wood', .003).move(-.21, top(-.21)[1] + .004, top(-.21)[2]), box(.006, .06, .02, 'wood', .003).move(.21, top(.21)[1] + .004, top(.21)[2])]
     c = .62 + .2 * r.random(); return [p.tint(c, c * .96, c * .9).dirty(.35, 5, seed) for p in o]
 
 
@@ -135,7 +135,7 @@ def fill(R):
     import tower_props2 as P2
     kitchen(R['kitchen']); P2.workshop(R['workshop']); P2.radio(R['radio']); P2.bunk(R['bunk']); P2.watch(R['watch'])
     import tower_props3 as P3
-    P3.service(R['service']); P3.lamp(R['lamp']); P3.cellar(R['cellar'], R['kitchen'])
+    P3.service(R['service']); P3.lamp(R['lamp']); P3.cellar(R['cellar'], R['kitchen']); P3.hidden(R)
 def light(rm, name, a, r, y, L=1.0, shade=True):
     """Hanging lamp: pivot object, glass child, and a mark where the light sits."""
     at = W(a, r, y); rm.prop('bulb_' + name, bulb(L, shade), at=at, yaw=0, move=True, L=L); rm.prop('bulbglass_' + name, bulb_glass(L), at=at, yaw=0, move=True, lit=False, parent='bulb_' + name); rm.mark('light_' + name, at=at - [0, L + .02, 0])
@@ -148,12 +148,12 @@ def kitchen(rm):
     for k, (x, z, yw) in enumerate(ch): q = rot('y', 12) @ np.array([x * .92, 0, z]); rm.prop(f'chair_{k + 1}', chair(k), at=(tx + q[0], 0, tz + q[2]), yaw=yw + 12, move=True); rm.mark(f'seat_{k + 1}', at=(tx + q[0], .46, tz + q[2]), yaw=yw + 12)
     tt = lambda x, z: np.array([tx, .762, tz]) + rot('y', 12) @ np.array([x, 0, z]); rm.prop('mug', mug(), at=tt(.28, .2), yaw=40, move=True); rm.prop('logbook', open_book('log', .46, .32), at=tt(-.22, .1), yaw=18, move=True); rm.prop('inkwell', [lathe([(0, 0), (.026, 0), (.03, .006), (.03, .026), (.014, .034), (.014, .042), (.01, .042), (.01, .02), (0, .02)], 'glassjar', 16), tube(smooth_path([[.0, .02, 0], [.03, .07, .01], [.07, .13, .02]], 4), .0032, 'wood', 7)], at=tt(.02, .26), yaw=0); rm.prop('tablelamp_plate', [lathe([(0, 0), (.07, 0), (.1, .012), (.1, .016), (.065, .006), (0, .006)], 'metalpaint', 26).tint(*ENAMEL), box(.1, .05, .07, 'plaster', .018, (2, 1, 1), 2).warp(.006, 20).move(0, .03, 0).tint(.5, .3, .15)], at=tt(.38, -.18), yaw=0)
     rm.prop('sink', sink(), 47, R - .42); rm.colbox(47, R - .42, 0, (.84, .9, .55), surface='stone'); rm.prop('dresser', dresser(), 130, R - .28); d = W(130, R - .28) + rot('y', -130) @ np.array([-.235, .735, .222]); rm.prop('drawer', drawer(), at=d, yaw=-130, move=True, slide=.28); rm.colbox(130, R - .28, 0, (.98, .88, .46)); rm.colbox(130, R - .36, .88, (.98, 1.05, .24))
-    rm.prop('cradle_kitchen', cradle(), 113, R - .03, 1.4); rm.prop('speaking_tube_kitchen', speaking(.9, 3.56), 107, R - .035); rm.prop('hooks_kitchen', hooks(4), 200, R - .03, 1.72); rm.mark('coat_hook', 200, R - .12, 1.7)
+    rm.prop('cradle_kitchen', cradle(), 113, R - .03, 1.4); rm.prop('speaking_tube_kitchen', speaking(.9, 3.56), 107, R - .035); rm.prop('hooks_kitchen', hooks(4), 200, R - .03, 1.72); rm.mark('kitchen_hook', 200, R - .12, 1.7)
     rm.prop('door_rules', [pic('rules', .34, .23), *[bolt(x, y, .001, .004, 'brass') for x in (-.15, .15) for y in (-.1, .1)]], 161, R - .012, 1.62)
     r = np.random.default_rng(4); sc = [lathe([(0, 0), (.1, 0), (.12, .02), (.16, .26), (.165, .27), (.155, .262), (.115, .03), (0, .03)], 'iron', 24), tube(smooth_path([[-.16, .25, 0], [-.1, .36, 0], [.1, .36, 0], [.16, .25, 0]], 5), .005, 'iron', 7)]; sc += [rbox(*r.uniform(.04, .08, 3), 'iron', .008).warp(.01, 14, k).ry(r.uniform(0, 360)).move(r.uniform(-.09, .09), .22 + r.uniform(0, .05), r.uniform(-.09, .09)).tint(.35) for k in range(16)]; rm.prop('coal_scuttle', sc, 74, R - .5)
     rm.prop('broom', [bar([0, .22, 0], [.16, 1.5, -.1], .012, 'wood', 9, 5), *[tube(smooth_path([[.0, .25, 0], [x * .5, .12, z * .5], [x, 0, z]], 3), .006, 'fabric', 5).tint(.3, .22, .13) for x in np.linspace(-.1, .1, 8) for z in (-.02, .02)]], 156, R - .15)
     g = np.meshgrid(np.linspace(-.55, .55, 23), np.linspace(-.35, .35, 15), indexing='ij'); rug = cloth(np.stack([g[0], .012 + .004 * np.sin(g[0] * 14 + g[1] * 9) + .006 * noise3(np.c_[g[0].ravel(), g[1].ravel(), g[0].ravel() * 0], 6).reshape(g[0].shape), -g[1]], 2), 'fabric', .01); rug.C *= (np.array([.5, .32, .28]) * (.6 + .5 * (np.sin(rug.P[..., 2:3] * 55) > 0))); rm.prop('rug', [rug.dirty(.5, 3)], 88, 2.35)
-    light(rm, 'kitchen', 84, .86, 3.3, 1.0); rm.prop('shaft_hook', [chain(np.array([[0, 0, 0], [0, -.4, 0], [0, -.75, 0]]), 'iron', .05, .005), tube(smooth_path([[0, -.74, 0], [0, -.8, 0], [.03, -.85, 0], [.02, -.9, 0], [-.03, -.89, 0], [-.04, -.85, 0]], 5), .008, 'iron', 8)], at=(0, 3.3, 0), yaw=0, move=True); rm.mark('kitchen_winch', at=(0, 1.2, .1))
+    light(rm, 'kitchen', 84, .86, 3.3, 1.0); rm.mark('kitchen_winch', at=(0, 1.2, .1))
     front_door(rm); trapdoor(rm)
 
 
@@ -181,10 +181,11 @@ def front_door(rm):
     fx = -pw * 2.5
     for y, hh in ((slot[0] - .018, .03), (slot[1] + .018, .03)): o += [rbox(.3, hh, .02, 'iron', .004).move(fx, y, z) for z in (.036, -.036)]
     o += [rbox(.03, .12, .02, 'iron', .004).move(fx + s * .135, 1.64, z) for s in (-1, 1) for z in (.036, -.036)]
-    for z, s in ((.04, 1), (-.082, -1)): o += [lathe([(.05, 0), (.05, .006), (.03, .012), (.014, .016)], 'iron', 20).rx(90 * s).move(-w + .13, 1.05, z), torus(.055, .009, 'iron', 26, 8).rx(90 - 8 * s).move(-w + .13, 1.0, z + s * .022)]
+    for z, s in ((.04, 1), (-.082, -1)): o += [lathe([(.05, 0), (.05, .006), (.03, .012), (.014, .016)], 'iron', 20).rx(90 * s).move(-w + .13, 1.05, z)]
+    ring = [q for z, s in ((.062, 1), (-.104, -1)) for q in (torus(.055, .009, 'iron', 26, 8).rx(90 - 8 * s).move(0, -.05, z), bar([0, 0, z - s * .02], [0, 0, z + s * .012], .014))]
     o += [rbox(.13, .2, .05, 'iron', .006).move(-w + .1, 1.32, -.09), lathe([(.0, .004), (.012, .004), (.016, 0)][::-1], 'brass', 12).rx(90).move(-w + .13, 1.2, .032)]
     for p in o: p.dirty(.35, 3, 5, low=0)
-    hz = 3.74; rm.prop('front_door', o, at=(w / 2, .005, hz), yaw=0, move=True); rm.prop('door_slot', [rbox(.24, .1, .01, 'iron', .003), knob(.012, 'iron').ry(180).move(.08, 0, -.006)], at=(w / 2 + fx, 1.645, hz - .05), yaw=0, move=True, parent='front_door', slide=.24); rm.mark('door_handle', at=(-w / 2 + .13, 1.02, hz - .1)); rm.mark('door_slot_eye', at=(0, 1.64, hz - .35)); rm.mark('door_out', at=(0, 0, 5.2), yaw=0); rm.mark('door_in', at=(0, 0, 2.6), yaw=180)
+    hz = 3.74; rm.prop('front_door', o, at=(w / 2, .005, hz), yaw=0, move=True); rm.prop('door_ring', ring, at=(w / 2 - w + .13, 1.055, hz), yaw=0, move=True, parent='front_door'); rm.prop('door_slot', [rbox(.24, .1, .01, 'iron', .003), knob(.012, 'iron').ry(180).move(.08, 0, -.006)], at=(w / 2 + fx, 1.645, hz - .05), yaw=0, move=True, parent='front_door', slide=.24); rm.mark('door_handle', at=(-w / 2 + .13, 1.02, hz - .1)); rm.mark('door_slot_eye', at=(0, 1.64, hz - .35)); rm.mark('door_out', at=(0, 0, 5.2), yaw=0); rm.mark('door_in', at=(0, 0, 2.6), yaw=180)
     fr = [rbox(.11, 2.96, .1, 'wood', .008, (1, 7, 1), 2).move(s * (w / 2 + .06), 1.48, hz - .01).tint(*T) for s in (-1, 1)] + [rbox(w + .24, .09, .1, 'wood', .008, (4, 1, 1), 2).move(0, 2.945, hz - .01).tint(*T)]
     for s in (-1, 1): fr += [rbox(.06, .2, .014, 'iron', .004).move(s * (w / 2 + .12), 1.42, 3.6), tube(smooth_path([[s * (w / 2 + .12), 1.36, 3.6], [s * (w / 2 + .12), 1.33, 3.56], [s * (w / 2 + .12), 1.345, 3.5], [s * (w / 2 + .12), 1.47, 3.485]], 5), .013, 'iron', 9)]
     rm.add(*[p.dirty(.35, 3, 6, low=0) for p in fr]); rm.prop('door_bar', [rbox(1.72, .135, .07, 'wood', .012, (6, 1, 1), 2).warp(.003, 4).tint(.55).dirty(.35, 3), *[rbox(.05, .14, .076, 'iron', .004).move(x, 0, 0) for x in (-.7, .7)]], at=(0, 1.43, 3.535), yaw=0, move=True)

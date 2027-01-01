@@ -76,7 +76,8 @@ function ramp(x, z) { // nearest path: distance and the ramp height there (blend
   }
   nearSeg.d = dm; nearSeg.h = w ? s / w : 0; return nearSeg;
 }
-export function groundHeight(x, z) {
+// smooth = true leaves out the small ledges and broken faces (the mesh baker builds its own on cliff walls).
+export function groundHeight(x, z, smooth = false) {
   const d = coast(x, z), b = beachSide(x, z);
   let h = plateau(x, z);
   // rock: cliff face then plateau. North and west are sheer, the south is broken and lower.
@@ -84,8 +85,8 @@ export function groundHeight(x, z) {
   const pd = pad(x, z), inland = sm(-.6, sheer, d), rough = (1 - pd) * (1 - pathAt(x, z) * .85);
   const sea = d < 0 ? -Math.min(14, .5 + -d * .55 + d * d * .012) : 0;
   let rock = d > -.6 ? h * inland - .5 * (1 - inland) : sea - .1;
-  rock += ((fbm(x * .22, z * .22) - .5) * 2.2 + (fbm(x * .9 + 5, z * .9) - .5) * .7) * rough * sm(-6, 3, d);
-  if (rough > .02 && d > -7) { // ledges along tilted layers and broken faces: strong on the cliffs, low on the walkable top
+  if (!smooth) rock += ((fbm(x * .22, z * .22) - .5) * 2.2 + (fbm(x * .9 + 5, z * .9) - .5) * .7) * rough * sm(-6, 3, d);
+  if (!smooth && rough > .02 && d > -7) { // ledges along tilted layers and broken faces: strong on the cliffs, low on the walkable top
     const bare = bareAt(x, z, d), cliff = 1 - sm(3, 8, d), T = .52, q = (rock + x * .17 - z * .11 + (noise(x * .5, z * .5) - .5) * .5) / T, f = q - Math.floor(q);
     rock += ((sm(.62, 1, f) - f) * T * (.3 + .5 * cliff) + facet(x * .62 + z * .2, z * .62 - x * .2, 11) * (.16 + .42 * cliff) + facet(x * 1.7, z * 1.7, 37) * (.07 + .12 * cliff)) * bare * rough * sm(-7, -2, d);
   }

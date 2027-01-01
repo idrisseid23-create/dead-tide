@@ -64,10 +64,12 @@ const FRAG = (WN) => /* glsl */`
   float sig2=var+.00015, sig=sqrt(sig2);
   // foam: fresh white water, old lace, bubbles beneath
   vec2 fu=(vRest-uFoamAt.xy)*uFoamAt.z; float inF=sst(.5,.44,max(abs(fu.x),abs(fu.y))); vec4 F=texture2D(uFoamMap,fu+.5)*inF;
+  float fm=sst(.3,3.2,uSea.y), cl=texture2D(uFoamTex,vRest*vec2(.23,.31)+wd*uTime*.05).r*.5+texture2D(uFoamTex,vRest*.083-wd*uTime*.02).b*.5; // white water is clumps with dark water between, thinner when the sea is small
+  s.brk*=mix(.16,.5,fm)+mix(.62,.55,fm)*sst(.38,.66,cl); F.r=max(F.r*mix(.8,1.,cl),s.brk);
   if(inF<1.){ float nz=.5-(pt.b*.3+texture2D(uFoamTex,vRest*.171+.3).r*.4+texture2D(uFoamTex,vRest*.047).r*.3), bw=uBreak.x-uBreak.y, b=sst(uBreak.x+bw*.25,uBreak.y,J+nz*bw*1.5)*sst(.5,1.2,uSea.y); F.rgb=max(F.rgb,vec3(b*.75,b*.8,b*.5)*(1.-inF)); }
   vec2 lw=mix(vec2(.19,.19),vec2(.075,.24),uWind.w)*.8, lq=rot2(vRest,wd)*lw;
 #ifdef STRIP
-  F.r=max(F.r*(1.-thin),max(s.brk*.8,(exp(-back*back/.012)*.55+exp(-back*3.5)*.8*up)*thin)); float fm=sst(.3,3.2,uSea.y); F.g=max(F.g*(1.-.6*thin),thin*((.42+.5*up)*exp(-back*mix(.45,.09,fm))*(.75+.35*fm)+.10+.2*fm)); lq=mix(lq,vec2(vSea.z,vD-edge*.8)*.33,thin);
+  F.r=max(F.r*(1.-thin),max(s.brk,(exp(-back*back/.012)*.55+exp(-back*3.5)*.8*up)*thin*mix(.55,1.,cl))); F.g=max(F.g*(1.-.6*thin),thin*((.42+.5*up)*exp(-back*mix(.45,.09,fm))*(.75+.35*fm)+.10+.2*fm)); lq=mix(lq,vec2(vSea.z,vD-edge*.8)*.33,thin);
 #endif
   vec4 l1=texture2D(uFoamTex,lq), l2=texture2D(uFoamTex,lq*2.9+.31); float lodf=sst(14.,60.,dist), L=mix(l1.r*.62+l2.r*.38,l1.r,lodf*.5), bub=mix(texture2D(uFoamTex,lq*5.3).g,.5,sst(4.,22.,dist));
   float cov=clamp(F.g*.78,0.,.95), lace=sst(1.-cov,1.-cov+.22,L*.93+.03)*mix(1.,.75,lodf), ce=F.r*1.2, white=sst(1.-ce,1.3-ce,L*.74+bub*.26+.04)*min(1.,F.r*3.);
@@ -76,7 +78,7 @@ const FRAG = (WN) => /* glsl */`
   float milk=F.b*.75+boil*.35, rise=clamp((vSea.y-s.lvl)/(uSea.y*.42+.12),0.,1.3), crest=rise*rise*(.35+.65*sst(.95,.45,J))+s.brk*.6+sst(.0,.5,s.trainY/(s.dep+.3))*.6;
   vec3 body=mix(vec3(.0020,.0054,.0046),vec3(.030,.033,.026),exp(-max(vSea.y-s.ground,0.)*1.4)*.8); body=mix(body,vec3(.035,.085,.075),clamp(milk,0.,1.)*.55);
   vec3 glow=vec3(.008,.050,.036)*crest+vec3(.03,.075,.065)*milk*.5;
-  diffuseColor.rgb=mix(body,vec3(.60,.65,.64)*(.16+.62*mix(l1.r,l2.r,.55)*mix(l1.b+.35,1.,.5)+.3*bub),foam); float seaRough=mix(clamp(pow(2.*sig2,.25),.07,.75),.85,foam);
+  diffuseColor.rgb=mix(body,vec3(.58,.61,.59)*(.10+.60*mix(l1.r,l2.r,.55)*mix(l1.b+.35,1.,.5)+.24*bub)*mix(.62,1.,fm),foam); float seaRough=mix(clamp(pow(2.*sig2,.25),.07,.75),.85,foam);
 #ifdef STRIP
   float ragged=(l2.r-.5)*.10+(l1.r-.5)*.16, wet=sst(-.02,.16,back+ragged), col=max(vSea.y-vG,0.), solid=1.-exp(-col*7.); solid=max(solid,foam); float join=sst(uSw.y-1.6,uSw.y-.3,vD)*sst(.35,.6,s.beach); if(wet*join<.01) discard; diffuseColor.rgb=mix(vec3(.030,.028,.021),diffuseColor.rgb,max(foam,sst(.05,.5,col)));
 #endif

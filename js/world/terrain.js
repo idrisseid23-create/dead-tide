@@ -6,7 +6,7 @@
 //   boulders [{x,y,z,r}]   big rocks in the surf, the same every game (the sea may make foam round them)
 //   puddle 0..1   how full the low spots are     group   the Object3D (hidden in the cellar)
 import * as THREE from 'three';
-import { groundHeight, surfaceAt, coast } from './ground.js'; import { placeRocks, rockGeo } from './terrain-rocks.js';
+import { groundHeight, surfaceAt } from './ground.js'; import { placeRocks, rockGeo } from './terrain-rocks.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export default function create(ctx) {
@@ -40,7 +40,7 @@ export default function create(ctx) {
     },
     update() {
       if (!ready || !U) return; e.setFromMatrixPosition(ctx.camera.matrixWorld); const room = ctx.sys.tower?.roomAt?.(e) ?? 'outside', show = room !== 'cellar', up = room !== 'outside' && room !== 'kitchen' && room !== 'cellar' && room !== 'lamp'; group.visible = rocks.group.visible = show; grass.update(e, show && !up && e.y < 14); if (!show) return;
-      const W = state.weather; U.uGW.value.set(W.wet, W.rain, puddle, ctx.time.now % 1800); U.uSea.value.set(state.tide.level, W.waveH, 1, 0); U.uDrop.value = ctx.sys.sand?.uniforms ? .6 : 0; lodK = up ? .0 : 1; lods(up); rocks.update(up || e.y > 16); void coast;
+      const W = state.weather; U.uGW.value.set(W.wet, W.rain, puddle, ctx.time.now % 1800); U.uSea.value.set(state.tide.level, W.waveH, 1, 0); U.uDrop.value = ctx.sys.sand?.uniforms ? .6 : 0; lodK = up ? .0 : 1; lods(up); rocks.update(e, up || e.y > 16);
     },
   };
 }

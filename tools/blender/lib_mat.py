@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 TEX = os.path.join(ROOT, 'assets/tex')
 # metres covered by one repeat of each shared texture (UVs are metres / TILE)
-TILE = dict(plaster=2, paint_cream=2, paint_brown=2, paint_red=2, paint_grey=2, towerwall=4, stone=2, flag=2, brick=2,
+TILE = dict(oilskin=1, plaster=2, paint_cream=2, paint_brown=2, paint_red=2, paint_grey=2, towerwall=4, stone=2, flag=2, brick=2,
             tower_dirt=2, iron=1, metalpaint=1, brass=1, wood=1, planks=2, fabric=.5, oilcloth=1)
 
 

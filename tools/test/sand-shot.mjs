@@ -18,6 +18,7 @@ if (what === 'look') { // dry sand, damp sand and the wash line, by flashlight
   await g.page.evaluate(() => { const z = 9, x = xAt(8.5, z); walk(x + 1.6, z + 1, -Math.PI / 2, 6); cam(x - 1, h(x - 1, z) + 1.62, z, x + 1.3, h(x, z) - .1, z + .7); }); await shot('look-dry');
   await g.page.evaluate(() => { const z = 9, x = xAt(1.2, z); walk(x + .2, z + .8, -Math.PI / 2, 5); cam(x - 1.6, h(x - 1.6, z) + 1.62, z, x + 1.8, h(x, z), z + .6); }); await shot('look-wet');
 }
+if (what === 'tread') { await g.page.evaluate(() => { const z = 9, x = xAt(3.0, z); DT.camera.fov = 34; DT.camera.updateProjectionMatrix(); DT.sys.sand.press(x + .02, z - .12, -1.45, 'bootR'); DT.sys.sand.press(x + .1, z + .16, -1.65, 'bootL'); DT.sys.sand.press(x + .42, z + .02, -1.5, 'small'); cam(x - .75, h(x - .75, z) + .85, z + .02, x + .12, h(x, z), z + .02); }); await shot('tread'); }
 if (what === 'close') { // near the lens: grain, tread, shine
   const view = (d, n, dx = .9) => g.page.evaluate(([d, dx]) => { const z = 9, x = xAt(d, z); DT.camera.fov = 40; DT.camera.updateProjectionMatrix(); walk(x + .9, z + .1, -Math.PI / 2 + .25, 3, .6); cam(x - .9, h(x - .9, z) + 1.05, z, x + dx - .3, h(x, z), z + .1); }, [d, dx]).then(() => shot('close-' + n));
   await view(8.5, 'dry'); await view(3.4, 'damp'); await view(.9, 'soaked');

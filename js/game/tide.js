@@ -31,6 +31,7 @@ export default function create(ctx) {
         const left = waveTime(SEA.bigN) - now; if (left < DRAW && !told) { told = true; ctx.bus.emit('sea:big', { in: left }); }
         T.pull = left > 0 ? sm((DRAW - left) / (DRAW - 3)) * (1 - sm((1.2 - left) / 1.6)) : T.pull * Math.exp(-dt * 4); if (left < -16) { SEA.bigN = -99; T.pull = 0; }
       } else T.pull = 0;
+      if (T.level < -.8) T.pull *= .35;                                          // at low water there is little left to draw out
       SEA.pull = T.pull;
     },
   };

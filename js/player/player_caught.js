@@ -1,10 +1,10 @@
-// Being caught: thirty seconds on your back, pulled to the sea by the ankles, looking up at the lamp through black water.
+// Being caught: thirty seconds on your back, pulled to the sea by the collar, looking over your own boots at the lamp through black water.
 // Pressing E or swinging struggles. Near rock you can catch hold. Sometimes you tear free. Once a night you wake on the sand with a wet rope
 // round your wrist; the second time it is over ('player:dead'). Events: 'player:caught'{why} 'player:struggle'{k} 'player:under' 'player:free' 'player:rescued' 'player:dead'.
 // The light's lost fifth is the lamp's own business: it listens for 'player:rescued'.
 import * as THREE from 'three';
 import { coast, groundHeight, beachAt } from '../world/ground.js';
-const T = 30, UNDER = 19, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const UP = new THREE.Vector3(0, 1, 0), T = 30, UNDER = 19, clamp = (v, a, b) => v < a ? a : v > b ? b : v, sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export function createCaught({ ctx, api, P, pos, view, nerves, wake }) {
   const info = { t: 0, struggle: 0, under: 0, why: '', grip: 0, used: false, dir: new THREE.Vector3(), on: false }, hold = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), k: 0 }, lamp = new THREE.Vector3(0, ctx.map.LAMP_Y, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), up = new THREE.Vector3(), e = new THREE.Euler(), bus = ctx.bus, rope = { x: 0, z: 0, n: 0 }, path = new Float32Array(64 * 2);
   let n = 0, k = 0, speed = 1, lx = 0, ly = 0, free = 0, last = 0, head = 0, cut = 0, chance = .3, prints = 0;
@@ -30,9 +30,9 @@ export function createCaught({ ctx, api, P, pos, view, nerves, wake }) {
       if (info.struggle >= .97 && t > 3 && info.under < .5) { free += dt; if (free > .5 + (info.used ? 1.4 : .7) * chance) { end(false); pos.y = Math.max(pos.y, g); P.hp = Math.max(P.hp, 22); P.cold = Math.min(100, P.cold + 15); nerves.shake = .6; bus.emit('player:free', {}); return; } } else free = Math.max(0, free - dt * .5);
       if (t > T - 2.2 && cut !== 3) { cut = 3; ctx.sys.render?.fade?.(1, 2); } if (t >= T) finish();
     },
-    frame(dt) { // on your back: the eye low, feet first, the lamp up there getting smaller and wavering
-      if (P.caught <= 0) { hold.k = Math.max(0, hold.k - dt * 1.3); if (hold.k <= 0) view.hold = null; return; } hold.k = Math.min(1, hold.k + dt * 1.6); const t = info.t, u = info.under; hold.pos.set(pos.x - info.dir.x * .55, pos.y + .24 + Math.sin(t * 2.3) * .03, pos.z - info.dir.z * .55); up.set(-info.dir.x, .25, -info.dir.z).normalize();
-      m.lookAt(hold.pos, lamp, up); q.setFromRotationMatrix(m); e.set(ly + Math.sin(t * 5.1) * .03 * (1 - u) + Math.sin(t * 1.3) * .05 * u, -lx + Math.sin(t * 3.7) * .04, Math.sin(t * 2.3) * .09 * (1 - u) + Math.sin(t * .8) * .14 * u, 'YXZ'); hold.quat.copy(q).multiply(q2.setFromEuler(e));
+    frame(dt) { // on your back: the eye low, the lamp up there getting smaller and wavering
+      if (P.caught <= 0) { hold.k = Math.max(0, hold.k - dt * 1.3); if (hold.k <= 0) view.hold = null; return; } hold.k = Math.min(1, hold.k + dt * 1.6); const t = info.t, u = info.under; hold.pos.set(pos.x, pos.y + .42 + Math.sin(t * 2.3) * .035 - .1 * u, pos.z); up.set(0, hold.pos.y + (lamp.y - hold.pos.y) * (.58 + .42 * u), 0); // over his own boots, back at the lamp; under water only the lamp
+      m.lookAt(hold.pos, up, UP); q.setFromRotationMatrix(m); e.set(ly + Math.sin(t * 5.1) * .03 * (1 - u) + Math.sin(t * 1.3) * .05 * u, -lx + Math.sin(t * 3.7) * .04, Math.sin(t * 2.3) * .09 * (1 - u) + Math.sin(t * .8) * .14 * u, 'YXZ'); hold.quat.copy(q).multiply(q2.setFromEuler(e));
     },
     reset() { info.on = false; info.used = false; info.t = 0; info.under = 0; P.caught = 0; P.rescued = false; view.hold = null; hold.k = 0; prints = 0; },
   };

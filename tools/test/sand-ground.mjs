@@ -11,12 +11,13 @@ const C = {
   path: async () => { await g.page.evaluate(() => eye(-3.6, 19.5, -5, 24, -.2)); await shot('path'); },
   grass: async () => { await g.page.evaluate(() => eye(3, -28, 1, -31, .1)); await shot('grass'); },
   rock: async () => { await g.page.evaluate(() => eye(-33, 3, -36, 1, 0)); await shot('rock'); },
-  cliff: async () => { await g.page.evaluate(() => { day(.5); cam(-58, 3, -6, -44, 2.5, -2, 60); }); await shot('cliff-day'); await g.page.evaluate(() => { cam(-52, 2.4, -8, -45, 2.2, -5, 60); day(0); }); await shot('cliff-night'); },
+  cliff: async () => { await g.page.evaluate(() => { day(.5); cam(-60, 3.4, -6, -44, 3, -2, 60); }); await shot('cliff-day'); await g.page.evaluate(() => { cam(30, 4, 52, 14, 2, 36, 60); }); await shot('cliff-south'); await g.page.evaluate(() => { cam(-52, 2.4, -8, -45, 2.2, -5, 60); day(0); }); await shot('cliff-night'); },
   tower: async () => { await g.page.evaluate(() => { day(.35); cam(2, 31, 3, 30, 0, 18, 75); }); await shot('tower-day'); await g.page.evaluate(() => day(0)); await shot('tower-night'); },
   air: async () => { await g.page.evaluate(() => { day(.6); cam(70, 42, 60, 0, 2, 0, 60); }); await shot('air'); await g.page.evaluate(() => { cam(-20, 38, -75, -8, 2, -25, 60); }); await shot('air-north'); await g.page.evaluate(() => day(0)); },
   shore: async () => { await g.page.evaluate(() => eye(33, 27, 38, 30, 0)); await shot('shore'); },
   back: async () => { await g.page.evaluate(() => eye(36, 16, 29, 20, .4)); await shot('beach-back'); },
   ramp: async () => { await g.page.evaluate(() => eye(21, 10.2, 33, 12, .3)); await shot('ramp'); },
+  cost: async () => { const r = await g.page.evaluate(() => { eye(-3.6, 19.5, -5, 24, -.2); snap(2); const I = DT.renderer.info.render, out = {}; const all = () => { DT.step(); DT.draw(.016); return [I.calls, I.triangles]; }; const base = all(); out.base = base; const list = []; DT.scene.traverse(o => { if (['ground', 'rocks', 'grass', 'sand'].includes(o.name)) list.push(o); }); const seen = {}; for (const o of list) { const was = o.visible, L = o.layers.mask; o.layers.mask = 0; o.traverse(c => c.layers.mask = 0); const a = all(); o.traverse(c => c.layers.mask = L); o.visible = was; const k = o.name + (seen[o.name] = (seen[o.name] || 0) + 1); out[k] = [base[0] - a[0], base[1] - a[1]]; } return out; }); console.log('cost (calls, triangles):', JSON.stringify(r)); },
   rain: async () => { await g.page.evaluate(() => { DT.sys.weather.set('storm', 0); DT.state.weather.rain = .9; DT.state.weather.wet = 1; DT.sys.ground.reset(); eye(-2.2, 15, -5, 23, -.2); }); await shot('rain'); },
 };
 for (const c of cases) await C[c]();

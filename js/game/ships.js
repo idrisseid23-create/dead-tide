@@ -8,7 +8,7 @@
 //   phase: far -> near -> (lost) -> drift -> clear | wrecked | refused | landed
 //   Real:  hold the beam on the mark ahead of her, 10 s at each of three. Arrive at an unlit mark and she gropes; 40 s of that and she drifts on to the Teeth.
 //   Fake:  keep the beam off it for 20 s and it goes. Guide it past all three marks and it lands (ship:guided with ship.fake true): the Passenger follows.
-// Extra events: ship:hail{ship} ship:mark{ship,i} ship:lost{ship} ship:horn{ship} horn{night} horn:echo{ship,delay,bearing} horn:none
+// Extra events: ship:hail{ship} ship:mark{ship,i} ship:lost{ship} ship:horn{ship} buoy:bell{ship,i} ship:found{ship,i} (fog only)  horn{night} horn:echo{ship,delay,bearing} horn:none
 import { REAL, FAKE, ON_LIST, SHIP_PLAN, tellsFor, ROAD, RULES } from './ships-data.js';
 import { makeSpots, anchorPos } from './lamp-spots.js';
 import { makeView } from './ships-view.js';
@@ -33,7 +33,7 @@ export default function create(ctx) {
       if (!o.id && !o.name) { o = { ...(api.plan(S.run.night)[next] || { id: 'provider' }), ...o }; next++; }
       const d = byId(o.id, o.fake) || REAL[0], rng = ctx.rng, [x, z] = ROAD.from, s = {
         id: d.id, name: o.name || d.name, fake: !!o.fake, practice: !!o.practice, captain: d.captain, model: o.fake ? 'ghost' : d.model, len: d.len, tells: o.fake ? o.tells || tellsFor(S.run.night, d.id, rng) : [],
-        x: x + rng.range(-20, 20), y: 0, z: z + rng.range(-25, 25), yaw: 0, roll: 0, pitch: 0, v: RULES.speed, phase: 'far', mark: 0, hold: 0, dark: 0, lost: 0, lit: 0, markLit: 0, gone: false, fade: 1, t: 0, horn: 6, talk: 12, sink: 0,
+        x: x + rng.range(-20, 20), y: 0, z: z + rng.range(-25, 25), yaw: 0, roll: 0, pitch: 0, v: RULES.speed, phase: 'far', mark: 0, hold: 0, dark: 0, lost: 0, lit: 0, markLit: 0, gone: false, fade: 1, t: 0, horn: 6, talk: 12, sink: 0, bell: 3, found: -1,
       };
       s.yaw = Math.atan2(ROAD.marks[0][0] - s.x, -(ROAD.marks[0][1] - s.z)); S.ships.push(s); view?.add(s); bus.emit('ship:spawn', { ship: s }); return s;
     },
@@ -107,6 +107,11 @@ export default function create(ctx) {
     s.horn -= dt; if (s.horn <= 0) { // her own horn. A real hull answers itself off the rock, a second later
       s.horn = 26 + ctx.rng() * 8; const dull = s.tells.includes('echo'); audio()?.play?.(dull ? 'horn_wrong' : 'horn_ship', { pos: p.set(s.x, 8, s.z), ref: 26 }); bus.emit('ship:horn', { ship: s });
       if (!dull) { const d = Math.hypot(s.x, s.z); ctx.after(d / RULES.sound * 2, () => audio()?.play?.('horn_echo', { pos: q.set(0, LAMP_Y * .5, 0), gain: .35, ref: 20 })); }
+    }
+    // in fog the mark ahead of her tolls, so it can be found by ear; when the beam lands on it she answers, once a mark
+    if (S.weather.fog > .3) {
+      const m = ROAD.marks[s.mark]; s.bell -= dt; if (s.bell <= 0) { s.bell = 4.4 + Math.sin(s.t * 1.7) * 1.5; audio()?.play?.('bell_far', { pos: p.set(m[0], 3, m[1]), gain: .8, rate: .84, ref: 34 }); bus.emit('buoy:bell', { ship: s, i: s.mark }); }
+      if (s.markLit > .2 && s.found !== s.mark) { s.found = s.mark; audio()?.play?.(s.tells.includes('echo') ? 'horn_wrong' : 'horn_ship', { pos: p.set(s.x, 8, s.z), gain: .6, rate: 1.06, ref: 26 }); bus.emit('ship:found', { ship: s, i: s.mark }); }
     }
     s.talk -= dt; if (s.talk <= 0) { s.talk = 24 + ctx.rng() * 10; const odd = s.fake && s.tells.includes('talk'); ctx.sys.voice?.say?.(s.fake ? (odd ? (S.run.night === 2 && s.mark === 0 && s.dark < 6 ? 'fake.n2.off' : 'fake.' + ctx.rng.int(1, 6)) : `captain.b.grumpy${ctx.rng.int(1, 6)}`) : `captain.${s.captain}.grumpy${ctx.rng.int(1, 6)}`); bus.emit('ship:talk', { ship: s, odd }); }
   }

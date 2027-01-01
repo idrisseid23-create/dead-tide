@@ -3,6 +3,7 @@
 // API: spawn(who, kind, opts) -> body. who: 1..41, 'maud'|'joss', or null to draw one by the rules. opts { z, storm:k, until:h, away, tape, extra, calm }
 //      storm(n, until) the Night 3 line        check(b, 'eyes'|'mirror'|'pulse') -> word   roll(b) tag(b) drag(b) letGo() carry(b) strike(b) answer(b)
 //      current nearest body in reach           dragged the one in hand (or null)            headOf(out) where its head is
+//      sheet('clean'|'dirty'|'reflection')   holdTag()   humanOf(b) -> Human or null (null when nothing is drawn or he is far off)
 //      house (see bodies-house.js): count(n), lift, riseAll, dawn                            name(n, how) a person is called in: Book, run list, achievements
 //      fillBunks() the six in the wreck (done by itself on Night 4)                          unnamed() how many still climb on Night 5: 38 less those laid to rest
 //      plan(night) BODY_PLAN row, line(n) 'Joss Tarrant, deckhand. Yellow button in his fist.'
@@ -33,6 +34,7 @@ export default function create(ctx) {
     people: PEOPLE, TIMES, KINDS, plan: (n) => BODY_PLAN[n] || [], get current() { return cur; }, get dragged() { const a = S.bodies; for (let i = 0; i < a.length; i++) if (a[i].phase === 'drag') return a[i]; return null; },
     byId(id) { const a = S.bodies; for (let i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; },
     humanOf: (b) => view?.humanOf(b) ?? null,
+    sheet(what) { view?.sheets(what); }, holdTag() { view?.holdTag(); },   // small changes in the boathouse while you are away (scares 11, 18, 31)
     line: (n) => { const p = person(n); return p ? `${p.name}, ${p.role}. ${p.detail}` : 'Nobody.'; },
     get house() { return house; }, count: (n) => house.count(n),
     headOf(out) { return cur ? out.set(cur.x + Math.sin(cur.yaw) * .72, cur.y + .2, cur.z - Math.cos(cur.yaw) * .72) : null; },
@@ -59,7 +61,7 @@ export default function create(ctx) {
       const p = person(who), z = o.z ?? (o.storm !== undefined ? 1.5 + o.storm * 2.1 : 12 + ctx.rng.range(-7, 7)), joss = who === 13;
       const x = shoreX(z, joss ? .9 : o.storm !== undefined ? 2.4 : ctx.rng.range(1.5, 2.9)), b = {
         id: nextId++, who, name: p?.name ?? 'Nobody you know', model: p?.model ?? 'sailor4', kind, x: x + 7, y: 0, z, x1: x, yaw: joss ? -Math.PI / 2 : o.storm !== undefined ? -Math.PI / 2 : ctx.rng.range(-2.4, -.7), phase: 'washing', t: 0, bell: TIMES.bell, until: o.until ?? 0, calm: !!o.calm || o.storm !== undefined,
-        rolled: false, touched: false, eyes: null, mirror: null, pulse: null, tagged: false, slab: -1, quiet: false, held: 0, sign: false, signT: 0, beam: 0, air: 0, left: 0, extra: !!o.extra, away: !!o.away, tape: o.tape || 0, face: joss || who === 12 ? 'up' : 'down', looked: 0, ask: 0 };
+        rolled: false, touched: false, eyes: null, mirror: null, pulse: null, tagged: false, slab: -1, quiet: false, held: 0, sign: false, signT: 0, beam: 0, air: 0, left: 0, extra: !!o.extra, away: !!o.away, tape: o.tape || 0, face: who === 12 ? 'up' : 'down', looked: 0, ask: 0 };
       if (joss || who === 12) b.rolled = false;
       S.bodies.push(b); view?.add(b); bus.emit('body:spawn', { body: b }); return b;
     },

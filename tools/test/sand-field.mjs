@@ -1,5 +1,7 @@
 // Numbers for the sand, no browser: node tools/test/sand-field.mjs
-import { SandField, CELL, NX, NZ, X0, Z0 } from '../../js/env/sand-field.js'; import { sinkDepth, TAN34 } from '../../js/env/sand-shapes.js'; import { makeRng } from '../../js/core/rng.js'; import * as SW from '../../js/env/ocean-swash.js';
+import { register } from 'node:module';
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s,c,n){ return n(s==='three' ? ${JSON.stringify(new URL('../../vendor/three.module.js', import.meta.url).href)} : s, c); }`)); // the browser's import map, for Node
+const { SandField, CELL, NX, NZ, X0, Z0 } = await import('../../js/env/sand-field.js'), { sinkDepth, TAN34 } = await import('../../js/env/sand-shapes.js'), { makeRng } = await import('../../js/core/rng.js'), SW = await import('../../js/env/ocean-swash.js');
 let bad = 0; const ok = (n, v, a, b, u = '') => { const g = v >= a && v <= b; if (!g) bad++; console.log((g ? 'PASS ' : 'FAIL ') + n + ': ' + (+v).toFixed(3) + u + '  (want ' + a + ' to ' + b + ')'); };
 let t0 = performance.now(); const F = new SandField(); console.log('build', (performance.now() - t0).toFixed(0), 'ms');
 t0 = performance.now(); F.reset(-.6, makeRng(5)); console.log('reset', (performance.now() - t0).toFixed(0), 'ms', 'soft patches', F.soft.map(s => `${s.x.toFixed(1)},${s.z.toFixed(1)} r${s.r.toFixed(2)}`).join(' | '));

@@ -7,8 +7,8 @@ export function createBolt(scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aSide', new THREE.BufferAttribute(side, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
   const u = { uI: { value: 0 }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uW: { value: 3 } };
   const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-    vertexShader: 'attribute float aSide; uniform vec3 uRight; uniform float uW; varying float vS; void main(){ vS=sign(aSide); gl_Position=projectionMatrix*viewMatrix*vec4(position+uRight*aSide*uW,1.); }',
-    fragmentShader: 'uniform float uI; varying float vS; void main(){ float a=1.-abs(vS); gl_FragColor=vec4(vec3(.72,.8,1.)*(pow(a,2.)*1.2+smoothstep(.62,.9,a)*9.)*uI,1.); }' });
+    vertexShader: 'attribute float aSide; uniform vec3 uRight; uniform float uW; varying float vS; void main(){ vS=sign(aSide); float d=-(viewMatrix*vec4(position,1.)).z, w=max(uW*abs(aSide),d*.0042*(.35+.65*abs(aSide))*step(.001,abs(aSide))); gl_Position=projectionMatrix*viewMatrix*vec4(position+uRight*vS*w,1.); }',
+    fragmentShader: 'uniform float uI; varying float vS; void main(){ float a=1.-abs(vS); gl_FragColor=vec4(vec3(.72,.8,1.)*(pow(a,2.)*.9+smoothstep(.45,.85,a)*8.)*uI,1.); }' });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = -900; mesh.name = 'bolt'; scene.add(mesh);
   let n = 0; const seg = (ax, ay, az, bx, by, bz, wa, wb) => { const q = n * 12, s = n * 4; n++; for (let k = 0; k < 2; k++) { pos[q + k * 3] = ax; pos[q + k * 3 + 1] = ay; pos[q + k * 3 + 2] = az; pos[q + 6 + k * 3] = bx; pos[q + 7 + k * 3] = by; pos[q + 8 + k * 3] = bz; } side[s] = -wa; side[s + 1] = wa; side[s + 2] = -wb; side[s + 3] = wb; };
   return {

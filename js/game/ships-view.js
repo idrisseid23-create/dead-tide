@@ -41,9 +41,9 @@ export function makeView(ctx, api) {
     pts = new T.Points(g, mat); pts.name = 'ship lights'; pts.frustumCulled = false; pts.renderOrder = 6; ctx.scene.add(pts);
   }
   const clearTo = (y, d) => fog ? fog.fogBetween(ctx.camera.position.y, y, d) : 1;
-  // One lamp: world place, colour, strength, width of its glow. Fog dims it far less than it dims a hull, and spreads it: a smudge is what you steer by.
+  // One lamp: world place, colour, strength, width of its glow. In the thickest fog a little is always left, far more than is true, or Night 2 could not be played by eye at all. Fog dims it far less than it dims a hull, and spreads it: a smudge is what you steer by.
   function put(x, y, z, c, k, size) {
-    if (n + 2 > MAX || k <= .003) return; const C = ctx.camera.position, d = Math.hypot(x - C.x, y - C.y, z - C.z), t = clearTo(y, d), a = k * Math.pow(t, .42) / (1 + d * d / 90000), spread = size * (1 + (1 - t) * 2.2) * (1 + d / 260);
+    if (n + 2 > MAX || k <= .003) return; const C = ctx.camera.position, d = Math.hypot(x - C.x, y - C.y, z - C.z), t = clearTo(y, d), lost = 1 - Math.min(1, t * 12), a = k * Math.max(Math.pow(t, .42) / (1 + d * d / 90000), lost * .016 * Math.max(0, 1 - d / 300)), spread = size * (1 + (1 - t) * 2.2 + lost * 3.5) * (1 + d / 260);
     pos.setXYZ(n, x, y, z); tint.setXYZ(n, c[0] * a, c[1] * a, c[2] * a); form.setXY(n, spread, 0); n++;
     const f = C.y / (C.y + y), rx = C.x + (x - C.x) * f, rz = C.z + (z - C.z) * f; if (C.y < 1 || coast(rx, rz) > -3) return;       // where the sea throws it back, unless that is dry land
     const r = a * .3 * Math.pow(t, .3) / (1 + (S.weather.waveH || 0) * .5), l = Math.min(46, Math.hypot(rx - C.x, rz - C.z) * .13 + 2); pos.setXYZ(n, rx, .5 + (S.weather.waveH || 0) * .5, rz); tint.setXYZ(n, c[0] * r, c[1] * r, c[2] * r); form.setXY(n, l, 1); n++;

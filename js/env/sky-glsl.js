@@ -23,13 +23,13 @@ vec3 skyBase(vec3 d){
 export const DOME_VERT = /* glsl */`varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
 export const DOME_FRAG = /* glsl */`
 ${SKY_GLSL}
-varying vec3 vDir; uniform sampler2D uCloudTex; uniform vec4 uCloud, uDrift; uniform vec3 uCloudLit, uCloudDark; uniform mat3 uStarRot; uniform vec2 uStars;
+varying vec3 vDir; uniform sampler2D uCloudTex; uniform vec4 uCloud, uDrift; uniform vec3 uCloudLit, uCloudDark; uniform mat3 uStarRot; uniform vec2 uStars; uniform float uLid;
 vec3 h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
 // Stars sit in the cells of a grid on the six faces of a cube. px = one pixel, in radians.
-float stars(vec3 d,float S,float px){
+float stars(vec3 d,float S,float px,float alt){
   vec3 a=abs(d); vec2 u; float f; if(a.x>=a.y&&a.x>=a.z){ u=d.yz/a.x; f=d.x>0.?1.:2.; } else if(a.y>=a.z){ u=d.xz/a.y; f=d.y>0.?3.:4.; } else { u=d.xy/a.z; f=d.z>0.?5.:6.; }
   vec2 g=u*S, c=floor(g); vec3 h=h3(vec3(c,f*17.3)); if(h.x>.3) return 0.; vec3 k=h3(vec3(c+91.7,f)); vec2 q=(g-c-.2-.6*k.xy)/S; float mag=pow(h.y,9.), r=max(.0005,px*.5); // few bright, many faint
-  return exp(-dot(q,q)/(r*r))*(.03+mag)*min(1.,.0014*.0014/(r*r)+.08)*(1.-.45*exp(-d.y*3.)*(.5+.5*sin(uStars.y*(5.+h.z*9.)+k.z*40.))); }
+  return exp(-dot(q,q)/(r*r))*(.03+mag)*min(1.,.0014*.0014/(r*r)+.08)*(1.-.45*exp(-alt*3.)*(.5+.5*sin(uStars.y*(5.+h.z*9.)+k.z*40.))); }
 // n: cloud thickness 0..1 at a direction
 float cloudAt(vec2 u){ vec2 a=texture2D(uCloudTex,u+uDrift.xy).xy, b=texture2D(uCloudTex,u*3.37+uDrift.zw).xy; float n=a.x*.72+b.x*.2+b.y*.12-.02; return smoothstep(uCloud.x,uCloud.x+uCloud.y,n); }
 void main(){
@@ -48,10 +48,10 @@ void main(){
 #ifndef SKY_ENV
   if(d.y>0.){
     float open=(1.-cl)*(1.-cl), ext=exp(-.16/(d.y+.05));
-    if(uStars.x*open>.01){ vec3 s=uStarRot*d; float v=stars(s,34.,px)*1.6+.5*stars(s.yzx,83.,px); c+=vec3(.78,.9,1.)*v*uStars.x*ext*.34;
-      float band=exp(-pow(dot(s,vec3(.36,.48,.8))*3.2,2.)); c+=vec3(.0016,.0023,.0026)*band*uStars.x*ext*texture2D(uCloudTex,s.xy*.9).x; }
+    if(uStars.x*open>.01){ vec3 s=uStarRot*d; float v=stars(s,34.,px,d.y)*1.6+.5*stars(s.yzx,83.,px,d.y); c+=vec3(.78,.9,1.)*v*uStars.x*ext*.34;
+      float b0=dot(s,vec3(.36,.48,.8))*3.2, band=exp(-b0*b0); c+=vec3(.0016,.0023,.0026)*band*uStars.x*ext*texture2D(uCloudTex,s.xy*.9).x; }
     float a=length(cross(d,uMoonDir)), R=.0066; if(dot(d,uMoonDir)>0.&&a<R*1.6){
-      vec3 rt=normalize(cross(vec3(0.,1.,0.),uMoonDir)), uu=cross(uMoonDir,rt); vec2 q=vec2(dot(d,rt),dot(d,uu))/R; float e=smoothstep(1.,1.-max(px/R,.03)*1.5,length(q));
+      vec3 rt=normalize(cross(vec3(0.,1.,0.),uMoonDir)), uu=cross(uMoonDir,rt); vec2 q=vec2(dot(d,rt),dot(d,uu))/R; float e=smoothstep(1.,1.-max(px/R,.03)*1.5,length(q)); if(uLid>0.) e*=smoothstep(0.,.12,sqrt(max(0.,1.-q.x*q.x))*(1.-uLid)*1.15-abs(q.y+.25*uLid)); // night 3: it has a lid
       float mar=texture2D(uCloudTex,q*.085+vec2(.31,.62)).x*.7+texture2D(uCloudTex,q*.21+.17).y*.3, term=smoothstep(-1.02,-.72,q.x+q.y*.3+sqrt(max(0.,1.-q.y*q.y))*.05);
       c=mix(c,c*.3+vec3(.86,.94,1.)*(.3+.75*smoothstep(.75,.25,mar))*ext*term*uMoonCol.g*9.,e); } }
 #endif

@@ -13,7 +13,8 @@ class Piece:
     def __init__(self, P, region, cuts=(), offset=.006, close=None):
         keep = region[P.q].all(1); self.P = P; ids, inv = np.unique(P.q[keep], return_inverse=True); q = inv.reshape(-1, 4)
         self.ids = ids; self.q = q; v = P.B[ids].copy(); raw = P.b.vt[P.t[keep]]; e3 = np.linalg.norm(v[q[:, 0]] - v[q[:, 1]], axis=1); e2 = np.linalg.norm(raw[:, 0] - raw[:, 1], axis=1); self.uv = raw * np.median(e3 / np.maximum(e2, 1e-9))
-        self.a = {'v': v + P.N[ids] * offset, 'W': P.BW[ids].copy(), 'y': P.y[ids, None].copy(), 'arm': P.arm[ids, None].copy(), 'leg': P.leg[ids, None].copy()}; self.offset = offset
+        if np.ndim(offset): offset = np.asarray(offset)[ids, None]
+        self.a = {'v': v + P.N[ids] * offset, 'W': P.BW[ids].copy(), 'y': P.y[ids, None].copy(), 'arm': P.arm[ids, None].copy(), 'leg': P.leg[ids, None].copy()}; self.offset = float(np.mean(offset))
         for c in cuts: self.cut(*c)
         self.base = self.q.copy()
 

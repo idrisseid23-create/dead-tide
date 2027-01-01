@@ -5,7 +5,7 @@
 //   ring(x,z,size)          rings only                                         boil(x,z,radius,amount) amount 0 stops it
 //   burst(x,z,power)        white water against rock                           settle()  jump to the sea this weather would make
 //   swash(z,t), SWASH_GLSL, SWASH_UNIFORMS are exported from this file (see ocean-swash.js) for the sand.
-// Writes state.weather.waveH. ctx.cfg.underwater {on 0..1, color THREE.Color, density 1/m} says whether the eye is under.
+// Writes state.weather.waveH. ctx.cfg.underwater {on 0..1, color THREE.Color, density 1/m} says whether the eye is under (drawn with the fog).
 // Extra events: 'wave:burst' {x,z,power} at rocks, 'wave:beach' {size} each time a wave reaches the sand. Objects are reused.
 import * as THREE from 'three';
 import { bake, textures } from './ocean-bake.js';
@@ -20,7 +20,7 @@ const R_MAX = 2900, NSITE = 44;
 
 export default function create(ctx) {
   const W = ctx.state.weather, rng = makeRng(311), eBurst = { x: 0, z: 0, power: 0 }, eBeach = { size: 0 }, a0 = { x: 0, y: 0, z: 0 }, v0 = new THREE.Vector3(), pv = new THREE.Vector3(), dv = new THREE.Vector3(), opt = { size: 1, dir: dv, count: 12, speed: 3, spread: .55, alpha: 1 };
-  const under = ctx.cfg.underwater = { on: 0, color: new THREE.Color(.010, .024, .019), density: .28 }, maps = bake(); waves.maps = maps;
+  const held = { on: false, fog: 0, top: 30, r: 0, g: 0, b: 0 }, under = ctx.cfg.underwater = { on: 0, color: new THREE.Color(.010, .024, .019), density: .28 }, maps = bake(); waves.maps = maps;
   const sites = []; let sim, mesh, strip, mat, matS, ring = 0, burstI = 0, ripe = 0, wasUnder = false, tick = 0, torn = 0;
   // places on the rock where waves burst
   for (let i = 0; i < NSITE; i++) { const a = i / NSITE * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let r = 30; while (r < 70 && coast(c * r, s * r) > .4) r += .5; const x = c * r, z = s * r; if (x > 28 && z > -4 && z < 26) continue; const g = Math.hypot(c, s); sites.push({ x, z, nx: c / g, nz: s / g, y: Math.max(0, groundHeight(x, z)), tc: .5, dl: swashDelay(x, z), n: -1 }); }
@@ -63,10 +63,11 @@ export default function create(ctx) {
     settle() { waves.wind(W.wind, W.windDir, 0, true); W.waveH = waves.hs; sim?.clear(); },
     init() {
       const [A, B] = textures(maps); WAVE_UNIFORMS.uMapA.value = A; WAVE_UNIFORMS.uMapB.value = B; api.settle(); stamp(); if (!ctx.renderer) return;
-      sim = createSim(ctx, makeRng(99)); build(); ctx.bus.on('quality', () => { sim = createSim(ctx, makeRng(99)); build(); });
+      sim = createSim(ctx, makeRng(99)); build(); ctx.bus.on('quality', () => { sim.dispose(); sim = createSim(ctx, makeRng(99)); build(); });
     },
     reset() { waves.boil.w = 0; for (const r of LOOK_UNIFORMS.uRings.value) r.w = 0; for (const b of SIM_UNIFORMS.uBursts.value) b.w = 0; for (const s of sites) s.n = -1; beachN.n = -1; stamp(); api.settle(); },
     fixed(dt) {
+      if (held.on) { const h = ctx.state.env.horizon; W.fog = held.fog; W.fogTop = held.top; h[0] = held.r; h[1] = held.g; h[2] = held.b; held.on = false; }
       if (tick++ % 6 === 0) { waves.wind(W.wind, W.windDir, dt * 6); W.waveH = waves.hs; } stamp(); arrivals(dt); for (const b of SIM_UNIFORMS.uBursts.value) if (b.w > 0) b.w = Math.max(0, b.w - dt * .9);
       if (waves.boil.w > .05) { ripe -= dt; if (ripe <= 0) { ripe = .12; const a = rng() * 6.283, r = Math.sqrt(rng()) * waves.boil.z, x = waves.boil.x + Math.sin(a) * r, z = waves.boil.y + Math.cos(a) * r; pv.set(x, heightAt(x, z) + .1, z); opt.size = .4 + waves.boil.z * .03; opt.count = 2; opt.speed = 1.5; dv.set(0, 1, 0); ctx.sys.particles?.burst('mist', pv, opt); } }
     },
@@ -75,6 +76,9 @@ export default function create(ctx) {
       const lvl = heightAt(v0.x, v0.z), below = v0.y < lvl && v0.y < 3 && !(ctx.state.player.room !== 'outside' && v0.y > SEA.level + 1); under.on += ((below ? 1 : 0) - under.on) * (below !== wasUnder ? 1 : Math.min(1, dt * 12)); wasUnder = below; if (below) under.density = .28 + .25 * Math.min(1, waves.hs / 4);
       const g = LOOK_UNIFORMS.uGrid.value, r0 = Math.min(14, Math.max(2.5, Math.abs(v0.y - lvl) * .35)); g.set(v0.x, v0.z, r0, Math.log(R_MAX / r0 + 1)); LOOK_UNIFORMS.uRain.value = W.rain; LOOK_UNIFORMS.uTime.value = t;
       const L = ctx.state.lamp; LOOK_UNIFORMS.uLamp.value.w = L.on ? L.level * 6 : 0; under.color.setRGB(.006 + ctx.state.env.ambientColor[0] * .12, .014 + ctx.state.env.ambientColor[1] * .2, .011 + ctx.state.env.ambientColor[2] * .16);
+      if (under.on > .01) { // thick water is drawn as thick fog: borrow the fog for this picture, give it back at the next step
+        const h = ctx.state.env.horizon, k = under.on; if (!held.on) { held.on = true; held.fog = W.fog; held.top = W.fogTop; held.r = h[0]; held.g = h[1]; held.b = h[2]; }
+        W.fog = held.fog + (Math.min(1, Math.pow(under.density / .2, .588)) - held.fog) * k; W.fogTop = held.top + (Math.max(6, lvl + 6) - held.top) * k; h[0] = held.r + (under.color.r - held.r) * k; h[1] = held.g + (under.color.g - held.g) * k; h[2] = held.b + (under.color.b - held.b) * k; }
       spindrift(dt); sim.run(t, v0.x, v0.z, W.wind, W.windDir); waves.time(ctx.time.now); updateSwash(ctx.time.now); waves.stamp = ctx.time.now;
     },
   };

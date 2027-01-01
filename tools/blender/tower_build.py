@@ -78,7 +78,7 @@ def cache(rooms):
         for pr in rm.props:
             if pr['move']: L.setdefault((pr['name'], not pr['hide']), []).extend(pr['parts'])
         out[id] = {k: {m: weld(ps) for m, ps in by_mat(v).items()} for k, v in L.items()}
-    pickle.dump(out, open(CACHE + '/tower.pkl', 'wb'))
+    pickle.dump(out, open(CACHE + '/tower.pkl', 'wb')); import json; json.dump({n: [float(v) for v in p] for rm in rooms.values() for n, p, _ in rm.marks}, open(CACHE + '/marks.json', 'w'))
 
 
 if __name__ == '__main__':

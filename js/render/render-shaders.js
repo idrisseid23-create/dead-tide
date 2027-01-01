@@ -212,11 +212,11 @@ vec3 agx(vec3 c) {
   float l = dot(c, vec3(.2126, .7152, .0722)); c = pow(max(c, 0.), vec3(1.18)); c = l + 1.22 * (c - l);
   return pow(clamp(outM * c, 0., 1.), vec3(2.2));
 }
-// Smooth lookup in a small bloom level (4 taps, cubic weights), so wide glow has no squares in it.
+// Smooth lookup in a small bloom level (4 taps, cubic B-spline), so wide glow has no squares in it.
 vec3 soft(float lod) {
-  vec2 s = vec2(textureSize(tBloom, int(lod))), p = vUv * s - .5, f = fract(p), i = floor(p); vec2 w = f * f * (3. - 2. * f);
-  vec2 a = (i + .5 + w * .5) / s, b = (i + 1. + w * .5) / s;
-  return .25 * (textureLod(tBloom, a, lod).rgb + textureLod(tBloom, b, lod).rgb + textureLod(tBloom, vec2(a.x, b.y), lod).rgb + textureLod(tBloom, vec2(b.x, a.y), lod).rgb);
+  vec2 s = vec2(textureSize(tBloom, int(lod))), p = vUv * s - .5, f = fract(p), i = floor(p), n = 1. - f;
+  vec2 w0 = n * n * n / 6., w1 = (3. * f * f * f - 6. * f * f + 4.) / 6., w3 = f * f * f / 6., g0 = w0 + w1, g1 = 1. - g0, a = (i - .5 + w1 / g0) / s, b = (i + 1.5 + w3 / g1) / s;
+  return g0.y * (g0.x * textureLod(tBloom, a, lod).rgb + g1.x * textureLod(tBloom, vec2(b.x, a.y), lod).rgb) + g1.y * (g0.x * textureLod(tBloom, vec2(a.x, b.y), lod).rgb + g1.x * textureLod(tBloom, b, lod).rgb);
 }
 void main() {
   vec2 uv = vUv, c = uv - .5; float r2 = dot(c, c) * 2.; // 0 in the middle, 1 in the corners

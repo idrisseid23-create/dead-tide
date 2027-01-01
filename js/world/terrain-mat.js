@@ -59,7 +59,7 @@ const MAIN = /* glsl */`
   #ifndef GROUND_ROCK
   vec3 cc; vec2 nn; float rr,hh; float e=(fine-.5)*.38+(h-.8)*.35;
   float mud=smoothstep(.16,.34,sp.g+e*.5)*(1.-smoothstep(.45,.9,steep*2.)); if(mud>.01){ gFlat(3.,p.xz*.5,cc,nn,rr,hh); cc*=.7+.6*big; c=mix(c,cc,mud); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.1,mud); r=mix(r,rr,mud); por=mix(por,.8,mud); h=mix(h,hh,mud); }
-  float grs=smoothstep(.34,.62,sp.r+e)*(1.-smoothstep(.5,1.1,steep*2.)); if(grs>.01){ gFlat(1.,p.xz*.5,cc,nn,rr,hh); vec3 g2; vec2 n2; float r3,h3; gFlat(1.,p.zx*.137+.3,g2,n2,r3,h3); cc*=.5+.5*g2/vec3(.030,.030,.018); cc*=.66+.68*mid; cc=mix(cc,cc*vec3(1.2,.96,.86),smoothstep(.52,.75,big)*.7); c=mix(c,cc,grs); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.3,grs); r=mix(r,rr,grs); por=mix(por,.85,grs); h=mix(h,hh,grs); soil=grs; }
+  float grs=smoothstep(.34,.62,sp.r+e)*(1.-smoothstep(.5,1.1,steep*2.)); if(grs>.01){ gFlat(1.,p.xz*.5,cc,nn,rr,hh); vec3 g2; vec2 n2; float r3,h3; gFlat(1.,p.zx*.137+.3,g2,n2,r3,h3); cc*=.5+.5*g2/vec3(.030,.030,.018); cc*=.66+.68*mid; cc=mix(cc,vec3(dot(cc,vec3(.3,.6,.1)))*vec3(.97,1.,.92),.45); cc=mix(cc,cc*vec3(1.16,.97,.88),smoothstep(.52,.75,big)*.7); c=mix(c,cc,grs); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.3,grs); r=mix(r,rr,grs); por=mix(por,.85,grs); h=mix(h,hh,grs); soil=grs; }
   float shl=smoothstep(.50,.68,sp.g+e*.45); if(shl>.01){ gFlat(2.,p.xz/1.5,cc,nn,rr,hh); cc*=.58+.42*smoothstep(.25,.7,mid)+.16*(big-.5); c=mix(c,cc,shl); dn=mix(dn,vec3(nn.x,0.,nn.y)*1.25,shl); r=mix(r,rr,shl); por=mix(por,.5,shl); h=mix(h,hh,shl); }
   float snd=smoothstep(.10,.42,vGC.a+(fine-.5)*.22+(.75-h)*.5-steep*.55); if(snd>.01){ gFlat(4.,p.xz/.7,cc,nn,rr,hh); c=mix(c,cc*.82,snd); dn=mix(dn,vec3(nn.x,0.,nn.y),snd); r=mix(r,.93,snd); por=mix(por,.9,snd); }
   #else

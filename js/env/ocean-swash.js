@@ -21,7 +21,7 @@ export const waveAmp = (n) => {
 };
 export const waveTime = (n) => (n + (hash(n + 7919) - .5) * .14) * T0;               // when wave n reaches the waterline
 export const waveDur = (a) => T0 * Math.min(1.5, .72 + .36 * a);                     // how long its sheet lives
-export const waveRun = (a) => Math.min(a > 1.6 ? 12.5 : 9.2, (1.2 + 1.7 * Math.sqrt(SEA.hs)) * a);
+export const waveRun = (a) => a > 1.6 ? Math.min(9.8, (1.9 + 1.9 * Math.sqrt(SEA.hs)) * a) : Math.min(6.8, (1.2 + 1.7 * Math.sqrt(SEA.hs)) * a);
 export const dAtHeight = (y) => y > -1.15 ? y / .115 : -10 + (y + 1.15) / .16;       // beach profile of ground.js, backwards
 export const swashBase = () => dAtHeight(SEA.level + .05 * SEA.hs) - .6 - SEA.pull * 14;
 // Waves do not land everywhere at once.

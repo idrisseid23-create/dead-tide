@@ -6,25 +6,31 @@ import { PLACES } from '../core/map.js';
 export const SIZE = 16, SPAN = 130;
 const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const n3 = (x, y, z) => { const i = Math.floor(y), f = y - i, k = f * f * (3 - 2 * f); return noise(x + i * 17.3, z - i * 9.7) * (1 - k) + noise(x + (i + 1) * 17.3, z - (i + 1) * 9.7) * k; };
-// Where the picture of the ground is: groundHeight, pushed in and out along its own slope on cliff faces.
+const h1 = (n) => { let h = Math.imul(n | 0, 374761393) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+// How far a cliff wall stands out (+) or is cut back (-) at a point: tilted layers, each broken into blocks by upright joints.
+function wall(x, y, z) {
+  const s = Math.atan2(z, x) * 45, w1 = n3(x * .5, y * .7, z * .5) - .5, w2 = n3(x * 1.9 + 5, y * 2.3, z * 1.9) - .5, butt = (noise(s * .16 + 40, 3) - .5) * 1.5 + (noise(s * .45, 9) - .5) * .7;
+  const q = (y + x * .13 - z * .09 + w1 * 1.1 + w2 * .22) / .62, L = Math.floor(q), f = q - L, step = h1(L) * (1 - sm(.80, 1, f)) + h1(L + 1) * sm(.80, 1, f);   // layers of hard and soft rock
+  const jw = 1.1 + h1(L >> 1) * 1.6, u = (s + h1(L * 7 + 3) * 9 + w1 * 1.3 + w2 * .5) / jw, J = Math.floor(u), g = u - J, block = h1(J * 31 + L * 17) * (1 - sm(.86, 1, g)) + h1((J + 1) * 31 + L * 17) * sm(.86, 1, g), crack = Math.max(1 - Math.min(g, 1 - g) / .07, 0);
+  const nick = h1(Math.floor(s * .37 + w1 * 2)) > .7 ? .35 * sm(.4, .1, Math.abs((s * .37 + w1 * 2) % 1 - .5)) : 0;      // a few deep gullies from top to bottom
+  return butt + (step - .5) * .52 + (block - .5) * .46 - crack * crack * .16 + w2 * .22 + (n3(x * 5.1, y * 6.3, z * 5.1) - .5) * .11 - nick;
+}
+// Where the picture of the ground is: groundHeight on ground you can stand on; on walls, the plain slope pushed in and out.
 export function surfacePoint(x, z, out, o = 0) {
-  const e = .3, h = groundHeight(x, z), gx = (groundHeight(x - e, z) - groundHeight(x + e, z)) / (2 * e), gz = (groundHeight(x, z - e) - groundHeight(x, z + e)) / (2 * e), l = Math.sqrt(gx * gx + gz * gz + 1), steep = sm(.28, .62, 1 - 1 / l);
-  let px = x, py = h, pz = z;
-  if (steep > .01) {
-    const t = Math.hypot(x - PLACES.throat[0], z - PLACES.throat[1]), k = steep * (t < 6 ? .2 : 1);
-    const a = 1 - Math.abs(2 * n3(x * .55, h * 1.1, z * .55) - 1), b = 1 - Math.abs(2 * n3(x * 1.5 + 9, h * 3.1, z * 1.5) - 1), c = n3(x * 4.3, h * 5.2, z * 4.3); // joints and ledges cut deep, backs stand out
-    const d = ((.55 - a) * .85 + (.5 - b) * .34 + (c - .5) * .16) * k; px += gx / l * d; py += (1 / l) * d * .5; pz += gz / l * d;
-  }
+  const e = .3, gs = groundHeight(x, z, true), gx = (groundHeight(x - e, z, true) - groundHeight(x + e, z, true)) / (2 * e), gz = (groundHeight(x, z - e, true) - groundHeight(x, z + e, true)) / (2 * e), l = Math.sqrt(gx * gx + gz * gz + 1), steep = sm(.24, .5, 1 - 1 / l);
+  let px = x, py = steep >= 1 ? gs : groundHeight(x, z), pz = z;
+  if (steep > .01) { py += (gs - py) * steep; const t = Math.hypot(x - PLACES.throat[0], z - PLACES.throat[1]), k = steep * (t < 7 ? .15 + .85 * sm(4, 7, t) : 1), d = wall(x, py, z) * .8 * k, lh = Math.hypot(gx, gz) || 1; px += gx / lh * d; pz += gz / lh * d; }
   out[o] = px; out[o + 1] = py; out[o + 2] = pz; return out;
 }
 export const sandMask = (x, z) => sm(.05, .6, beachAt(x, z));
 // How much an error matters here (bigger = more triangles).
-function weight(x, z) { const d = coast(x, z); if (d < -2.5) return .12 + .5 * sm(-6, -2.5, d); let w = 1 + .7 * sm(.05, .5, pathAt(x, z)) + .25 * (1 - sm(1, 3, Math.abs(d))); w *= 1 - .85 * sandMask(x, z); return w; }
+function weight(x, z) { const d = coast(x, z); if (d < -2.5) return .12 + .5 * sm(-6, -2.5, d); let w = 1 + .7 * sm(.05, .5, pathAt(x, z)) + .25 * (1 - sm(1, 3, Math.abs(d))); w *= 1 - .85 * sandMask(x, z); if (d < 4) w *= .8; return w; }
 
 // eps: wanted error in metres per level of detail, finest first. extra(x,z,h) -> [ao, flow] for vertex colours.
 export function buildChunk(x0, z0, N, eps, extra = () => [1, 0]) {
-  const M = N + 1, st = SIZE / N, P = new Float32Array(M * M * 3), err = new Float32Array(M * M);
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) surfacePoint(x0 + i * st, z0 + j * st, P, (j * M + i) * 3);
+  const M = N + 1, st = SIZE / N, P = new Float32Array(M * M * 3), err = new Float32Array(M * M), E1 = N + 3, Q = new Float32Array(E1 * E1 * 3);   // Q has one extra row all round, for normals
+  for (let j = 0; j < E1; j++) for (let i = 0; i < E1; i++) surfacePoint(x0 + (i - 1) * st, z0 + (j - 1) * st, Q, (j * E1 + i) * 3);
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) for (let c = 0; c < 3; c++) P[(j * M + i) * 3 + c] = Q[((j + 1) * E1 + i + 1) * 3 + c];
   const midErr = (a, b, m) => { a *= 3; b *= 3; m *= 3; return Math.hypot((P[a] + P[b]) / 2 - P[m], (P[a + 1] + P[b + 1]) / 2 - P[m + 1], (P[a + 2] + P[b + 2]) / 2 - P[m + 2]); };
   const id = (x, y) => y * M + x;
   // errors from the smallest triangles up (after mapbox/martini, ISC)
@@ -52,7 +58,7 @@ export function buildChunk(x0, z0, N, eps, extra = () => [1, 0]) {
   const n = nTop + skirt.size, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), col = new Float32Array(n * 4), t = new Float32Array(12);
   const put = (k, v, drop) => {
     const i = v % M, j = (v / M) | 0, x = x0 + i * st, z = z0 + j * st, o = v * 3; pos[k * 3] = P[o]; pos[k * 3 + 1] = P[o + 1] - drop; pos[k * 3 + 2] = P[o + 2];
-    surfacePoint(x - st, z, t, 0); surfacePoint(x + st, z, t, 3); surfacePoint(x, z - st, t, 6); surfacePoint(x, z + st, t, 9);
+    const w = ((j + 1) * E1 + i + 1) * 3; for (let c = 0; c < 3; c++) { t[c] = Q[w - 3 + c]; t[3 + c] = Q[w + 3 + c]; t[6 + c] = Q[w - E1 * 3 + c]; t[9 + c] = Q[w + E1 * 3 + c]; }
     const ax = t[3] - t[0], ay = t[4] - t[1], az = t[5] - t[2], bx = t[9] - t[6], by = t[10] - t[7], bz = t[11] - t[8]; let nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax; const l = Math.hypot(nx, ny, nz) || 1;
     nrm[k * 3] = nx / l; nrm[k * 3 + 1] = ny / l; nrm[k * 3 + 2] = nz / l;
     const avg = (t[1] + t[4] + t[7] + t[10]) / 4, [ao, flow] = extra(x, z, P[o + 1]); col[k * 4] = ao; col[k * 4 + 1] = Math.min(1, Math.max(0, .5 + (P[o + 1] - avg) * 7)); col[k * 4 + 2] = flow; col[k * 4 + 3] = sandMask(x, z);
