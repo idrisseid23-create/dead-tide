@@ -19,8 +19,9 @@ export default function create(ctx) {
   function start() {
     if (ac || off) return;
     const AC = window.AudioContext || window.webkitAudioContext; try { ac = new AC({ latencyHint: 'interactive', sampleRate: 48000 }); } catch { try { ac = new AC(); } catch { ac = null; return; } }   // 48000 on every machine: at the low rates of a phone headset the HRTF loses the near ear
-    master = ac.createGain(); lim = ac.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .18; lim.knee.value = 6; const half = ac.createGain(), soft = ac.createWaveShaper(), cv_ = new Float32Array(4097); half.gain.value = .5; for (let i = 0; i < 4097; i++) { const x = (i - 2048) / 1024, q = Math.abs(x); cv_[i] = q <= .8 ? x : Math.sign(x) * (.8 + .17 * Math.tanh((q - .8) / .17)); } soft.curve = cv_;   // what gets past the limiter in its first two milliseconds bends over at .97 instead of being cut off at 1. Below .8 nothing is touched
-    master.connect(lim).connect(half).connect(soft).connect(ac.destination);
+    master = ac.createGain(); lim = ac.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .18; lim.knee.value = 6; const out = ac.createGain(), soft = ac.createWaveShaper(), bend = new Float32Array(4097); out.gain.value = .5 * .71;   // .71: the limiter adds 3 to 4 dB of its own; taken off again, a quiet night is near -20 LUFS
+    for (let i = 0; i < 4097; i++) { const x = (i - 2048) / 1024, q = Math.abs(x); bend[i] = q <= .8 ? x : Math.sign(x) * (.8 + .17 * Math.tanh((q - .8) / .17)); } soft.curve = bend;   // what slips past the limiter in its first two milliseconds bends over at .97 instead of being cut off at 1; below .8 nothing is touched (the curve covers -2 to 2, hence the .5)
+    master.connect(lim).connect(out).connect(soft).connect(ac.destination);
     ambLP = ac.createBiquadFilter(); ambLP.type = 'lowpass'; ambLP.frequency.value = 18000; ambLP.connect(master);
     for (const b of BUSES) { bus_[b] = ac.createGain(); bus_[b].connect(b === 'amb' ? ambLP : master); }
     for (const [k, d, cut, g] of [['stone', 1.5, 2600, .32], ['cellar', 2.6, 1100, .5], ['wood', .5, 4200, .2], ['small', .7, 3200, .24], ['outside', .9, 900, .05]]) { // room echoes made from noise
