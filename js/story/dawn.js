@@ -25,8 +25,8 @@ export function* dawn(api) {
     else if (f.hughSaid && f.hughSaid < n && !f.hughDock) { f.hughDock = n; yield 1; pell?.play?.('step_dock', { loop: false }); api.sound('step_wood', { pos: head, gain: .8 }); bus.emit('pell:dock', {}); api.caption('he puts one foot on the dock'); yield 2; yield api.say('pell.hugh.dock', { pos: head }); yield 3.5; pell?.pose?.('sit', 1); yield 2; yield api.say('pell.oil', { pos: head }); }
   })(), 'pell');
   const busy = () => state.menu === 'shop' || state.menu === 'number' || (S.bodies?.house?.inHouse?.(P.x, P.z, .5) ?? false);
-  let left = false; while (!over) {
-    yield .1; if (!busy()) t += .1; state.clock.h = 10 + t / 900; state.env.dawn = Math.min(1, .35 + t / DAWN_S * .65);
+  let left = false, was = ctx.time.now; while (!over) {
+    yield .1; const now = ctx.time.now; if (!busy()) t += now - was; was = now; state.clock.h = 10 + t / 900; state.env.dawn = Math.min(1, .35 + t / DAWN_S * .65);
     if (t >= DAWN_S - 7 && !left) { left = true; if (near(boat.x, boat.z, 30)) api.say('pell.dawn.leave', { pos: head }); api.run((function* () { yield 3; api.sound('rope', { pos: head }); for (let i = 0; i < 240; i++) { S.places?.move?.('patience', 0, 0, .045); if (pell?.root) pell.root.position.z += .045; yield 1 / 30; } })(), 'pell leaves'); }
     if (t >= DAWN_S) over = true;
   }
