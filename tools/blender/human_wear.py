@@ -69,7 +69,7 @@ class Piece:
         P = self.P; V, Q, o = [P.B], [P.q], NBODY
         for g in over: V.append(g.v); Q.append(g.q + o); o += len(g.v)
         if pin is None and self.a['pin'].max() > 0: pin = self.a['pin'][:, 0]
-        V, Q = np.concatenate(V), np.concatenate(Q); self.a['v'] = drape(self.v, self.q, V, Q, pin, log=kw.pop('log', P.name), **kw); gap = kw.get('gap', .004) * .8
+        V, Q = np.concatenate(V), np.concatenate(Q); self.v0 = self.v.copy(); self.a['v'] = drape(self.v, self.q, V, Q, pin, log=kw.pop('log', P.name), **kw); gap = kw.get('gap', .004) * .8
         if smoothit: self.a['v'] = laplace(self.v, self.q, .35, smoothit)
         for L in self.rim():                                                    # cuffs, hems and necks are knitted or sewn: no frayed zigzag
             p = self.v[L]
@@ -78,17 +78,17 @@ class Piece:
         self.a['v'] = laplace(self.v, self.q, .3, 1); self.cuffs()
         self.a['v'], n = keep_out(self.v, V, Q, gap); return self
 
-    def cuffs(self, reach=.15):
-        """Sleeve and leg ends: pulled back to a clean band, or they frill."""
-        P = self.P
+    def cuffs(self, reach=.20):
+        """Sleeve and leg ends go back to the clean shape they had before draping (falling cloth folds them inside out), slightly rounded."""
+        P, v0 = self.P, self.v0
         for L in self.rim():
             for kind in ('arm', 'leg'):
                 f = np.median(self.a[kind][L, 0])
-                if kind == 'arm' or f > .25: print(f'    rim {kind} {len(L)} points at {f:.2f}')
                 if f < .25 or len(L) > 200: continue
-                s = 'L' if self.v[L, 0].mean() < 0 else 'R'; i = 1 if f > 1 else 0; ax = norm(P.axis[kind + s][i]); o = P.rig.p[{'arm': ('arm', 'fore'), 'leg': ('thigh', 'shin')}[kind][i] + s]; m = np.nonzero((self.a[kind][:, 0] > f - reach * 1.3) & (self.a[kind][:, 0] > i - .2) & ((self.v[:, 0] < 0) == (s == 'L')))[0]; d = self.v[m] - o; t = d @ ax; pp = d - t[:, None] * ax; u = norm(np.cross(ax, [0.1, .2, 1.])); w = np.cross(ax, u); cu, cw = (pp @ u), (pp @ w); edge = self.v[L] - o; cen = (edge - (edge @ ax)[:, None] * ax).mean(0); cu -= cen @ u; cw -= cen @ w; th = np.arctan2(cw, cu); rho = np.hypot(cu, cw); z = t - t.max()
-                A = np.stack([np.ones_like(th), np.cos(th), np.sin(th), np.cos(2 * th), np.sin(2 * th)], 1); A = np.concatenate([A, A * z[:, None] * 10], 1); ln = np.linalg.norm(P.axis[kind + s][i]); k = smooth(reach * ln, reach * ln * .35, -z); sol = np.linalg.lstsq(A * (k[:, None] + .05), rho * (k + .05), rcond=None)[0]; fit = A @ sol; rho = rho * (1 - k) + fit * k; self.v[m] = o + ax * t[:, None] + cen + (np.cos(th) * rho)[:, None] * u + (np.sin(th) * rho)[:, None] * w
-                te = (self.v[L] - o) @ ax; self.v[L] += ((te.mean() - te) * .85)[:, None] * ax; break
+                s = 'L' if v0[L, 0].mean() < 0 else 'R'; i = 1 if f > 1 else 0; ax = norm(P.axis[kind + s][i]); o = P.rig.p[{'arm': ('arm', 'fore'), 'leg': ('thigh', 'shin')}[kind][i] + s]; a = self.a[kind][:, 0]; m = np.nonzero((a > f - reach * 1.2) & ((v0[:, 0] < 0) == (s == 'L')))[0]
+                d = v0[m] - o; t = d @ ax; pp = d - t[:, None] * ax; u = norm(np.cross(ax, [0.1, .2, 1.])); w = np.cross(ax, u); edge = v0[L] - o; cen = (edge - (edge @ ax)[:, None] * ax).mean(0); cu, cw = pp @ u - cen @ u, pp @ w - cen @ w; th = np.arctan2(cw, cu); rho = np.hypot(cu, cw); z = t - t.max()
+                A = np.stack([np.ones_like(th), np.cos(th), np.sin(th), np.cos(2 * th), np.sin(2 * th)], 1); A = np.concatenate([A, A * z[:, None] * 10], 1); fit = A @ np.linalg.lstsq(A, rho, rcond=None)[0]; fit = np.clip(fit, rho * .8, rho * 1.35); k = smooth(reach, reach * .35, f - a[m])[:, None]
+                te = np.median((v0[L] - o) @ ax); onrim = np.isin(m, L); t = np.where(onrim, te, np.minimum(t, te - .002)); clean = o + ax * t[:, None] + cen + (np.cos(th) * fit)[:, None] * u + (np.sin(th) * fit)[:, None] * w; self.v[m] = self.v[m] * (1 - k) + clean * k; break
 
     def hide(self, rings=2, keep=()):
         """Skin well inside this garment is removed."""

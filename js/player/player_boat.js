@@ -11,7 +11,7 @@ export function createBoat({ ctx, api, P, pos, view }) {
   const A = {
     B, landing,
     init() {
-      const it = ctx.sys.interact; if (!it) return; it.add({ id: 'boat.take', pos: (v) => v.set(B.x, B.y + .5, B.z), radius: 4.7, label: 'Take the oars', hold: .6, when: () => !P.boat && !P.carry && !P.frozen && (S.run.night === 4 || !!S.run.upgrades.hull || S.run.flags.boat === true), use: () => A.take() });
+      const it = ctx.sys.interact; if (!it) return; it.add({ id: 'boat.take', pos: (v) => v.set(B.x, B.y + .5, B.z), radius: 5.2, label: 'Take the oars', hold: .6, when: () => !P.boat && !P.carry && !P.frozen && (S.run.night === 4 || !!S.run.upgrades.hull || S.run.flags.boat === true), use: () => A.take() });
       it.add({ id: 'boat.leave', pos: (v) => v.set(pos.x, pos.y + .6, pos.z), radius: 9, needLook: false, label: () => landing() === 'wreck' ? 'Climb aboard' : 'Climb out', hold: .5, when: () => P.boat && B.speed < 1.1 && !!landing(), use: () => A.step() });
     },
     take(x, z, yaw) { if (x !== undefined) { B.x = x; B.z = z; B.yaw = yaw ?? B.yaw; } B.on = P.boat = true; P.crouch = false; B.vx = B.vz = B.w = 0; B.y = water(B.x, B.z); P.yaw = B.yaw; began = false; seat(); pos.set(B.sx, B.sy, B.sz); view.cut(); obj = ctx.sys.places?.object?.('rowboat') || ctx.sys.places?.object?.('boat') || null; bus.emit('boat:take', {}); },

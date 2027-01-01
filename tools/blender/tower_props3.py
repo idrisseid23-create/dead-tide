@@ -167,7 +167,7 @@ def fish(L, seed=0):
 def hidden(R):
     """Objects that start invisible: the spare coat, hair in the sink, the keeper's own coat, mirrors."""
     b = R['bunk']; th = theta(3); Rc = RAD['bunk'] - 1.2; a = th + 297; Y = (.89, .64, .09)
-    for n, dx in (('coat_keeper', -.167), ('coat_extra', .167)): b.prop(n, coat(Y, 1 if dx < 0 else 4), at=W(a, Rc - .12, 1.74) + rot('y', -a) @ np.array([dx, 0, 0]), yaw=-a, move=True, hide=True)
+    for n, dx in (('coat_keeper', -.3), ('coat_extra', .3)): b.prop(n, coat(Y, 1 if dx < 0 else 4), at=W(a, Rc - .12, 1.74) + rot('y', -a) @ np.array([dx, 0, 0]), yaw=-a, move=True, hide=True)
     k = R['kitchen']; s = W(47, 3.7 - .42, .68); h = []; r = np.random.default_rng(1)
     for i in range(70): t = r.uniform(0, TAU); q = r.uniform(.01, .05); h.append(tube(smooth_path([[q * np.cos(t), 0, q * np.sin(t)], [q * 2 * np.cos(t + .5), .05 + r.uniform(0, .03), q * 2 * np.sin(t + .5)], [(.08 + q) * np.cos(t + 1), .03 + r.uniform(0, .02), (.06 + q) * np.sin(t + 1)], [(.14 + q) * np.cos(t + 1.3), .004, (.1 + q) * np.sin(t + 1.3)]], 3), .0016, 'metalpaint', 3, caps=False).tint(.02, .018, .016))
     k.prop('sink_hair', h, at=s, yaw=0, move=True, hide=True)

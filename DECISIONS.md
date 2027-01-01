@@ -5,3 +5,8 @@
 - The player's own collision is plain JavaScript over a triangle tree. Rapier (WASM) handles loose props and ragdolls, with cannon-es as the fallback.
 - The published page's own rules could not be tested; the local server copies the documented ones, with and without WASM.
 - Build order: Night 1 fully playable, then each night in turn (the owner asked for this on 2027-01-01).
+- Night 4: the Sleeper stirs a little slower while you are aboard the wreck (.25 a second, not .35), so there is time to look around. In the boat and on the island it is the .35 of the plan.
+- Drums are carried at 1.5 m/s. Taking one is safe, taking both leaves about ten seconds.
+- A broken front door hangs open and can be nailed back up (7 s, 40% strength).
+- Nobody can die in the opening or after 8 am: you wake at the kitchen door instead.
+- Going back to a save never leaves you with less than 70 health.

@@ -107,15 +107,18 @@ def fish(P, spots, color=(.16, .18, .17)):
         c = np.asarray(c, float); s = np.linspace(0, 1, 9); R_ = L * np.interp(s, [0, .08, .32, .62, .84, .87, 1], [.02, .09, .16, .10, .025, .03, .11]); ax = np.array([np.sin(yaw), .1, -np.cos(yaw)]); pts = np.array([c + ax * (.5 - x) * L for x in s]); v, t, uv = tube(pts, R_, 8, .1); rel = v - np.repeat(pts, 9, 0); side = norm(np.cross(ax, [0, 1, 0])); v = v - np.outer(rel @ side, side) * np.repeat(np.interp(s, [0, .3, .84, 1], [.4, .45, .5, .92]), 9)[:, None]; col = P.bone(f'fish_{i + 1}', 'spine', P.rig.p['spine'] + [0, 0, -.045]); W = P.one(len(v), col); p = part(P, f'fish{i}', 'oilskin', v, t, uv, color, W=W, lods=(0, 1)); p.ao = False; p.col[:, :3] *= (1 - .55 * smooth(0, L * .1, rel[:, 1]))[:, None]
 
 
-def float_hair(P, color, n=150, length=(.20, .34), group=6):
-    """Hair that hangs in water that is not there: strands rise off the head on a few slow bones."""
+def float_hair(P, color, n=240, length=(.26, .50), group=6):
+    """Hair that hangs in water that is not there. Neighbouring strands read the same slow current, so they drift in locks: back off the face, then up."""
     r, k = P.rig, P.scale; h = scalp_line(P, P.B, .062, .012, -.052); hd = r.p['head']; top = P.B[P.headw > .5][:, 1].max(); cr = np.array([0, top - .07 * k, hd[2] + .02]); on = np.nonzero((P.headw > .5) & (h > .002) & ~P.ear)[0]; cols, dirs = [], []
-    for i in range(group): a = i / group * 2 * np.pi + .3; d = norm(np.array([np.sin(a) * .8, .35, .25 - np.cos(a) * .55])); dirs.append(d); cols.append([P.bone(f'hr{i}_{j + 1}', 'head' if j == 0 else f'hr{i}_{j}', cr + d * (.085 + .09 * j) * k) for j in range(3)])
-    st = Strips(); dirs = np.array(dirs); WW = []
-    for _ in range(n):
-        v = P.rng.choice(on); p, nn = P.B[v], P.N[v]; L = P.rng.uniform(*length) * k; m = 10; d = norm(nn + P.rng.normal(0, .22, 3)); pts = [p - nn * .002]
-        for j in range(m - 1): d = norm(d + np.array([np.sin(j * .7 + v) * .16, .07 - .012 * j, .10 + np.cos(j * .6 + v * 1.7) * .14])); pts.append(pts[-1] + d * L / (m - 1))
-        t = np.linspace(0, 1, m); c = np.array(color) * P.rng.uniform(.6, 1.5); st.add(np.array(pts), np.repeat(nn[None], m, 0), P.rng.uniform(.0022, .0050) * k * np.minimum(1, t * 5 + .2) * (1 - t ** 2 * .85), c, u0=P.rng.uniform(0, 1))
+    for i in range(group): a = i / group * 2 * np.pi + .3; d = norm(np.array([np.sin(a) * .6, .55, .45 - np.cos(a) * .40])); dirs.append(d); cols.append([P.bone(f'hr{i}_{j + 1}', 'head' if j == 0 else f'hr{i}_{j}', cr + d * (.085 + .11 * j) * k) for j in range(3)])
+    st = Strips(); dirs = np.array(dirs); m = 13; cur = lambda q, f, sd: np.array([noise3(q[None], f, sd + c)[0] - .5 for c in (0, 7, 13)]) * 2
+    for c in range(n):
+        v = P.rng.choice(on); p, nn = P.B[v].copy(), P.N[v]; L = P.rng.uniform(*length) * k; step = L / (m - 1); back = np.array([np.sign(p[0]) * .18, .15, 1.0]); d = norm(back - nn * (back @ nn) + nn * .22); pts = [p - nn * .002]; off = P.rng.normal(0, .05, 3)
+        for j in range(m - 1):
+            f = j / (m - 1); q = pts[-1]; flow = norm(np.array([0, .62, .30]) + norm(q - cr) * .34 * (1 - f) + cur(q, 5.5, 21) * (.55 + .75 * f) + cur(q, 13, 51) * .30 * f + off); d = norm(d * (1 - .20 - .22 * f) + flow * (.20 + .22 * f)); q = q + d * step; near, n2, _, dist = P.tree.find_nearest(q); gap = (q - np.array(near)) @ np.array(n2)
+            if gap < .005 * k: q = np.array(near) + np.array(n2) * .005 * k
+            pts.append(q)
+        t = np.linspace(0, 1, m); pts = np.array(pts); nr = norm(norm(pts - cr) + np.array([0, 0, -.25])); st.add(pts, nr, P.rng.uniform(.0040, .0095) * k * np.minimum(1, t * 5 + .25) * (1 - t ** 1.7 * .90), np.array(color) * P.rng.uniform(.6, 1.5), lift=.12, u0=P.rng.uniform(0, 1))
     def W(V):
         q = V - cr; dist = np.linalg.norm(q, axis=1); w = np.maximum(0, norm(q) @ dirs.T) ** 6 + 1e-6; w /= w.sum(1, keepdims=True); o = np.zeros((len(V), len(BONES) + len(P.extra))); a = smooth(.085 * k, .14 * k, dist); b = smooth(.17 * k, .22 * k, dist); c_ = smooth(.25 * k, .30 * k, dist); o[:, IDX['head']] = 1 - a
         for i in range(group): o[:, cols[i][0]] = w[:, i] * a * (1 - b); o[:, cols[i][1]] = w[:, i] * b * (1 - c_); o[:, cols[i][2]] = w[:, i] * c_

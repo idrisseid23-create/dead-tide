@@ -5,14 +5,14 @@
 //         stir:wake { night, ending } (100 in the dark. ending 3 on Night 5, otherwise a blow, blackness and the last save: story/night.js acts on it)
 //         stir:high { on } over 75 and back under 60
 import { BREATH, LOW_TIDE } from '../core/map.js';
-export const STIR = { n3: .7, n5: 1.5, dark: 1.6, deadLow: .35, beam: 10 };
+export const STIR = { n3: .7, n5: 1.5, dark: 1.6, deadLow: .35, aboard: .25, beam: 10 };
 
 export default function create(ctx) {
   const S = ctx.state; let high = false, done = false;
   function rate() {
     const n = S.run.night, dark = S.lamp.level <= .0005, w = LOW_TIDE[n];
     let r = n === 3 ? STIR.n3 : n === 5 ? STIR.n5 : 0;
-    if (dark) r = n === 4 && !S.lamp.on && w && S.clock.h >= w[0] && S.clock.h < w[1] ? STIR.deadLow : STIR.dark;   // at dead low water it lies heavy
+    if (dark) r = n === 4 && !S.lamp.on && w && S.clock.h >= w[0] && S.clock.h < w[1] + .75 ? (S.player.room === 'wreck' ? STIR.aboard : STIR.deadLow) : STIR.dark;   // at dead low water it lies heavy, and for a little while after
     return r - STIR.beam * (ctx.sys.lamp?.beamOnDeep?.() ?? 0);
   }
   return {
