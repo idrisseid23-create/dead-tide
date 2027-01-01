@@ -3,6 +3,7 @@
 // API: heads {show(opts), hide()}   force(n) plays event n now (false: nothing to play it on)   tonight [n]   block(seconds)   sweep() puts everything back
 //   seen(pos, r) is it in front of his eyes now   cool(pos) 0..1: 0 in view or not looked at lately, 1 he looked away this moment   events: [{n, from, chance, once, big}]
 //   why: what keeps it waiting now ('' = nothing)
+//   since: seconds since the last one
 //   log [{t hour, s seconds, n, pos, cool, seen (it began in front of his eyes), face, k}]   n: 1..36, 0 = only the lead-up (k why), -1 = a touch: something small and unnumbered (k which)
 // Saved: run.scares (this run), perm.scareRuns [{id, list}] (this run and the three before it: what was in those comes half as often).
 import { createRunner } from '../story/script.js'; import { makeEvents } from './events.js'; import { makeHeads } from './heads.js'; import { makeDread } from './dread.js';
@@ -10,10 +11,10 @@ const LEAD = 7, N = 24;
 export default function create(ctx) {
   const S = ctx.state, bus = ctx.bus, P = S.player, V = ctx.THREE.Vector3, R = createRunner(ctx), heads = makeHeads(ctx), place = new V();
   const look = Array.from({ length: N }, () => ({ x: 0, y: -99, z: 0, dx: 0, dy: 0, dz: 0, t: -99 }));   // where he looked, twice a second, the last twelve seconds
-  let next = 60, blocked = 0, played = new Set(), bigDone = false, tick = 0, li = 0, clock = 0, busy = 0, busyT = 0, pending = null, mode = '';
+  let next = 60, blocked = 0, played = new Set(), bigDone = false, tick = 0, li = 0, clock = 0, busy = 0, busyT = 0, pending = null, mode = '', lastAt = -99;
   const api = {
     heads, tonight: [], log: [], events: [], runner: R, get played() { return played; }, get next() { return next; }, get bigDone() { return bigDone; }, block(s) { blocked = Math.max(blocked, s); },
-    say(text) { bus.emit('sound:key', { text }); }, noticed: null, get clock() { return clock; }, get quiet() { return quiet(); }, get calm() { return calm(); }, get why() { return why() || (busy ? 'busy ' + busy : ctx.sys.voice?.busy ? 'voice' : ''); },
+    say(text) { bus.emit('sound:key', { text }); }, noticed: null, get clock() { return clock; }, get quiet() { return quiet(); }, get calm() { return calm(); }, get since() { return clock - lastAt; }, get why() { return why() || (busy ? 'busy ' + busy : ctx.sys.voice?.busy ? 'voice' : ''); },
     seen(p, r = 40) { const y = P.y + (P.eye || 1.62), c = Math.cos(P.pitch); return sees(P.x, y, P.z, Math.sin(P.yaw) * c, Math.sin(P.pitch), -Math.cos(P.yaw) * c, p, r); },
     cool(p) { if (api.seen(p, 40)) return 0; let k = 0; for (const q of look) { const a = clock - q.t; if (a > 12 || !sees(q.x, q.y, q.z, q.dx, q.dy, q.dz, p, 40)) continue; k = Math.max(k, 1 - a / 12); } return k; },
     event: (n) => api.events.find(x => x.n === n), force(n) { const e = api.event(n); return e ? play(e, true) : false; },
@@ -44,12 +45,12 @@ export default function create(ctx) {
   const calm = () => !why(), quiet = () => calm() && !busy && !ctx.sys.voice?.busy;
   const before = () => { const s = new Set(); for (const r of S.perm.scareRuns || []) if (Array.isArray(r)) r.forEach(n => s.add(n)); else if (r.id !== S.run.scareId) r.list.forEach(n => s.add(n)); return s; };
   function remember(n) { if (!S.run.scares.includes(n)) S.run.scares.push(n); S.run.scareId ||= S.perm.scareN = (S.perm.scareN || 0) + 1; const a = S.perm.scareRuns = (S.perm.scareRuns || []).filter(r => r && !Array.isArray(r)); let r = a.find(x => x.id === S.run.scareId); if (!r) { a.push(r = { id: S.run.scareId, list: [] }); while (a.length > 4) a.shift(); } if (!r.list.includes(n)) r.list.push(n); ctx.save?.savePerm?.(); }
-  function note(n, pos, k) { const o = { t: +S.clock.h.toFixed(3), s: +clock.toFixed(2), night: S.run.night, n, face: +P.yaw.toFixed(2), room: P.room }; if (k) o.k = k; if (pos) { o.pos = [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)]; o.cool = +api.cool(pos).toFixed(2); if (api.seen(pos, 14)) o.seen = true; } api.log.push(o); if (api.log.length > 400) api.log.shift(); return o; }
+  function note(n, pos, k) { const o = { t: +S.clock.h.toFixed(3), s: +clock.toFixed(2), night: S.run.night, n, face: +P.yaw.toFixed(2), room: P.room }; if (k) o.k = k; if (pos) { o.pos = [+pos.x.toFixed(2), +pos.y.toFixed(2), +pos.z.toFixed(2)]; o.cool = +api.cool(pos).toFixed(2); if (api.seen(pos, 14)) o.seen = true; } if (k !== 'rush') lastAt = clock; api.log.push(o); if (api.log.length > 400) api.log.shift(); return o; }
   // may it start here and now? An event that is put somewhere (at) is never put in front of his eyes, unless it says so (open)
   const ready = (e) => { if (e.can && !e.can()) return false; if (!e.at || e.open) return true; const p = e.at(); return !!p && !api.seen(p, 14); };
   function play(e, forced) {
     if (!forced && (played.has(e.n) || e.big && bigDone)) return false; const p = e.at?.(); if (p) place.copy(p); const o = note(e.n, p ? place : null); if (forced) o.forced = true;
-    played.add(e.n); if (e.big) bigDone = true; remember(e.n); bus.emit('scare:small', { n: e.n }); if (!e.run) return true; if (!e.bg) { busy = e.n; busyT = e.max || 40; }
+    if (!forced && next < 50 - LEAD) { next = 50 - LEAD + ctx.rng() * 40; pending = null; } played.add(e.n); if (e.big) bigDone = true; remember(e.n); bus.emit('scare:small', { n: e.n }); if (!e.run) return true; if (!e.bg) { busy = e.n; busyT = e.max || 40; }
     R.run((function* () { try { yield* e.run(forced); } finally { if (busy === e.n) busy = 0; o.end = +clock.toFixed(2); } })(), 'scare ' + e.n); return true;
   }
   const decide = () => { if (ctx.rng.chance(.25)) { note(0, null, 'lead'); return 'lead'; } return choose(); };   // a quarter of the time the lead-up was all
